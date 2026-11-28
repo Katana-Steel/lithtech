@@ -52,36 +52,71 @@ static void dsi_UnloadResourceModule()
 }
 
 
+namespace
+{
+    struct ErrorFormat
+    {
+        LTRESULT    dResult;
+        const char *pFormat;
+    };
+
+    // The English strings of runtime/winbuild/ltmsg/Lang/EN/ltmsg.rc, with printf arguments.
+    const ErrorFormat g_ErrorFormats[] =
+    {
+        { LT_SERVERERROR,             "Server error: %s." },
+        { LT_ERRORLOADINGRENDERDLL,   "Error loading render DLL %s." },
+        { LT_MISSINGWORLDMODEL,       "Missing WorldModel: %s." },
+        { LT_CANTLOADGAMERESOURCES,   "Can't load game resources in %s." },
+        { LT_CANTINITIALIZEINPUT,     "Can't initialize input." },
+        { LT_MISSINGSHELLDLL,         "Missing shell library %s." },
+        { LT_INVALIDSHELLDLL,         "Invalid shell library %s." },
+        { LT_INVALIDSHELLDLLVERSION,  "Invalid shell library version for %s. Library version is %d, current version is %d." },
+        { LT_CANTCREATECLIENTSHELL,   "Can't create client shell." },
+        { LT_UNABLETOINITSOUND,       "Unable to initialize sound system." },
+        { LT_MISSINGWORLDFILE,        "Missing world file %s." },
+        { LT_INVALIDWORLDFILE,        "%s is an invalid world file." },
+        { LT_INVALIDSERVERPACKET,     "Got an invalid server packet." },
+        { LT_MISSINGSPRITEFILE,       "Missing sprite file %s." },
+        { LT_INVALIDSPRITEFILE,       "%s is an invalid sprite file." },
+        { LT_MISSINGMODELFILE,        "Missing model file %s." },
+        { LT_INVALIDMODELFILE,        "%s is an invalid model file." },
+        { LT_UNABLETORESTOREVIDEO,    "Unable to restore video mode." },
+        { LT_MISSINGCLASS,            "Missing class: %s." },
+        { LT_CANTCREATESERVERSHELL,   "Unable to create server shell." },
+        { LT_INVALIDOBJECTDLLVERSION, "Object library %s is an invalid version (%d). Current version is %d." },
+        { LT_ERRORINITTINGNETDRIVER,  "Unable to initialize network driver %s." },
+        { LT_USERCANCELED,            "User canceled." },
+        { LT_CANTRESTOREOBJECT,       "Unable to restore object (class %s)." },
+        { LT_NOGAMERESOURCES,         "No game resources specified." },
+        { LT_ERRORCOPYINGFILE,        "Error copying file %s." },
+        { LT_INVALIDNETVERSION,       "Network protocol version mismatch - your version: %d, server's version: %d." },
+    };
+}
+
+// Writes the text of dResult into pMsg. The arguments in marker must match the format of the code.
 LTRESULT dsi_SetupMessage(char *pMsg, int maxMsgLen, LTRESULT dResult, va_list marker)
 {
-    char msg[1000];
-    vsnprintf(msg, 999, pMsg, marker);
-    if (strlen(msg) < 1) {
-        vsnprintf(msg, 999, "%s", marker);
+    if (!pMsg || maxMsgLen <= 0)
+        return LT_ERROR;
+
+    LTRESULT resultCode = dResult & ~(ERROR_DISCONNECT | ERROR_SHUTDOWN);
+    const char *pFormat = nullptr;
+    for (const ErrorFormat &entry : g_ErrorFormats)
+    {
+        if (entry.dResult == resultCode)
+        {
+            pFormat = entry.pFormat;
+            break;
+        }
     }
-    auto &&o = (dResult == LT_OK) ? std::cout : std::cerr;;
-    switch(dResult){
-    case LT_OK:
-        o << "Info  : ";
-        break;
-    case LT_ERRORLOADINGRENDERDLL:
-        o << "Render: ";
-        break;
-    case LT_ERRORCOPYINGFILE:
-        o << "Library not found: ";
-        break;
-    case LT_NOGAMERESOURCES:
-        o << "NoGameResources found ";
-        break;
-    case LT_CANTLOADGAMERESOURCES:
-        o << "GameResourceMissing: ";
-        break;
-    default:
-        o << "Error : ";
-        break;
-    }
-    o << msg << '\n';
-    return LT_OK;      // DAN - temporary
+
+    if (pFormat)
+        vsnprintf(pMsg, maxMsgLen, pFormat, marker);
+    else
+        snprintf(pMsg, maxMsgLen, "Internal LithTech error: %u.", (unsigned)resultCode);
+
+    std::cerr << "Error : " << pMsg << '\n';
+    return pFormat ? LT_OK : LT_ERROR;
 }
 
 
