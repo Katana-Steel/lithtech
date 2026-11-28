@@ -116,7 +116,7 @@ LTRESULT dsi_SetupMessage(char *pMsg, int maxMsgLen, LTRESULT dResult, va_list m
         snprintf(pMsg, maxMsgLen, "Internal LithTech error: %u.", (unsigned)resultCode);
 
     std::cerr << "Error : " << pMsg << '\n';
-    return pFormat ? LT_OK : LT_ERROR;
+    return LT_OK;
 }
 
 
