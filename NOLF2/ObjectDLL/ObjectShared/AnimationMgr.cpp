@@ -168,7 +168,8 @@ void CAnimationProps::GetString(char* szBuffer, uint nBufferLength)
 		const EnumAnimProp eProp = m_aProps[iPropGroup].GetProp();
 		const char* szGroup = s_aszAnimPropGroup[iPropGroup];
 		const char* szProp = ( eProp >= 0 && eProp < kAP_Count ) ? s_aszAnimProp[eProp] : "Invalid";
-		if ( strlen(szBuffer) + 3 + strlen(szProp) + strlen(szGroup) >= nBufferLength )
+		// Keep room for " ", "=", the final "\n\n" and the null.
+		if ( strlen(szBuffer) + 5 + strlen(szProp) + strlen(szGroup) >= nBufferLength )
 		{
 			if ( nBufferLength > 3 )
 			{
