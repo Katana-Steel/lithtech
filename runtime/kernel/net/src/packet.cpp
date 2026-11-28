@@ -3,34 +3,6 @@
 #include "packet.h"
 #include "syslthread.h"
 
-
-// special interlock for LINUX
-#ifdef __LINUX
-
-#include <pthread.h>
-
-static pthread_mutex_t g_hInterlockedMutex = PTHREAD_MUTEX_INITIALIZER;
-
-void InterlockedIncrement(long* pAddend)
-{
-	::pthread_mutex_lock(&g_hInterlockedMutex);
-	++(*pAddend);
-	::pthread_mutex_unlock(&g_hInterlockedMutex);
-}
-
-long InterlockedDecrement(long * pAddend)
-{
-	::pthread_mutex_lock(&g_hInterlockedMutex);
-	long nRV = --(*pAddend);
-	::pthread_mutex_unlock(&g_hInterlockedMutex);
-
-	return nRV;
-}
-
-#endif
-
-
-
 //////////////////////////////////////////////////////////////////////////////
 // Utility functions
 
