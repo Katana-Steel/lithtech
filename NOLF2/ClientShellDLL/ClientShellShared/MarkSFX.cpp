@@ -10,6 +10,8 @@
 
 #include "StdAfx.h"
 #include "MarkSFX.h"
+#include <set>
+#include <string>
 #include "iltclient.h"
 #include "ltlink.h"
 #include "GameClientShell.h"
@@ -154,6 +156,13 @@ LTBOOL CMarkSFX::CreateObject(ILTClient *pClientDE)
         return LTFALSE;
 	}
 
+	// The retail Tron "Unknown" surface names a sprite that no archive contains.
+	static std::set<std::string> s_MissingSprites;
+	if (s_MissingSprites.count(createStruct.m_Filename))
+	{
+		return LTFALSE;
+	}
+
 	createStruct.m_ObjectType = OT_SPRITE;
 	createStruct.m_Flags = FLAG_VISIBLE | FLAG_ROTATEABLESPRITE;
 
@@ -168,6 +177,12 @@ LTBOOL CMarkSFX::CreateObject(ILTClient *pClientDE)
     createStruct.m_Rotation = m_Rotation;
 
 	m_hObject = pClientDE->CreateObject(&createStruct);
+	if (!m_hObject)
+	{
+		s_MissingSprites.insert(createStruct.m_Filename);
+		g_pLTClient->CPrint("Cannot create mark sprite %s. Marks with this sprite are disabled.", createStruct.m_Filename);
+		return LTFALSE;
+	}
 
 	m_fScale *= fScaleAdjust;
 	{
