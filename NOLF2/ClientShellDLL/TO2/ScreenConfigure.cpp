@@ -525,7 +525,7 @@ LTBOOL CScreenConfigure::HandleKeyDown(int key, int rep)
 }
 
 
-uint32 CScreenConfigure::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenConfigure::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
