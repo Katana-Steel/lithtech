@@ -5935,6 +5935,13 @@ void CAI::SetAITemplate(const char* pszName )
 	int nTemplate = g_pAIButeMgr->GetTemplateIDByName( pszName );
 	AIASSERT( nTemplate >= 0 && nTemplate < g_pAIButeMgr->GetNumTemplates(), m_hObject, "Template out of bounds" );
 
+	// Some retail models name an AI template that does not exist.
+	if ( nTemplate < 0 || nTemplate >= g_pAIButeMgr->GetNumTemplates() )
+	{
+		g_pLTServer->CPrint( "AI template %s does not exist. Using the first template.", pszName ? pszName : "" );
+		nTemplate = 0;
+	}
+
 	AIBM_Template* pTemplate = g_pAIButeMgr->GetTemplate( nTemplate );
 
 	AIASSERT( pTemplate != NULL, m_hObject, "pTemplate is NULL" );
