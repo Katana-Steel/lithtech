@@ -531,11 +531,12 @@ bool CScreenGlowMgr::RenderBlendedTextureDirectionPS(float fUVScale, float fUWei
 
 	// Get the constants.
 	float *pConstants = pPixelShader->GetConstants();
-	float *pCurrConstant = pConstants;
 
 	//pixel shader constants
 	for(uint32 nCurrElement = 0; nCurrElement < m_nFilterSize; nCurrElement += 4)
 	{
+		// Each pass uses c0..c3 for the weights of its four taps.
+		float *pCurrConstant = pConstants;
 		//first we need to generate our UV sets and render it to the texture
 		for(uint32 nCurrStage = 0; nCurrStage < 4; nCurrStage++)
 		{
