@@ -22,6 +22,9 @@ class CClientWeaponNone : public IClientWeaponBase
 {
 public:
 	virtual ~CClientWeaponNone() {}
+
+	// The base class claims every model key. With no weapon, the keys of other models must reach their objects.
+	virtual bool  OnModelKey( HLOCALOBJ hObj, ArgList* pArgs ) { return false; }
 };
 
 #endif //_ClientWeaponNone_h_INCLUDED_
