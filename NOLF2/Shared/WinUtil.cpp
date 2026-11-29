@@ -8,6 +8,9 @@
 #include <IO.h>
 #else
 #include <fstream>
+#include <string>
+#include <vector>
+#include <strings.h>
 #include <iomanip>
 #include <ctime>
 #include <chrono>
@@ -248,99 +251,150 @@ BOOL CWinUtil::RemoveDir( char const* pDir )
 	return TRUE;
 }
 
+#ifdef __LINUX
+namespace
+{
+	struct IniSection
+	{
+		std::string name;
+		std::vector<std::string> lines;
+	};
+
+	bool IniNameEquals(const std::string &a, const char *b)
+	{
+		return strcasecmp(a.c_str(), b) == 0;
+	}
+
+	// The key of a "key=value" line, or an empty string.
+	std::string IniLineKey(const std::string &line)
+	{
+		size_t eq = line.find('=');
+		return eq == std::string::npos ? std::string() : line.substr(0, eq);
+	}
+
+	// Reads the file into sections. Sections with the same name merge into one, in file order,
+	// so a key that occurs more than once keeps its last value.
+	std::vector<IniSection> ReadIniFile(const char *pszFile)
+	{
+		std::vector<IniSection> sections;
+		std::ifstream conf{pszFile};
+		std::string line;
+		IniSection *pCurrent = nullptr;
+		while (std::getline(conf, line))
+		{
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+			if (!line.empty() && line[0] == '[')
+			{
+				size_t end = line.find(']');
+				std::string name = line.substr(1, end == std::string::npos ? std::string::npos : end - 1);
+				pCurrent = nullptr;
+				for (IniSection &section : sections)
+				{
+					if (IniNameEquals(section.name, name.c_str()))
+						pCurrent = &section;
+				}
+				if (!pCurrent)
+				{
+					sections.push_back(IniSection{name, {}});
+					pCurrent = &sections.back();
+				}
+				continue;
+			}
+			if (pCurrent && line.find('=') != std::string::npos)
+				pCurrent->lines.push_back(line);
+		}
+		return sections;
+	}
+}
+#endif
+
 DWORD CWinUtil::WinGetPrivateProfileString (const char* lpAppName, const char* lpKeyName, const char* lpDefault, char* lpReturnedString, DWORD nSize, const char* lpFileName)
 {
 #ifndef __LINUX
 	return GetPrivateProfileString (lpAppName, lpKeyName, lpDefault, lpReturnedString, nSize, lpFileName);
 #else
-	std::string lookup{lpKeyName};
-	std::string line;
-	std::ifstream conf{lpFileName};
-	if (!conf)
+	if (!lpReturnedString || nSize == 0)
+		return 0;
+
+	const char *pszValue = lpDefault ? lpDefault : "";
+	std::string value;
+	if (lpAppName && lpKeyName && lpFileName)
 	{
-		return 2;
-	}
-	while(!conf.eof()) {
-		conf >> line;
-		if(line.substr(0, lookup.size()) ==  lookup) {
-			auto b = line.find("=") + 1;
-			lookup = line.substr(b);
-			if(lookup.length() < nSize) {
-				strcpy(lpReturnedString, lookup.c_str());
-				return 0;
-			} else {
-				return 2;
+		for (const IniSection &section : ReadIniFile(lpFileName))
+		{
+			if (!IniNameEquals(section.name, lpAppName))
+				continue;
+			for (const std::string &line : section.lines)
+			{
+				if (IniNameEquals(IniLineKey(line), lpKeyName))
+				{
+					value = line.substr(line.find('=') + 1);
+					pszValue = value.c_str();
+				}
 			}
 		}
 	}
-	strcpy(lpReturnedString, lpDefault);
-	return 1;
+
+	strncpy(lpReturnedString, pszValue, nSize - 1);
+	lpReturnedString[nSize - 1] = '\0';
+	return (DWORD)strlen(lpReturnedString);
 #endif
 }
-
-struct IniApp
-{
-	std::string app_name;
-	std::vector<std::string> keys;
-};
-
 
 DWORD CWinUtil::WinWritePrivateProfileString (const char* lpAppName, const char* lpKeyName, const char* lpString, const char* lpFileName)
 {
 #ifndef __LINUX
 	return WritePrivateProfileString (lpAppName, lpKeyName, lpString, lpFileName);
 #else
-    // format app.key=str
-	if (lpAppName == NULL || lpKeyName == NULL || lpString == NULL)
+	if (lpAppName == NULL || lpKeyName == NULL || lpString == NULL || lpFileName == NULL)
 	{
-		return 1;
-	}
-	std::fstream conf{lpFileName, std::ios_base::app|std::ios_base::in|std::ios_base::out};
-	auto beg = conf.tellg();
-	conf.seekg(0, std::ios_base::end);
-	// if the end and the beginning is the same, it's a new file
-	if (beg == conf.tellg()){
-		conf << '[' << lpAppName << "]\n";
-		conf << lpKeyName << '=' << lpString << '\n';
-		conf.close();
 		return 0;
 	}
-	conf.seekg(0, std::ios_base::beg);
-	std::string line;
-	std::string app_name{lpAppName};
-	std::string key_name{lpKeyName};
-	std::vector<IniApp> apps{};
-	apps.reserve(6);
-	while(!conf.eof()) {
-		std::getline(conf, line);
-		if (line.length() > 0 && line.at(0) == '[') {
-			apps.push_back(IniApp{line.substr(1, line.length()-2),{}});
-			apps.back().keys.reserve(8);
-			if(apps.back().app_name == app_name)
-				apps.back().keys.emplace_back(key_name + "=" + lpString);
-			continue;
-		}
-		auto &app = apps.back();
-		auto eq = line.find('=');
-		if (eq == std::string::npos)
-			continue;
 
-		if(app.app_name == app_name && line.substr(0, key_name.length()) == key_name)
-			continue;
-
-		app.keys.push_back(line);
+	std::vector<IniSection> sections = ReadIniFile(lpFileName);
+	IniSection *pSection = nullptr;
+	for (IniSection &section : sections)
+	{
+		if (IniNameEquals(section.name, lpAppName))
+			pSection = &section;
 	}
-	conf.close();
-	// now write the new profile with the added
-	conf.open(lpFileName, std::ios_base::out|std::ios_base::trunc);
-	for (auto &app : apps){
-		conf << '[' << app.app_name << "]\n";
-		for(auto &key : app.keys)
-			conf << key << '\n';
+	if (!pSection)
+	{
+		sections.push_back(IniSection{lpAppName, {}});
+		pSection = &sections.back();
+	}
+
+	std::string newLine = std::string(lpKeyName) + "=" + lpString;
+	bool bReplaced = false;
+	std::vector<std::string> lines;
+	for (const std::string &line : pSection->lines)
+	{
+		if (!IniNameEquals(IniLineKey(line), lpKeyName))
+			lines.push_back(line);
+		else if (!bReplaced)
+		{
+			lines.push_back(newLine);
+			bReplaced = true;
+		}
+	}
+	if (!bReplaced)
+		lines.push_back(newLine);
+	pSection->lines = lines;
+
+	std::ofstream conf{lpFileName, std::ios_base::out | std::ios_base::trunc};
+	if (!conf)
+	{
+		return 0;
+	}
+	for (const IniSection &section : sections)
+	{
+		conf << '[' << section.name << "]\n";
+		for (const std::string &line : section.lines)
+			conf << line << '\n';
 		conf << '\n';
 	}
-	conf.close();
-	return 0;
+	return conf ? 1 : 0;
 #endif
 }
 
