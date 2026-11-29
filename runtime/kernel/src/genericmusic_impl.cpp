@@ -228,6 +228,12 @@ void CLTDirectMusicMgr::HandleSegmentNotification_SegAlmostEnd(CSoundInstance** 
 				// we are done processing commands for now
 				bDoneProcessing = true;
 			}
+			else
+			{
+				LTDMConOutWarning("WARNING! LTDirectMusic queued change to intensity %i failed, skipping it\n",
+					pCmdChangeIntensity->GetNewIntensity());
+				pCurCommand = pCurCommand->Next();
+			}
 
 			break;
 		}
