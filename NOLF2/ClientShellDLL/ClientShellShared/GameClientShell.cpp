@@ -2372,7 +2372,13 @@ void CGameClientShell::HandleMsgPlayerLoadClient (ILTMessage_Read *pMsg)
 {
 	g_pVersionMgr->SetCurrentSaveVersion( pMsg->Readuint32( ));
 	CLTMsgRef_Read pSaveMessage = pMsg->ReadMessage();
+
+	// The client never gets the load flags, so GetCurrentSaveVersion returns the current
+	// build. The server sends the version of this data, so use it while the data unpacks.
+	uint8 nOldLGFlags = g_pVersionMgr->GetLGFlags( );
+	g_pVersionMgr->SetLGFlags( LOAD_RESTORE_GAME );
 	UnpackClientSaveMsg(pSaveMessage);
+	g_pVersionMgr->SetLGFlags( nOldLGFlags );
 }
 
 // ----------------------------------------------------------------------- //
