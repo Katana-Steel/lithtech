@@ -276,13 +276,23 @@ bool CScreenGlowMgr::UpdateShader()
 		FileRef ref;
 		ref.m_FileType 	= FILE_ANYFILE;
 		ref.m_pFilename = "ps\\screenglow.psh";
+		bool bCompileShader = true;
 
 		// Try to load it.
 		ILTStream *pStream = g_pIClientFileMgr->OpenFile(&ref);
+		if (NULL == pStream)
+		{
+			// Retail Tron ships only the assembled shader in the LTPS format.
+			ref.m_pFilename = "ps\\screenglow.ps";
+			bCompileShader = false;
+			pStream = g_pIClientFileMgr->OpenFile(&ref);
+			if (NULL != pStream)
+				dsi_ConsolePrint("ScreenGlow: ps\\screenglow.psh is missing, using the assembled ps\\screenglow.ps");
+		}
 		if (NULL != pStream)
 		{
 			if (LTPixelShaderMgr::GetSingleton().AddPixelShader(pStream, ref.m_pFilename,
-																LTPixelShader::PIXELSHADER_SCREENGLOW, true))
+																LTPixelShader::PIXELSHADER_SCREENGLOW, bCompileShader))
 			{
 				pPixelShader = LTPixelShaderMgr::GetSingleton().GetPixelShader(LTPixelShader::PIXELSHADER_SCREENGLOW);
 			}
@@ -299,6 +309,7 @@ bool CScreenGlowMgr::UpdateShader()
 	}
 
 	// The shader is no good.
+	dsi_ConsolePrint("ScreenGlow: cannot load the glow pixel shader, using the fixed function blur");
 	m_bFailedLoadingShader = true;
 	return false;
 }
