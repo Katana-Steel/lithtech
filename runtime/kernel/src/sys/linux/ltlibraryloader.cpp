@@ -12,7 +12,7 @@
 
 #include <iostream>
 #include <dlfcn.h>
-#include <linux/stddef.h>
+#include <stddef.h>
 #include "syslibraryloader.h"
 
 HLTMODULE LTLibraryLoader::OpenLibrary(const char* pSoName)

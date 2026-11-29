@@ -14,7 +14,7 @@
 
 
 // a few platform-specificities
-#if defined(WIN32) || defined(__linux__)
+#if defined(WIN32) || defined(__linux__) || defined(__EMSCRIPTEN__)
 
 /*!	
 On the PC, this is an alpha of 1.0 (opaque).
