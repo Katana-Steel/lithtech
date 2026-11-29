@@ -1664,10 +1664,10 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 			FileRef playSoundFileRef{FILE_CLIENTFILE, wavs[w].c_str()};
 			pIdent = client_file_mgr->GetFileIdentifier(&playSoundFileRef, TYPECODE_SOUND);
 
-			if (pIdent)
+			pSoundBuffer = pIdent ? soundmgr->CreateBuffer(*pIdent) : LTNULL;
+			if (pSoundBuffer)
 			{
 				strncpy(psi.m_szSoundName, playSoundFileRef.m_pFilename, _MAX_PATH);
-				pSoundBuffer = soundmgr->CreateBuffer(*pIdent);
 				pSoundInstances[w] = new CLocalSoundInstance();
 				pSoundInstances[w]->Init(*pSoundBuffer, psi, 0);
 #ifndef ACQUIRE_SAMPLE_ON_PLAY
