@@ -204,18 +204,19 @@ static LTVector FindTargetInLocalPos(const CTrackedNode* pNode, const LTMatrix& 
 //the last date in seconds
 static float UpdateNodeTime(CTrackedNode* pNode)
 {
-	clock_t CurrTime = clock();
+	// The engine time follows TimeScale. clock() counts the CPU time of the process.
+	float fCurrTime = g_pLTBase->GetTime();
 
-	//special case when the previous time was 0, indicating that this is the first
+	//special case when the previous time is negative, indicating that this is the first
 	//update
 
 	float fTimeDelta = 0.0f;
 
-	if(pNode->m_LastUpdate != 0)
-		fTimeDelta = (float)(CurrTime - pNode->m_LastUpdate) / (float)CLOCKS_PER_SEC;
+	if(pNode->m_fLastUpdate >= 0.0f && fCurrTime > pNode->m_fLastUpdate)
+		fTimeDelta = fCurrTime - pNode->m_fLastUpdate;
 
 	//update our time
-	pNode->m_LastUpdate = CurrTime;
+	pNode->m_fLastUpdate = fCurrTime;
 
 	return fTimeDelta;
 }
