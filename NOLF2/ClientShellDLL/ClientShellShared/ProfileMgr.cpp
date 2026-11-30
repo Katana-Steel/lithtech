@@ -157,7 +157,8 @@ void SaveDisplaySettings()
 									"GammaG",
 									"GammaB",
 									"FOV",
-									"Windowed"
+									"Windowed",
+									"BorderlessFullscreen"
 								};
 
 	uint32 nNumVals = sizeof(pszValsToSave) / sizeof(pszValsToSave[0]);
@@ -1070,6 +1071,20 @@ void CUserProfile::ImplementMusicVolume()
 	g_pGameClientShell->GetMusic()->SetMenuVolume(m_nMusicVolume);
 }
 
+void ApplyWindowMode()
+{
+	typedef void (*ApplyWindowModeFn)();
+	ApplyWindowModeFn pfnApply = LTNULL;
+	if (g_pLTClient->GetEngineHook("apply_window_mode", (void**)&pfnApply) == LT_OK && pfnApply)
+	{
+		pfnApply();
+	}
+	else
+	{
+		g_pLTClient->CPrint("ApplyWindowMode: the engine has no apply_window_mode hook. The window mode does not change.");
+	}
+}
+
 void CUserProfile::ApplyDisplay()
 {
 	LTBOOL previousWindowed = GetConsoleInt("Windowed", 1);
@@ -1108,7 +1123,7 @@ void CUserProfile::ApplyDisplay()
 		}
 
 
-		if ((pMode && bWindowedModeChanged) || (pMode && !IsRendererEqual(pMode, &currentMode)))
+		if (pMode && !IsRendererEqual(pMode, &currentMode))
 		{
 			//switch renderers
 			g_pInterfaceResMgr->DrawMessage(IDS_REINITIALIZING_RENDERER);
@@ -1121,11 +1136,11 @@ void CUserProfile::ApplyDisplay()
 //				g_pLTClient->CPrint("CUserProfile::ApplyDisplay() : cancel restart because of mode change");
 			bRestart = false;
 
-			SDL_Window* window;
-			if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
-			{
-				SDL_SetWindowFullscreen(window, m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
-			}
+		}
+		// The engine sets the window mode again after a new render mode. A change of Windowed alone needs no new render mode.
+		if (bWindowedModeChanged)
+		{
+			ApplyWindowMode();
 		}
 
 		// Free the linked list of render modes
