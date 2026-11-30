@@ -171,6 +171,9 @@ void CMessageBox::Show(const char *pString, MBCreate* pCreate, uint8 nFontSize, 
 
 	//build everything at normal scale to make calculations easier
 	m_Dlg.SetScale(1.0f);
+	// The last showing left the buttons at the screen scale. The layout below reads their base size.
+	m_pOK->ApplyPosition(1.0f, 0);
+	m_pCancel->ApplyPosition(1.0f, 0);
 
 	m_pText->SetFixedWidth(kBaseWidth-2*kIndent);
 	m_pText->SetString(pString);
