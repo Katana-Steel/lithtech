@@ -1128,12 +1128,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 			pProfile->m_bWindowed = (atoi(pStr) == 1);
 		}
 
-		SDL_Window* window;
-
-		if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
-		{
-			SDL_SetWindowFullscreen(window, pProfile->m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
-		}
+		ApplyWindowMode();
 	}
 
 	// Initialize the global physics states...
@@ -4508,6 +4503,19 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 
 void CGameClientShell::HandleEvent(SDL_Event e)
 {
+	// Alt+Enter, or Command+Enter on macOS, switches between the window and fullscreen. The profile saves the choice.
+	if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) &&
+		(e.key.keysym.mod & (KMOD_ALT | KMOD_GUI)))
+	{
+		CUserProfile* pProfile = g_pProfileMgr->GetCurrentProfile();
+		if (pProfile)
+		{
+			pProfile->m_bWindowed = !pProfile->m_bWindowed;
+			pProfile->ApplyDisplay();
+			pProfile->Save();
+		}
+		return;
+	}
 	if (e.type == SDL_MOUSEBUTTONDOWN)
 	{
 		if (e.button.button == SDL_BUTTON_LEFT)
