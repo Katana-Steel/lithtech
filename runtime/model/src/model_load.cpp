@@ -875,6 +875,11 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 			ModelOBB_Depricated *tmp = new ModelOBB_Depricated [ num_obb ] ;
 			file.Read( tmp, sizeof(ModelOBB_Depricated) * num_obb );
 			delete [] tmp;
+			// The model keeps no box, so its count must be 0: a model instance copies that many boxes.
+			m_NumOBBs = 0;
+			char szBuf[256];
+			snprintf(szBuf, sizeof(szBuf), "Model %s: %u collision boxes in the old format are ignored\n", pFilename, num_obb);
+			dsi_ConsolePrint(szBuf);
 		}
  	}
 #else 
