@@ -4536,7 +4536,36 @@ void CGameClientShell::HandleEvent(SDL_Event e)
 	}
 	else if (e.type == SDL_TEXTINPUT)
 	{
-		OnChar(g_hMainWnd, e.text.text[0], 0);
+		SendTextAsLatin1(e.text.text);
+	}
+}
+
+// SDL gives UTF-8 text. The game fonts and edit controls take Latin-1 characters.
+void CGameClientShell::SendTextAsLatin1(const char *pszUtf8)
+{
+	const unsigned char *p = (const unsigned char *)pszUtf8;
+	while (*p)
+	{
+		uint32 cp = *p;
+		int nMore = 0;
+		if (cp >= 0xF0) { cp &= 0x07; nMore = 3; }
+		else if (cp >= 0xE0) { cp &= 0x0F; nMore = 2; }
+		else if (cp >= 0xC0) { cp &= 0x1F; nMore = 1; }
+		else if (cp >= 0x80) { ++p; continue; }
+		++p;
+		for (; nMore > 0 && (*p & 0xC0) == 0x80; --nMore, ++p)
+			cp = (cp << 6) | (*p & 0x3F);
+		if (nMore > 0)
+			continue;
+		if (cp > 0xFF)
+		{
+			static bool s_bLogged = false;
+			if (!s_bLogged)
+				fprintf(stderr, "text input: U+%04X is not a Latin-1 character, the game fonts cannot show it; dropped (logged once)\n", cp);
+			s_bLogged = true;
+			continue;
+		}
+		OnChar(g_hMainWnd, (char)cp, 0);
 	}
 }
 
