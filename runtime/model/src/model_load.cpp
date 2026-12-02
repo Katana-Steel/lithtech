@@ -870,16 +870,23 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 		}
 		else
 		{
-			// If our model format doesn't support the new OOB format,
-			// read in the data in the old format, then throw it away.
+			// The Tron models (for example the Seeker) have their boxes in this format only.
+			// The Tron game uses them as hit boxes, so convert them.
 			ModelOBB_Depricated *tmp = new ModelOBB_Depricated [ num_obb ] ;
 			file.Read( tmp, sizeof(ModelOBB_Depricated) * num_obb );
+			LT_MEM_TRACK_ALLOC(m_ModelOBBs = new ModelOBB [m_NumOBBs],LT_MEM_TYPE_MODEL);
+			for( uint32 iOBB = 0; iOBB < num_obb; ++iOBB )
+			{
+				ModelOBB &obb = m_ModelOBBs[iOBB];
+				obb.m_Pos = tmp[iOBB].m_Pos;
+				obb.m_Size = tmp[iOBB].m_Size;
+				obb.m_Basis[0] = tmp[iOBB].m_Basis[0];
+				obb.m_Basis[1] = tmp[iOBB].m_Basis[1];
+				obb.m_Basis[2] = tmp[iOBB].m_Basis[2];
+				obb.m_iNode = tmp[iOBB].m_iNode;
+				obb.m_Radius = tmp[iOBB].m_Size.Mag() * 0.5f;
+			}
 			delete [] tmp;
-			// The model keeps no box, so its count must be 0: a model instance copies that many boxes.
-			m_NumOBBs = 0;
-			char szBuf[256];
-			snprintf(szBuf, sizeof(szBuf), "Model %s: %u collision boxes in the old format are ignored\n", pFilename, num_obb);
-			dsi_ConsolePrint(szBuf);
 		}
  	}
 #else 
@@ -938,6 +945,23 @@ LTRESULT Model::Load(ModelLoadRequest *pRequest, const char* pFilename)
 	// (need the node lists for the name searches it does in here).
 	if(!PrecalcNodeLists())
 			{error_val = 9 ; goto Error;}
+
+#if(MODEL_OBB)
+	// A box with a bad node index would read past the node transforms.
+	for( uint32 iOBB = 0; iOBB < m_NumOBBs; )
+	{
+		if( m_ModelOBBs[iOBB].m_iNode < NumNodes() )
+		{
+			++iOBB;
+			continue;
+		}
+		char szBuf[256];
+		snprintf(szBuf, sizeof(szBuf), "Model %s: collision box %u has the bad node %u and is ignored\n", pFilename, iOBB, m_ModelOBBs[iOBB].m_iNode);
+		dsi_ConsolePrint(szBuf);
+		m_ModelOBBs[iOBB] = m_ModelOBBs[m_NumOBBs - 1];
+		--m_NumOBBs;
+	}
+#endif
 
 	if (!LoadWeightSets(file)) {
 		error_val = 10 ; goto Error;
