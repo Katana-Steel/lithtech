@@ -648,11 +648,13 @@ void lt_ApplyWindowMode(SDL_Window* pWindow)
 		return;
 	}
 	dsi_PrintToConsole("Window mode: %s", nFlags == 0 ? "window" : (nFlags == SDL_WINDOW_FULLSCREEN ? "fullscreen" : "borderless fullscreen"));
+#ifndef LT_D3D9_GLES
 	int nWinW = 0, nWinH = 0;
 	SDL_GetWindowSize(pWindow, &nWinW, &nWinH);
 	if (nFlags == SDL_WINDOW_FULLSCREEN_DESKTOP && (nWinW != (int)g_Render.m_Width || nWinH != (int)g_Render.m_Height))
 		dsi_PrintToConsole("Fullscreen: dxvk shows the %dx%d picture unscaled in the middle of the %dx%d screen. "
 			"The screen resolution, or BorderlessFullscreen 0, fills the screen.", (int)g_Render.m_Width, (int)g_Render.m_Height, nWinW, nWinH);
+#endif
 }
 
 void lt_RetryWindowMode(SDL_Window* pWindow)
@@ -699,11 +701,20 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 	r_TermRender(0, false);
 #ifdef USE_DXVK
 	window = g_ClientGlob.m_window;
+#ifdef LT_D3D9_GLES
+	flags = SDL_WINDOW_OPENGL;
+#else
 	flags = SDL_WINDOW_VULKAN;
+#endif
 #else
 	window = (SDL_Window*)dsi_GetSDL2Window();
 #endif
 	SDL_DestroyWindow(window);
+#if defined(USE_DXVK) && defined(__APPLE__)
+	// Borderless fullscreen covers the screen in the current Space, as on other systems.
+	// The SDL_VIDEO_MAC_FULLSCREEN_SPACES environment variable can change this.
+	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
+#endif
 	window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
 		SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, flags);
 #ifdef USE_DXVK

@@ -26,11 +26,13 @@ inline bool lt_GetLetterbox(int winW, int winH, int bufW, int bufH, LTLetterbox*
 {
 	if (winW <= 0 || winH <= 0 || bufW <= 0 || bufH <= 0 || (winW == bufW && winH == bufH))
 		return false;
+#ifndef LT_D3D9_GLES
 	pBox->w = bufW;
 	pBox->h = bufH;
 	pBox->x = (winW - bufW) / 2;
 	pBox->y = (winH - bufH) / 2;
 	return true;
+#endif
 	// Compare winW/winH with bufW/bufH without a division.
 	if ((long long)winW * bufH > (long long)winH * bufW)
 	{
