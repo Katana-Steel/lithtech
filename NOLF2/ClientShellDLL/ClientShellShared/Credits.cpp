@@ -17,6 +17,9 @@
 #include "StdAfx.h"
 #include "GameClientShell.h"
 #include "Credits.h"
+#if defined(_TRONBUILD) && !defined(_WIN32)
+#include "../TRON/RetailStrings.h"
+#endif
 #include "VKDefs.h"
 #include <stdio.h>
 #ifdef _WIN32
@@ -978,6 +981,12 @@ CCredit* CCredits::GetCredit(uint16 iCredit)
 
 char* GetTextBuffer(const char* sName)
 {
+#if defined(_TRONBUILD) && !defined(_WIN32)
+	return const_cast<char*>(LoadRetailText(sName));
+#elif !defined(_WIN32)
+	g_pLTClient->CPrint("Credits: no TEXT resource %s on this platform.", sName);
+	return(NULL);
+#endif
 	//if (s_sBuf)
 	//{
 		//return(s_sBuf);

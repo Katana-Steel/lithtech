@@ -26,6 +26,9 @@ enum eSkill
 	SKL_ARMOR,
 	SKL_WEAPON,
 	SKL_GADGET,
+#ifdef _TRONBUILD
+	SKL_ENERGY,
+#endif
 	SKL_SEARCH,
 	kNumSkills
 };
@@ -159,6 +162,19 @@ public:
 	};
 };
 
+#ifdef _TRONBUILD
+class EnergyModifiers : public SkillModifiers
+{
+public:
+	EnergyModifiers() {}
+	enum eMods
+	{
+		eMaxEnergy,		//	The size of the player energy meter
+		kNumModifiers
+	};
+};
+#endif
+
 class SearchModifiers : public SkillModifiers
 {
 public:
@@ -201,6 +217,18 @@ public :
 	uint16					GetModifierDescriptionId(eSkill skl, uint8 nMod);
 #endif
 
+#ifdef _TRONBUILD
+	const StealthModifiers*	GetStealth(eSkillLevel lvl)	{return &m_Stealth[lvl];}
+	const StaminaModifiers*	GetStamina(eSkillLevel lvl)	{return &m_Stamina[lvl];}
+	const AimModifiers*		GetAim(eSkillLevel lvl)		{return &m_Aim[lvl];}
+	const CarryModifiers*	GetCarry(eSkillLevel lvl)	{return &m_Carry[lvl];}
+	const ArmorModifiers*	GetArmor(eSkillLevel lvl)	{return &m_Armor[lvl];}
+	const WeaponModifiers*	GetWeapon(eSkillLevel lvl)	{return &m_Weapon[lvl];}
+	const GadgetModifiers*	GetGadget(eSkillLevel lvl)	{return &m_Gadget[lvl];}
+	const EnergyModifiers*	GetEnergy(eSkillLevel lvl)	{return &m_Energy[lvl];}
+	const SearchModifiers*	GetSearch(eSkillLevel lvl)	{return &m_Search[lvl];}
+#endif
+
 	uint32		GetMultiplayerPool() {return m_nMPPool;}
 	eSkillLevel GetDefaultMultiplayerLevel(eSkill skl) {return m_MPSkillLevel[skl];}
 
@@ -224,6 +252,9 @@ private:
 	ArmorModifiers		m_Armor[kNumSkillLevels];
 	WeaponModifiers		m_Weapon[kNumSkillLevels];
 	GadgetModifiers		m_Gadget[kNumSkillLevels];
+#ifdef _TRONBUILD
+	EnergyModifiers		m_Energy[kNumSkillLevels];
+#endif
 	SearchModifiers		m_Search[kNumSkillLevels];
 };
 

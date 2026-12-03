@@ -273,6 +273,10 @@ LTBOOL MISSION::Init(CButeMgr & buteMgr, const char* aTagName)
 	sPhoto = szStr;
 
 
+#ifdef _TRONBUILD
+	cIdeal.Read( buteMgr, aTagName, "" );
+#endif
+
 	nNumLevels = 0;
 
 	while( nNumLevels < MMGR_MAX_MISSION_LEVELS )
@@ -312,6 +316,11 @@ LTBOOL MISSION::Init(CButeMgr & buteMgr, const char* aTagName)
 		buteMgr.GetString( aTagName, aAttName, " ", szStr, sizeof(szStr) );
 		aLevels[nNumLevels].nNumDefaultMods = BuildModsList( szStr, aLevels[nNumLevels].aDefaultMods,
 															 ARRAY_LEN(aLevels[nNumLevels].aDefaultMods) );
+
+#ifdef _TRONBUILD
+		sprintf( aAttName, "%s%d", MMGR_MISSION_LEVEL, nNumLevels );
+		aLevels[nNumLevels].cIdeal.Read( buteMgr, aTagName, aAttName );
+#endif
 
 		nNumLevels++;
 	}
@@ -524,6 +533,30 @@ int MISSION::BuildModsList(char *pszStr, int* pArray, int nArrayLen)
 //	PURPOSE:	Constructor
 //
 // ----------------------------------------------------------------------- //
+
+#ifdef _TRONBUILD
+// Retail OBJECT.LTO 0x1015db7a: the lists stay strings. Each item is "name [version] [condition]".
+void IDEALLOADOUT::Read( CButeMgr &buteMgr, const char* pszTagName, const char* pszKeyPrefix )
+{
+	char szKey[100];
+	char szStr[512];
+
+	LTSNPrintF( szKey, sizeof( szKey ), "%sIdealWeapons", pszKeyPrefix );
+	buteMgr.GetString( pszTagName, szKey, "", szStr, sizeof( szStr ) );
+	sWeapons = szStr;
+
+	LTSNPrintF( szKey, sizeof( szKey ), "%sIdealSubroutines", pszKeyPrefix );
+	buteMgr.GetString( pszTagName, szKey, "", szStr, sizeof( szStr ) );
+	sSubroutines = szStr;
+
+	LTSNPrintF( szKey, sizeof( szKey ), "%sIdealProcedurals", pszKeyPrefix );
+	buteMgr.GetString( pszTagName, szKey, "", szStr, sizeof( szStr ) );
+	sProcedurals = szStr;
+
+	LTSNPrintF( szKey, sizeof( szKey ), "%sIdealBuildPoints", pszKeyPrefix );
+	nBuildPoints = buteMgr.GetInt( pszTagName, szKey, 0 );
+}
+#endif
 
 LEVEL::LEVEL()
 { 

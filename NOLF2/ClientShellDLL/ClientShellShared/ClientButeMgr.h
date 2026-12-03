@@ -62,6 +62,9 @@ class CClientButeMgr : public CGameButeMgr
         LTVector     GetBreathFXAttributeVector(const char* pAttribute);
 
 		void		GetInterfaceAttributeString(const char* pAttribute, char *pBuf, uint16 nBufLen);
+#ifdef _TRONBUILD
+		void		GetPlayerAttributeString(const char* pAttribute, char *pBuf, uint16 nBufLen);
+#endif
 		float		GetInterfaceAttributeFloat(const char* pAttribute, float fDef);
 
 		int			GetNumSingleWorldPaths()	const { return m_nNumSingleWorldPaths; }

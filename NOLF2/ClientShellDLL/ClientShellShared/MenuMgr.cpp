@@ -27,14 +27,24 @@ namespace
 {
 	bool bHK = false;
 	uint32 g_nSelectColor = argbWhite;
+	uint32 g_nBarNonSelectColor = argbBlack;
 }
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
+#ifdef _TRONBUILD
+// Retail CSHELL.DLL titles: 20 "HELP FILES" and 109 "EMAILS". Help files are the notes of type 2 and up.
+CMenuMgr::CMenuMgr() :
+	m_MenuHelp(MENU_ID_HELP, 20, COMMAND_ID_VIEW_HELP, CTronNoteList::kTypeFirstHelp, 255, true),
+	m_MenuEmails(MENU_ID_EMAILS, 109, COMMAND_ID_VIEW_EMAIL, CTronNoteList::kTypeEmail, CTronNoteList::kTypeEmail, false)
+{
+	m_bOpenedByHotKey = false;
+#else
 CMenuMgr::CMenuMgr()
 {
+#endif
 	m_nMenuIndex = 0xFF;
 	m_pLastMenu = LTNULL;
 	m_pCurrentMenu = LTNULL;
@@ -60,12 +70,19 @@ LTBOOL CMenuMgr::Init()
 	m_MenuArray.reserve(MENU_ID_UNASSIGNED);
 
 	//add menus here
+#ifdef _TRONBUILD
+	// Retail CSHELL.DLL 1016f960: System, Help Files and Emails.
+	m_MenuArray.push_back(&m_MenuSystem);
+	m_MenuArray.push_back(&m_MenuHelp);
+	m_MenuArray.push_back(&m_MenuEmails);
+#else
 	m_MenuArray.push_back(&m_MenuSystem);
 	m_MenuArray.push_back(&m_MenuMission);
 	m_MenuArray.push_back(&m_MenuInventory);
 	m_MenuArray.push_back(&m_MenuKeys);
 	m_MenuArray.push_back(&m_MenuIntel);
 	m_MenuArray.push_back(&m_MenuPlayer);
+#endif
 
 	//init menus
 	for (auto &&menu : m_MenuArray)
@@ -104,10 +121,22 @@ LTBOOL CMenuMgr::Init()
 	uint8 nG = (uint8)vCol.y;
 	uint8 nB = (uint8)vCol.z;
 	g_nSelectColor = SET_ARGB(0xFF,nR,nG,nB);
+#ifdef _TRONBUILD
+	// Retail Tron draws black tabs on the blue bar. Use the [Menu] colour to make them readable.
+	if (g_pLayoutMgr->HasValue(pTag,"NonSelectedColor"))
+	{
+		vCol = g_pLayoutMgr->GetVector(pTag,"NonSelectedColor");
+		g_nBarNonSelectColor = SET_ARGB(0xFF,(uint8)vCol.x,(uint8)vCol.y,(uint8)vCol.z);
+	}
+#endif
 
 	m_nBarSize = size;
 
+#ifdef _TRONBUILD
+	size.x += (int)((float)nOffset / g_pInterfaceResMgr->GetYRatio() * 4.0f / 3.0f);
+#else
 	size.x += nOffset;
+#endif
 
 	m_MenuBar.Init(hBar,hBarTip,size);
 	m_MenuBar.SetBasePos(LTIntPt(0,m_nBarPos));
@@ -119,7 +148,7 @@ LTBOOL CMenuMgr::Init()
 	{
 		CLTGUITextCtrl *pCtrl = debug_new(CLTGUITextCtrl);
 		pCtrl->Create(pMenu->GetTitle(),i++,0,pFont, m_nFontSize,&m_MenuBar);
-		pCtrl->SetColors(g_nSelectColor,argbBlack,argbWhite);
+		pCtrl->SetColors(g_nSelectColor,g_nBarNonSelectColor,argbWhite);
 		pCtrl->SetParam1(pMenu->GetMenuID());
 		m_MenuBar.AddControl(pCtrl,0);
 	}
@@ -175,6 +204,9 @@ LTBOOL CMenuMgr::HandleKeyDown (int vkey, int rep)
 		}
 		if (found && (!m_pCurrentMenu || (*iter)->m_id != m_pCurrentMenu->GetMenuID()) )
 		{
+#ifdef _TRONBUILD
+			m_bOpenedByHotKey = true;
+#endif
 			g_pInterfaceMgr->SwitchToMenu((*iter)->m_id);
 			bHK = true;
 			return LTTRUE;
@@ -522,9 +554,14 @@ void CMenuMgr::SlideOut()
 
 void CMenuMgr::AdjustControls()
 {
+	float nScale = g_pInterfaceResMgr->GetYRatio();
+#ifdef _TRONBUILD
+	// ApplyPosition scales the base position. The 4:3 offset is in screen pixels, so it must not be scaled again.
+	int nOffset = (int)((float)g_pInterfaceResMgr->Get4x3Offset() / nScale);
+#else
 	// We're scaling the offset down a bit
 	int nOffset = g_pInterfaceResMgr->Get4x3Offset() * 0.80f;
-	float nScale = g_pInterfaceResMgr->GetYRatio();
+#endif
 	LTIntPt offset(m_nBarSpacing + nOffset, (m_nBarSize.y - m_nFontSize) / 2);
 
 	for (uint8 i = 0; i < m_MenuBar.GetNumControls(); i++)
@@ -539,6 +576,17 @@ void CMenuMgr::AdjustControls()
 
 		offset.x += m_nBarSpacing + pCtrl->GetBaseWidth();
 	}
+
+#ifdef _TRONBUILD
+	// With our fonts, the tab labels can be wider than the retail bar.
+	// CSubMenu::UpdateFrame draws 3/4 of the width, so the width must cover the labels at that ratio.
+	uint16 nNeeded = (uint16)(offset.x * 4 / 3 + 1);
+	if (nNeeded > m_MenuBar.GetBaseWidth())
+	{
+		m_MenuBar.SetSize(nNeeded, (uint16)m_nBarSize.y);
+		m_MenuBar.SetBasePos(m_MenuBar.GetBasePos());
+	}
+#endif
 }
 
 void CMenuMgr::ScreenDimsChanged()
@@ -556,7 +604,12 @@ void CMenuMgr::ScreenDimsChanged()
 	int nOffset = g_pInterfaceResMgr->Get4x3Offset();
 	float nScale = g_pInterfaceResMgr->GetYRatio();
 	auto size = m_nBarSize;
+#ifdef _TRONBUILD
+	// CSubMenu::UpdateFrame draws 3/4 of the width. The visible bar must end at the 4:3 offset plus the retail width.
+	size.x += (int)((float)nOffset / nScale * 4.0f / 3.0f);
+#else
 	size.x += nOffset;
+#endif
 
 	// We actually want menubar to extend all the way from the left.
 	m_MenuBar.SetSize(size.x, size.y);
@@ -777,6 +830,9 @@ LTBOOL CMenuMgr::OnCommandOn(int command)
 
 	if (found)
 	{
+#ifdef _TRONBUILD
+		m_bOpenedByHotKey = true;
+#endif
 		if (g_pInterfaceMgr->SwitchToMenu((*iter)->m_id))
 		{
 			bHK = true;
@@ -947,13 +1003,13 @@ void CMenuMgr::EnableMenuBar(bool bEnable/*=true*/, uint32 nMenuFlags/*=MB_ALL*/
 
 			if (pCtrl->IsDisabled())
 			{
-				pCtrl->SetColors(g_nSelectColor,argbBlack,argbGray);
+				pCtrl->SetColors(g_nSelectColor,g_nBarNonSelectColor,argbGray);
 			}
 			else
 			{
 				// Control is enabled, so we'll set it's "disabled" color to white...
 
-				pCtrl->SetColors(g_nSelectColor,argbBlack,argbWhite);
+				pCtrl->SetColors(g_nSelectColor,g_nBarNonSelectColor,argbWhite);
 
 				// We need to disable the current menu control here using the new
 				// color (i.e., it will appear white signifying it is actually

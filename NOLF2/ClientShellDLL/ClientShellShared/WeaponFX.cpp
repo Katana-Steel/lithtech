@@ -175,7 +175,11 @@ LTBOOL CWeaponFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 
 	if (!g_cvarFlyByRadius.IsInitted())
 	{
+#ifdef _TRONBUILD
+		g_cvarFlyByRadius.Init(g_pLTClient, "FlyByRadius", NULL, 300.0f);
+#else
 		g_cvarFlyByRadius.Init(g_pLTClient, "FlyByRadius", NULL, 600.0f);
+#endif
 	}
 
 	if (!g_vtBloodSplatsMinNum.IsInitted())
@@ -875,6 +879,17 @@ void CWeaponFX::CreateWeaponSpecificFX()
 		g_pClientFXMgr->CreateClientFX( LTNULL, fxInit, LTTRUE );	
 	}
 
+#ifdef _TRONBUILD
+	// Retail 0x1018be86: one beam from the fire position to the impact for each old style beam of the fire FX.
+	if (m_pAmmo->pFireFX)
+	{
+		for (int i = 0; i < m_pAmmo->pFireFX->nNumOldStyleBeams; ++i)
+		{
+			g_pFXButeMgr->CreateBeamFX(m_pAmmo->pFireFX->apOldStyleBeams[i], m_vFirePos, m_vPos);
+		}
+	}
+#endif
+
 	// Only do impact fx if the client can see the impact position
 	// or the impact fx may last a little while...
 
@@ -943,6 +958,12 @@ void CWeaponFX::CreateWeaponSpecificFX()
 			// Create a blocked weapon fx...
 			g_pFXButeMgr->CreateImpactFX(m_pAmmo->pBlockedFX, cs);
 		}
+#ifdef _TRONBUILD
+		else if ( IMPACT_TYPE_DEADLY_BLOCKED == m_eImpactType )
+		{
+			g_pFXButeMgr->CreateImpactFX(m_pAmmo->pDeadlyBlockedFX, cs);
+		}
+#endif
 		else if ( IMPACT_TYPE_IMPACT == m_eImpactType )
 		{
 			// Create a ricochet weapon fx...

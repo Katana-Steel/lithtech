@@ -12,6 +12,7 @@
 
 #include "AIStimulusMgr.h"
 #include "AI.h"
+#include "VersionMgr.h"
 #include "ObjectMsgs.h"
 #include "ParsedMsg.h"
 #include "VolumeBrushTypes.h"
@@ -52,6 +53,21 @@
 #include "AICentralKnowledgeMgr.h"
 #include "Searchable.h"
 #include "AIGoalSpecialDamage.h"
+#ifdef _TRONBUILD
+#include "AIGoalFConMonster.h"
+
+// As retail: the FCon boss does not use the weapon of a destroyed arm.
+static bool IsDestroyedFConArmWeapon(CAIGoalMgr* pGoalMgr, CAttachmentPosition* pPosition)
+{
+	if( !pGoalMgr || !pPosition )
+	{
+		return false;
+	}
+
+	const CAIGoalFConMonster* pFConGoal = (const CAIGoalFConMonster*)pGoalMgr->FindGoalByType( kGoal_FConMonster );
+	return pFConGoal && pFConGoal->IsWeaponPositionDisabled( pPosition->GetName() );
+}
+#endif
 #include "SharedFXStructs.h"
 
 #include <algorithm>
@@ -95,6 +111,9 @@ BEGIN_CLASS(CAI)
 	// New properties
 
 	ADD_BOOLPROP_FLAG(IsCinematicAI, LTFALSE, 0)
+#ifdef _TRONBUILD
+	ADD_STRINGPROP_FLAG(Alignment, "None", 0)
+#endif
 	ADD_BOOLPROP_FLAG(CanTalk, LTTRUE, 0)
 
 	PROP_DEFINEGROUP(AttributeOverrides, PF_GROUP(3))
@@ -488,10 +507,22 @@ struct DeleteExpiredNodes  // :
 HOBJECT s_hFilterAI = LTNULL;
 
 
+#ifdef _TRONBUILD
+// As retail: the invisible InfoString boxes do not block AI rays.
+static bool IsInfoString(HOBJECT hObj)
+{
+	static HCLASS hInfoString = g_pLTServer->GetClass("InfoString");
+	return hInfoString && g_pLTServer->IsKindOf(g_pLTServer->GetObjectClass(hObj), hInfoString);
+}
+#endif
+
 bool CAI::DefaultFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return false;
     if ( hObj == s_hFilterAI ) return false;
+#ifdef _TRONBUILD
+	if ( IsInfoString(hObj) ) return false;
+#endif
 
     static HCLASS hBody = g_pLTServer->GetClass("Body");
 
@@ -529,6 +560,9 @@ bool CAI::ShootThroughFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return false;
     if ( hObj == s_hFilterAI ) return false;
+#ifdef _TRONBUILD
+	if ( IsInfoString(hObj) ) return false;
+#endif
 
 	if ( IsMainWorld(hObj) )
 	{
@@ -575,6 +609,9 @@ bool CAI::SeeThroughFilterFn(HOBJECT hObj, void *pUserData)
 {
     if ( !hObj ) return false;
     if ( hObj == s_hFilterAI ) return false;
+#ifdef _TRONBUILD
+	if ( IsInfoString(hObj) ) return false;
+#endif
 
 	if ( IsMainWorld(hObj) )
 	{
@@ -703,6 +740,12 @@ CAI::CAI() : CCharacter()
 	m_iPrimaryWeapon = -1;
 	m_ePrimaryWeaponProp = kAP_Weapon3;
 	m_cWeapons = -1;
+#ifdef _TRONBUILD
+	m_CurAttackSide.eSide = kAttackSide_None;
+	m_CurAttackSide.fOffset = 0.f;
+	m_CurAttackSide.bEnabled = false;
+	m_bWeaponFollowsSide = false;
+#endif
 	memset(m_apWeapons, LTNULL, sizeof(CWeapon*)*AI_MAX_WEAPONS);
 	memset(m_apWeaponPositions, LTNULL, sizeof(CAttachmentPosition*)*AI_MAX_WEAPONS);
 	m_cDroppedWeapons = 0;
@@ -750,6 +793,10 @@ CAI::CAI() : CCharacter()
 
     m_bActivated = LTFALSE;
 	m_bAlwaysActivate = LTFALSE;
+#ifdef _TRONBUILD
+	m_nTalkIcons = 0;
+	m_nTalkIconStringId = 0;
+#endif
 	m_bCanTalk = true;
 
 	m_bUnconscious = false;
@@ -792,6 +839,9 @@ CAI::CAI() : CCharacter()
 	m_bCanCarry = false;
 	m_bBeingCarried = false;
 	m_bIsCinematicAI = false;
+#ifdef _TRONBUILD
+	m_szAlignmentOverride[0] = '\0';
+#endif
 	m_bCanWake = true;
 
 	m_bStuckWithTrackDart	= false;
@@ -1051,6 +1101,12 @@ uint32 CAI::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
             uint32 dwRet = CCharacter::EngineMessageFn(messageID, pData, fData);
 			m_pAnimationMgr = g_pAnimationMgrList->GetAnimationMgr( g_pModelButeMgr->GetModelAnimationMgr(m_eModelId) );
 
+			// The template is read with the world properties only, and the save does not hold it.
+			if( !m_pAITemplate )
+			{
+				SetAITemplate( g_pModelButeMgr->GetModelAIName(m_eModelId) );
+			}
+
             Load((ILTMessage_Read*)pData, (uint32)fData);
 			return dwRet;
 		}
@@ -1146,6 +1202,13 @@ uint32 CAI::ObjectMessageFn(HOBJECT hSender, ILTMessage_Read *pMsg)
 
 	switch(messageID)
 	{
+#ifdef _TRONBUILD
+		case MID_QUERY_TARGET_PROPERTIES:
+		{
+			SendTalkIconProperty(hSender, pMsg);
+		}
+		break;
+#endif
 		case MID_DAMAGE:
 		{
 			if ( !Camera::IsActive() )
@@ -1264,6 +1327,14 @@ LTBOOL CAI::ReadProp(ObjectCreateStruct *pData)
 	{
 		m_bIsCinematicAI = g_gp.m_Bool;
 	}
+
+#ifdef _TRONBUILD
+	if ( g_pLTServer->GetPropGeneric( "Alignment", &g_gp ) == LT_OK &&
+		 g_gp.m_String[0] && strcmp( g_gp.m_String, "None" ) != 0 )
+	{
+		SAFE_STRCPY( m_szAlignmentOverride, g_gp.m_String );
+	}
+#endif
     if ( g_pLTServer->GetPropGeneric( "CanTalk", &g_gp ) == LT_OK )
 	{
 		m_bCanTalk = g_gp.m_Bool;
@@ -1578,7 +1649,11 @@ void CAI::InitialUpdate()
 	// more consistant 'access key' for the AI.
 
 	AIASSERT( GetRelationMgr() != NULL, m_hObject,  "No RelationMgr" );
+#ifdef _TRONBUILD
+	GetRelationMgr()->Init( m_hObject, m_szAlignmentOverride[0] ? m_szAlignmentOverride : GetAITemplate()->szAlignment );
+#else
 	GetRelationMgr()->Init( m_hObject, GetAITemplate()->szAlignment );
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -1855,6 +1930,10 @@ bool CAI::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 	static CParsedMsg::CToken s_cTok_IgnoreVolumes("IGNOREVOLUMES");
 	static CParsedMsg::CToken s_cTok_WakeUp("WAKEUP");
 	static CParsedMsg::CToken s_cTok_CineractAI("CINERACTAI");
+#ifdef _TRONBUILD
+	static CParsedMsg::CToken s_cTok_LockIgnoreVolumeState("LOCKIGNOREVOLUMESTATE");
+	static CParsedMsg::CToken s_cTok_ClearPathKnowledge("CLEARPATHKNOWLEDGE");
+#endif
 
 
 
@@ -1930,10 +2009,30 @@ bool CAI::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 		if( ( cMsg.GetArgCount() > 1 ) &&
 			( m_pAIMovement ) )
 		{
+#ifdef _TRONBUILD
+			if( !m_pAIMovement->IsIgnoreVolumesLocked() )
+#endif
 			m_pAIMovement->IgnoreVolumes( IsTrueChar( cMsg.GetArg(1)[0] ) );
 		}
 		return true;
 	}
+
+#ifdef _TRONBUILD
+	else if( cMsg.GetArg(0) == s_cTok_LockIgnoreVolumeState )
+	{
+		if( ( cMsg.GetArgCount() > 1 ) && m_pAIMovement )
+		{
+			m_pAIMovement->LockIgnoreVolumes( IsTrueChar( cMsg.GetArg(1)[0] ) );
+		}
+		return true;
+	}
+
+	else if( cMsg.GetArg(0) == s_cTok_ClearPathKnowledge )
+	{
+		m_pPathKnowledgeMgr->ClearPathKnowledge();
+		return true;
+	}
+#endif
 
 	else if( cMsg.GetArg(0) == s_cTok_TrackLookAt )
 	{
@@ -2016,7 +2115,11 @@ bool CAI::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 
 void CAI::Activate()
 {
+#ifdef _TRONBUILD
+	if (m_bCanTalk && CanActivateNow())
+#else
 	if (m_bCanTalk &&  (m_bAlwaysActivate || (m_pState && m_pState->CanActivate())) )
+#endif
 	{
 		m_bActivated = !m_bActivated;
 
@@ -2104,11 +2207,89 @@ void CAI::HideCharacter(LTBOOL bHide)
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef _TRONBUILD
+void CAI::TalkIconOn(uint8 nIcon, uint32 nStringId)
+{
+	m_nTalkIcons = nIcon;
+	m_nTalkIconStringId = nStringId;
+
+	CAutoMessage cMsg;
+	cMsg.Writeuint8(MID_SFX_MESSAGE);
+	cMsg.Writeuint8(SFX_CHARACTER_ID);
+	cMsg.WriteObject(m_hObject);
+	cMsg.Writeuint8(CFX_TALKICON_ON);
+	g_pLTServer->SendToClient(cMsg.Read(), LTNULL, MESSAGE_GUARANTEED);
+
+	m_byFXFlags |= CHARCREATESTRUCT::eTalkIcon;
+	CreateSpecialFX();
+}
+
+void CAI::TalkIconOff()
+{
+	m_nTalkIcons = kTalkIcon_None;
+	m_nTalkIconStringId = 0;
+	if ( !(m_byFXFlags & CHARCREATESTRUCT::eTalkIcon) )
+		return;
+
+	CAutoMessage cMsg;
+	cMsg.Writeuint8(MID_SFX_MESSAGE);
+	cMsg.Writeuint8(SFX_CHARACTER_ID);
+	cMsg.WriteObject(m_hObject);
+	cMsg.Writeuint8(CFX_TALKICON_OFF);
+	g_pLTServer->SendToClient(cMsg.Read(), LTNULL, MESSAGE_GUARANTEED);
+
+	m_byFXFlags &= ~CHARCREATESTRUCT::eTalkIcon;
+	CreateSpecialFX();
+}
+
+// The client asks for the icon when the crosshair is on a talkable AI. Retail sends the string id for icon types 1 to 3.
+void CAI::SendTalkIconProperty(HOBJECT hSender, ILTMessage_Read *pMsg)
+{
+	CPlayerObj* pPlayer = IsPlayer(hSender) ? (CPlayerObj*)g_pLTServer->HandleToObject(hSender) : LTNULL;
+	if ( !pPlayer )
+		return;
+
+	bool bWanted = false;
+	uint8 nProps = pMsg->Readuint8();
+	for ( uint8 i = 0; i < nProps; ++i )
+	{
+		if ( pMsg->Readuint8() == TARGET_PROP_TALK_ICON )
+			bWanted = true;
+	}
+	if ( !bWanted )
+		return;
+
+	CAutoMessage cProps;
+	cProps.Writeuint8(TARGET_PROP_TALK_ICON);
+	cProps.Writeuint8(m_nTalkIcons);
+	if ( m_nTalkIcons )
+		cProps.Writeuint32(m_nTalkIconStringId);
+
+	CAutoMessage cMsg;
+	cMsg.Writeuint8(MID_QUERY_TARGET_PROPERTIES);
+	cMsg.WriteObject(m_hObject);
+	cMsg.Writeuint8(1);
+	cMsg.WriteMessage(cProps.Read());
+	g_pLTServer->SendToClient(cMsg.Read(), pPlayer->GetClient(), MESSAGE_GUARANTEED);
+}
+
+// The Tron levels turn on a talk icon when a line is ready, and the line turns it off.
+// The AI state does not count: without an icon, the activate command only reaches locked triggers.
+bool CAI::CanActivateNow()
+{
+	return m_nTalkIcons || m_bAlwaysActivate;
+}
+#endif
+
 void CAI::UpdateUserFlagCanActivate()
 {
 	if (m_bCanTalk && !m_bUnconscious && (m_hstrCmdActivateOff || m_hstrCmdActivateOn ))
 	{
+#ifdef _TRONBUILD
+		if ( CanActivateNow() )
+#else
 		if ( m_bAlwaysActivate || (m_pState && m_pState->CanActivate()) )
+#endif
 		{
 			g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
 
@@ -2465,6 +2646,12 @@ bool CAI::HandleCommand(const CParsedMsg &cMsg)
 	static CParsedMsg::CToken s_cTok_Senses("SENSES");
 	static CParsedMsg::CToken s_cTok_AlwaysActivate("ALWAYSACTIVATE");
 	static CParsedMsg::CToken s_cTok_CanTalk("CANTALK");
+#ifdef _TRONBUILD
+	static CParsedMsg::CToken s_cTok_AskIcon("ASKICON");
+	static CParsedMsg::CToken s_cTok_ListenIcon("LISTENICON");
+	static CParsedMsg::CToken s_cTok_SayIcon("SAYICON");
+	static CParsedMsg::CToken s_cTok_TalkLock("TALKLOCK");
+#endif
 	static CParsedMsg::CToken s_cTok_Debug("DEBUG");
 	static CParsedMsg::CToken s_cTok_Move("MOVE");
 	static CParsedMsg::CToken s_cTok_ShootThrough("SHOOTTHROUGH");
@@ -2540,6 +2727,38 @@ bool CAI::HandleCommand(const CParsedMsg &cMsg)
 		m_bAlwaysActivate = IsTrueChar(*cMsg.GetArg(1));
 		UpdateUserFlagCanActivate();
 	}
+#ifdef _TRONBUILD
+	{
+		uint8 nIcon = 0;
+		if ( cMsg.GetArg(0) == s_cTok_AskIcon ) nIcon = kTalkIcon_Ask;
+		else if ( cMsg.GetArg(0) == s_cTok_ListenIcon ) nIcon = kTalkIcon_Listen;
+		else if ( cMsg.GetArg(0) == s_cTok_SayIcon ) nIcon = kTalkIcon_Say;
+		if ( nIcon )
+		{
+			// "1" shows the icon only if no icon shows. "0" removes any icon, as retail.
+			if ( cMsg.GetArgCount() > 1 && IsTrueChar(*cMsg.GetArg(1)) )
+			{
+				if ( !m_nTalkIcons )
+					TalkIconOn( nIcon, cMsg.GetArgCount() > 2 ? (uint32)atoi( cMsg.GetArg(2) ) : 0 );
+			}
+			else
+			{
+				TalkIconOff();
+			}
+			UpdateUserFlagCanActivate();
+			return true;
+		}
+	}
+#endif
+#ifdef _TRONBUILD
+	// Tron dialogues send "TalkLock 1" when they start and "TalkLock 0" when they end.
+	if ( cMsg.GetArg(0) == s_cTok_TalkLock )
+	{
+		m_bCanTalk = !( cMsg.GetArgCount() > 1 && IsTrueChar(*cMsg.GetArg(1)) );
+		UpdateUserFlagCanActivate();
+		return true;
+	}
+#endif
 	if ( cMsg.GetArg(0) == s_cTok_CanTalk )
 	{
 		m_bCanTalk = !!IsTrueChar(*cMsg.GetArg(1));
@@ -3063,6 +3282,12 @@ LTBOOL CAI::HasWeapon(EnumAIWeaponType eWeaponType)
 	WEAPON const *pWeaponData;
 	for( int32 iWeapon=0; iWeapon < m_cWeapons; ++iWeapon )
 	{
+#ifdef _TRONBUILD
+		if( IsDestroyedFConArmWeapon( m_pGoalMgr, m_apWeaponPositions[iWeapon] ) )
+		{
+			continue;
+		}
+#endif
 		pWeaponData = g_pWeaponMgr->GetWeapon( m_apWeapons[iWeapon]->GetId() );
 		if (pWeaponData && ( pWeaponData->nAIWeaponType == eWeaponType ) )
 		{
@@ -3139,6 +3364,12 @@ CWeapon* CAI::GetWeapon(EnumAIWeaponType eWeaponType)
 	WEAPON const *pWeaponData;
 	for( int32 iWeapon=0; iWeapon < m_cWeapons; ++iWeapon )
 	{
+#ifdef _TRONBUILD
+		if( IsDestroyedFConArmWeapon( m_pGoalMgr, m_apWeaponPositions[iWeapon] ) )
+		{
+			continue;
+		}
+#endif
 		pWeaponData = g_pWeaponMgr->GetWeapon( m_apWeapons[iWeapon]->GetId() );
 		if (pWeaponData && ( pWeaponData->nAIWeaponType == eWeaponType ) )
 		{
@@ -3178,9 +3409,50 @@ EnumAnimProp CAI::GetWeaponProp(EnumAIWeaponType eWeaponType)
 
 LTBOOL CAI::SetCurrentWeapon( EnumAIWeaponType eWeaponType )
 {
+#ifdef _TRONBUILD
+	// Retail Tron (0x1012f380): the weapon follows the attack side.
+	// Left uses weapon 1, right weapon 0, center weapon 2, or weapon 3 for melee.
+	// A melee request first moves the AI to the center side.
+	if( m_bWeaponFollowsSide )
+	{
+		if( eWeaponType == kAIWeap_Melee && m_aAttackSides.size() > 2 )
+		{
+			m_CurAttackSide = m_aAttackSides[2];
+		}
+
+		int iSideWeapon = -1;
+		switch( m_CurAttackSide.eSide )
+		{
+			case kAttackSide_Left:		iSideWeapon = 1; break;
+			case kAttackSide_Right:		iSideWeapon = 0; break;
+			case kAttackSide_Center:	iSideWeapon = ( eWeaponType == kAIWeap_Melee ) ? 3 : 2; break;
+			default: break;
+		}
+
+		if( iSideWeapon >= 0 && iSideWeapon < m_cWeapons && m_apWeapons[iSideWeapon] )
+		{
+			if( m_iCurrentWeapon != iSideWeapon )
+			{
+				WEAPON const* pSideWeaponData = g_pWeaponMgr->GetWeapon( m_apWeapons[iSideWeapon]->GetId() );
+				AITRACE( AIShowStates, ( m_hObject, "Attack side %d: weapon %d %s", (int)m_CurAttackSide.eSide, iSideWeapon, pSideWeaponData ? pSideWeaponData->szName : "?" ) );
+			}
+			m_iCurrentWeapon = iSideWeapon;
+			return LTTRUE;
+		}
+
+		g_pLTServer->CPrint( "AI %s: no weapon %d for attack side %d. The AI uses the first weapon of the type.", GetName(), iSideWeapon, (int)m_CurAttackSide.eSide );
+	}
+#endif
+
 	WEAPON const *pWeaponData;
 	for( int32 iWeapon=0; iWeapon < m_cWeapons; ++iWeapon )
 	{
+#ifdef _TRONBUILD
+		if( IsDestroyedFConArmWeapon( m_pGoalMgr, m_apWeaponPositions[iWeapon] ) )
+		{
+			continue;
+		}
+#endif
 		pWeaponData = g_pWeaponMgr->GetWeapon( m_apWeapons[iWeapon]->GetId() );
 		if (pWeaponData && ( pWeaponData->nAIWeaponType == eWeaponType ) )
 		{
@@ -3191,6 +3463,163 @@ LTBOOL CAI::SetCurrentWeapon( EnumAIWeaponType eWeaponType )
 
 	return LTFALSE;
 }
+
+#ifdef _TRONBUILD
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CAI::InitAttackSides
+//
+//	PURPOSE:	Retail Tron: read the attack sides of the brain. With
+//				SelectWeaponBasedOnVisibility the AI starts on the second
+//				side, else on a random side.
+//
+// ----------------------------------------------------------------------- //
+
+void CAI::InitAttackSides()
+{
+	m_aAttackSides.clear();
+	m_bWeaponFollowsSide = false;
+	m_CurAttackSide.eSide = kAttackSide_None;
+	m_CurAttackSide.fOffset = 0.f;
+	m_CurAttackSide.bEnabled = false;
+
+	if( !m_pBrain )
+	{
+		return;
+	}
+
+	struct SideData
+	{
+		EnumAIDataType	eData;
+		EnumAttackSide	eSide;
+		LTFLOAT			fSign;
+	};
+	static const SideData s_aSideData[] =
+	{
+		{ kAIData_AttackLeftMaxDist,	kAttackSide_Left,	-1.f },
+		{ kAIData_AttackRightMaxDist,	kAttackSide_Right,	1.f },
+		{ kAIData_AttackCenterMaxDist,	kAttackSide_Center,	1.f },
+	};
+
+	for( uint32 iSide = 0; iSide < sizeof(s_aSideData) / sizeof(s_aSideData[0]); ++iSide )
+	{
+		if( m_pBrain->GetAIDataExist( s_aSideData[iSide].eData ) )
+		{
+			AttackSide side;
+			side.eSide = s_aSideData[iSide].eSide;
+			side.fOffset = s_aSideData[iSide].fSign * m_pBrain->GetAIData( s_aSideData[iSide].eData );
+			side.bEnabled = true;
+			m_aAttackSides.push_back( side );
+		}
+	}
+
+	if( m_pBrain->GetAIDataExist( kAIData_SelectWeaponBasedOnVisibility ) )
+	{
+		m_bWeaponFollowsSide = ( m_pBrain->GetAIData( kAIData_SelectWeaponBasedOnVisibility ) == 1.f );
+	}
+
+	if( m_aAttackSides.empty() )
+	{
+		return;
+	}
+
+	if( m_bWeaponFollowsSide )
+	{
+		if( m_aAttackSides.size() < 2 )
+		{
+			g_pLTServer->CPrint( "AI %s: SelectWeaponBasedOnVisibility needs two attack sides. The AI starts on the first.", GetName() );
+		}
+		m_CurAttackSide = m_aAttackSides[ ( m_aAttackSides.size() > 1 ) ? 1 : 0 ];
+	}
+	else
+	{
+		m_CurAttackSide = m_aAttackSides[ GetRandom( 0, (int)m_aAttackSides.size() - 1 ) ];
+	}
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CAI::DisableAttackSidesOfDestroyedArms
+//
+//	PURPOSE:	Retail Tron: the FCon boss cannot use the side of a destroyed arm.
+//
+// ----------------------------------------------------------------------- //
+
+void CAI::DisableAttackSidesOfDestroyedArms()
+{
+	const CAIGoalFConMonster* pFConGoal = m_pGoalMgr ? (const CAIGoalFConMonster*)m_pGoalMgr->FindGoalByType( kGoal_FConMonster ) : LTNULL;
+	if( !pFConGoal || m_aAttackSides.size() <= 2 )
+	{
+		return;
+	}
+
+	if( pFConGoal->IsLeftArmDestroyed() )
+	{
+		m_aAttackSides[0].bEnabled = false;
+	}
+	if( pFConGoal->IsRightArmDestroyed() )
+	{
+		m_aAttackSides[1].bEnabled = false;
+	}
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CAI::NextAttackSide
+//
+//	PURPOSE:	Move to the next enabled attack side, in list order.
+//
+// ----------------------------------------------------------------------- //
+
+void CAI::NextAttackSide()
+{
+	const int cSides = (int)m_aAttackSides.size();
+	int iCurSide = -1;
+	for( int iSide = 0; iSide < cSides; ++iSide )
+	{
+		if( m_aAttackSides[iSide].eSide == m_CurAttackSide.eSide )
+		{
+			iCurSide = iSide;
+			break;
+		}
+	}
+
+	for( int iStep = 1; iStep <= cSides; ++iStep )
+	{
+		const int iSide = ( iCurSide + iStep ) % cSides;
+		if( m_aAttackSides[iSide].bEnabled )
+		{
+			m_CurAttackSide = m_aAttackSides[iSide];
+			AITRACE( AIShowStates, ( m_hObject, "Attack side %d (offset %.1f)", (int)m_CurAttackSide.eSide, m_CurAttackSide.fOffset ) );
+			return;
+		}
+	}
+
+	g_pLTServer->CPrint( "AI %s: no enabled attack side. The AI keeps side %d.", GetName(), (int)m_CurAttackSide.eSide );
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CAI::GetAttackSideCheckPosition
+//
+//	PURPOSE:	Retail Tron (0x101308b0): the position of the current side,
+//				at half the height of the AI.
+//
+// ----------------------------------------------------------------------- //
+
+LTVector CAI::GetAttackSideCheckPosition( bool bKeepSide )
+{
+	DisableAttackSidesOfDestroyedArms();
+	if( !bKeepSide && !m_aAttackSides.empty() )
+	{
+		NextAttackSide();
+	}
+
+	LTVector vPos = GetPosition() + ( GetTorsoRight() * m_CurAttackSide.fOffset );
+	vPos.y += GetDims().y * 0.5f;
+	return vPos;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -4676,6 +5105,13 @@ void CAI::Save(ILTMessage_Write *pMsg, uint32 dwSaveFlags)
 	SAVE_BOOL(m_bActivated);
 	SAVE_BOOL(m_bAlwaysActivate);
 	SAVE_bool(m_bCanTalk);
+#ifdef _TRONBUILD
+	SAVE_BYTE(m_nTalkIcons);
+	SAVE_DWORD(m_nTalkIconStringId);
+	SAVE_BYTE(m_CurAttackSide.eSide);
+	SAVE_FLOAT(m_CurAttackSide.fOffset);
+	SAVE_bool(m_CurAttackSide.bEnabled);
+#endif
 
 	SAVE_bool(m_bUnconscious);
 
@@ -4878,6 +5314,26 @@ void CAI::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	LOAD_BOOL(m_bActivated);
 	LOAD_BOOL(m_bAlwaysActivate);
 	LOAD_bool(m_bCanTalk);
+#ifdef _TRONBUILD
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronTalkIcons )
+	{
+		LOAD_BYTE(m_nTalkIcons);
+		// Saves made before the client drew the icons have no icon bit in m_byFXFlags.
+		if ( m_nTalkIcons )
+			m_byFXFlags |= CHARCREATESTRUCT::eTalkIcon;
+	}
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronTalkIconString )
+	{
+		LOAD_DWORD(m_nTalkIconStringId);
+	}
+	// SetBrain made the attack side list again. Older saves keep its first side.
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronAttackSide )
+	{
+		LOAD_BYTE_CAST(m_CurAttackSide.eSide, EnumAttackSide);
+		LOAD_FLOAT(m_CurAttackSide.fOffset);
+		LOAD_bool(m_CurAttackSide.bEnabled);
+	}
+#endif
 
 	LOAD_bool(m_bUnconscious);
 
@@ -5641,9 +6097,12 @@ LTFLOAT CAI::ComputeDamageModifier(ModelNode eModelNode)
 {
     LTFLOAT fModifier = CCharacter::ComputeDamageModifier(eModelNode);
 
+	// Retail Tron 0x10134e10 does not cap the node factor of an alert AI.
 	if ( IsAlert() )
 	{
+#ifndef _TRONBUILD
         fModifier = Min<LTFLOAT>(2.0f, fModifier);
+#endif
 	}
 	else
 	{
@@ -5933,6 +6392,14 @@ void CAI::SetAITemplate(const char* pszName )
 	AIASSERT( pszName != NULL, m_hObject, "Setting AITemplate to NULL template." );
 
 	int nTemplate = g_pAIButeMgr->GetTemplateIDByName( pszName );
+#ifdef _TRONBUILD
+	// The retail ZealotBall model (a Zealot in ball mode, WEAPONS.TXT) names a template that AIBUTES.TXT lacks.
+	if ( nTemplate < 0 && pszName && !strcmp( pszName, "ZealotBall" ) )
+	{
+		nTemplate = g_pAIButeMgr->GetTemplateIDByName( "Zealot" );
+		g_pLTServer->CPrint( "AI template ZealotBall does not exist. Using the Zealot template." );
+	}
+#endif
 	AIASSERT( nTemplate >= 0 && nTemplate < g_pAIButeMgr->GetNumTemplates(), m_hObject, "Template out of bounds" );
 
 	// Some retail models name an AI template that does not exist.

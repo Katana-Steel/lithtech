@@ -72,6 +72,11 @@
 #include "TriggerFX.h"
 #include "RadarObjectFX.h"
 #include "ActivateObjectFX.h"
+#ifdef _TRONBUILD
+#include "../TRON/ClientFXAndActivateTypeFX.h"
+#include "../TRON/ClientFxUserFX.h"
+#include "../TRON/SpectatorObjectFX.h"
+#endif
 #include <cmath>
 
 // NOTE:  These indexes should map EXACTLY to the SFX ids defined
@@ -138,6 +143,12 @@ static unsigned int s_nDynArrayMaxNums[DYN_ARRAY_SIZE] =
 	20,		// RadarObject
 	512,	// ActivateObject
 	3,		// DoomsDay pieces
+#ifdef _TRONBUILD
+	1,		// 59, not used
+	5,		// ClientFX user
+	50,		// ClientFX and activate type
+	16,		// Spectator points
+#endif
 };
 
 
@@ -720,6 +731,17 @@ void CSFXMgr::HandleSFXMsg(HLOCALOBJ hObj, ILTMessage_Read *pMsg)
 			CreateSFX( nId, LTNULL, pMsg, hObj );
 		}
 		break;
+
+#ifdef _TRONBUILD
+		case SFX_PRANKSTERPROJECTILE_ID:
+		case SFX_CLIENTFXANDACTIVATETYPE_ID:
+		case SFX_CLIENTFXUSER_ID:
+		case SFX_SPECTATOROBJECT_ID:
+		{
+			CreateSFX( nId, LTNULL, pMsg, hObj );
+		}
+		break;
+#endif
 
 		default : break;
 	}
@@ -1415,6 +1437,32 @@ CSpecialFX* CSFXMgr::CreateSFX(uint8 nId, SFXCREATESTRUCT *psfxCreateStruct,
 		}
 		break;
 
+#ifdef _TRONBUILD
+		case SFX_PRANKSTERPROJECTILE_ID:
+		{
+			pSFX = debug_new( CPranksterProjectileFX );
+		}
+		break;
+
+		case SFX_CLIENTFXANDACTIVATETYPE_ID:
+		{
+			pSFX = debug_new( CClientFXAndActivateTypeFX );
+		}
+		break;
+
+		case SFX_CLIENTFXUSER_ID:
+		{
+			pSFX = debug_new( CClientFxUserFX );
+		}
+		break;
+
+		case SFX_SPECTATOROBJECT_ID:
+		{
+			pSFX = debug_new( CSpectatorObjectFX );
+		}
+		break;
+#endif
+
 		default :
             return LTNULL;
 		break;
@@ -1991,6 +2039,23 @@ void CSFXMgr::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 			m_dynSFXLists[SFX_BODY_ID][i]->OnModelKey(hObj, pArgs);
 		}
 	}
+
+#ifdef _TRONBUILD
+	const uint8 aModelKeyFX[] = { SFX_CLIENTFXANDACTIVATETYPE_ID, SFX_CLIENTFXUSER_ID };
+	for (uint8 nFXType : aModelKeyFX)
+	{
+		nNumSFX = m_dynSFXLists[nFXType].GetSize();
+
+		for (i=0; i < nNumSFX; i++)
+		{
+			CSpecialFX* pFX = m_dynSFXLists[nFXType][i];
+			if (pFX && pFX->GetServerObj() == hObj)
+			{
+				pFX->OnModelKey(hObj, pArgs);
+			}
+		}
+	}
+#endif
 }
 
 CCharacterFX* CSFXMgr::GetCharacterFX(HOBJECT hObject)

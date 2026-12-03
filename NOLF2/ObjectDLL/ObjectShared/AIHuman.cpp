@@ -420,7 +420,11 @@ void CAIHuman::CreateArmor()
 	for(int i = 0; i < cObjects; i++ )
 	{
 		AIASSERT( apObjects[i], m_hObject, "CAIHuman::CreateArmor: Invalid object referenced" );
+#ifdef _TRONBUILD
+		SendArmorMsg( apObjects[i], "ARMOR_ON" );
+#else
 		SendTriggerMsgToObject( LTNULL, apObjects[i]->m_hObject, LTFALSE, "ARMOR_ON" );
+#endif
 	}
 }
 
@@ -445,10 +449,40 @@ void CAIHuman::DestroyArmor()
 	for(int i = 0; i < cObjects; i++ )
 	{
 		AIASSERT( apObjects[i], m_hObject, "CAIHuman::DestroyArmor: Invalid object referenced" );
+#ifdef _TRONBUILD
+		SendArmorMsg( apObjects[i], "ARMOR_OFF" );
+#else
 		SendTriggerMsgToObject( LTNULL, apObjects[i]->m_hObject, LTFALSE, "ARMOR_OFF" );
+#endif
 	}
 }
 
+
+#ifdef _TRONBUILD
+// Retail sends the armor messages to each attached object. Only PowerArmor uses them.
+void CAIHuman::SendArmorMsg( BaseClass* pObject, const char* szMsg )
+{
+	static HCLASS s_hPowerArmor = g_pLTServer->GetClass( "PowerArmor" );
+	if ( !g_pLTServer->IsKindOf( g_pLTServer->GetObjectClass( pObject->m_hObject ), s_hPowerArmor ) )
+	{
+		return;
+	}
+	SendTriggerMsgToObject( LTNULL, pObject->m_hObject, LTFALSE, szMsg );
+}
+
+void CAIHuman::RemoveArmor()
+{
+	CAI::RemoveArmor();
+
+	BaseClass* apObjects[AI_MAX_OBJECTS];
+	CAttachmentPosition* apObjectPositions[AI_MAX_OBJECTS];
+	int cObjects = m_pAttachments->EnumerateObjects(apObjects, apObjectPositions, AI_MAX_OBJECTS);
+	for( int i = 0; i < cObjects; i++ )
+	{
+		SendArmorMsg( apObjects[i], "ARMOR_REMOVE" );
+	}
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -1229,7 +1263,9 @@ void CAIHuman::HandleDamage(const DamageStruct& damage)
 	}
 
 	// If hit by a tracking device just be completely oblivious to the actual damage and begin tracking... 
+	// Tron has no tracker: its damage type 33 is the PRod.
 
+#ifndef _TRONBUILD
 	if( damage.eType == DT_GADGET_TRACKER )
 	{
 		// Send message to begin tracking...
@@ -1239,6 +1275,7 @@ void CAIHuman::HandleDamage(const DamageStruct& damage)
 		m_fLastPainVolume = 0.0f;
 		return;
 	}
+#endif
 
 	// Ignore shots from camera disabler.
 
@@ -1755,6 +1792,13 @@ void CAIHuman::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 
 	CAI::Load(pMsg, dwLoadFlags);
 
+	// The human type and its movement modifier come from the template, and the save does not hold them.
+	// Without them, a hovering AI (Byte) walks on the floor after a load and leaves its key-framer route.
+	if( m_eHumanType == eHT_Invalid && GetAITemplate() )
+	{
+		SetAIType( GetAITemplate()->szHumanType );
+	}
+
 	// Load state...
 
 	uint32 dwState;
@@ -1842,6 +1886,12 @@ bool CAIHuman::SetBrain( char const* pszBrain )
 			pDestructable->SetCantDamageFlags( ~( g_pAIButeMgr->GetDamageMask( nDamageMaskID )->dfDamageTypes ) );
 		}
 	}
+
+#ifdef _TRONBUILD
+	if( GetDestructible() )
+		GetDestructible()->SetOnlyDamagedByPlayer( m_pBrain->GetOnlyDamagedByPlayer() );
+	InitAttackSides();
+#endif
 
 	// Set music mood boundaries.
 

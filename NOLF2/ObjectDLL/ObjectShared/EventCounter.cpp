@@ -15,6 +15,7 @@
 #include "ObjectMsgs.h"
 #include "ParsedMsg.h"
 #include "CommandMgr.h"
+#include "VersionMgr.h"
 
 LINKFROM_MODULE( EventCounter );
 
@@ -76,6 +77,9 @@ CMDMGR_BEGIN_REGISTER_CLASS( EventCounter )
 	CMDMGR_ADD_MSG( DECREMENT,	2,	NULL,	"DECREMENT <amount>" )
 	CMDMGR_ADD_MSG( LOCK,		1,	NULL,	"LOCK" )
 	CMDMGR_ADD_MSG( UNLOCK,		1,	NULL,	"UNLOCK" )
+#ifdef _TRONBUILD
+	CMDMGR_ADD_MSG( RESET,		1,	NULL,	"RESET" )
+#endif
 
 CMDMGR_END_REGISTER_CLASS( EventCounter, BaseClass )
 
@@ -121,6 +125,9 @@ EventCounter::EventCounter() : GameBase()
 {
     m_bLocked = LTFALSE;
 	m_nCurVal = 0;
+#ifdef _TRONBUILD
+	m_nStartVal = 0;
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -197,6 +204,9 @@ bool EventCounter::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 	static CParsedMsg::CToken s_cTok_Decrement("DECREMENT");
 	static CParsedMsg::CToken s_cTok_Lock("LOCK");
 	static CParsedMsg::CToken s_cTok_Unlock("UNLOCK");
+#ifdef _TRONBUILD
+	static CParsedMsg::CToken s_cTok_Reset("RESET");
+#endif
 
 	if ((cMsg.GetArg(0) == s_cTok_Inc) ||
 		(cMsg.GetArg(0) == s_cTok_Increment))
@@ -238,6 +248,13 @@ bool EventCounter::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 	{
         m_bLocked = LTFALSE;
 	}
+#ifdef _TRONBUILD
+	// Retail OBJECT.LTO 0x1025e4b6: RESET puts back the starting value and keeps the lock.
+	else if (cMsg.GetArg(0) == s_cTok_Reset)
+	{
+		m_nCurVal = m_nStartVal;
+	}
+#endif
 	else
 		return GameBase::OnTrigger(hSender, cMsg);
 
@@ -353,6 +370,9 @@ LTBOOL EventCounter::ReadProp(ObjectCreateStruct *pInfo)
     if (g_pLTServer->GetPropGeneric("StartingValue", &genProp) == LT_OK)
 	{
 		m_nCurVal = genProp.m_Long;
+#ifdef _TRONBUILD
+		m_nStartVal = m_nCurVal;
+#endif
 	}
 
     return LTTRUE;
@@ -376,6 +396,9 @@ void EventCounter::Save(ILTMessage_Write *pMsg)
 	{
 		m_EventData[i].Save(pMsg);
 	}
+#ifdef _TRONBUILD
+	SAVE_INT(m_nStartVal);
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -395,4 +418,15 @@ void EventCounter::Load(ILTMessage_Read *pMsg)
 	{
 		m_EventData[i].Load(pMsg);
 	}
+#ifdef _TRONBUILD
+	if (g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronCounterStart)
+	{
+		LOAD_INT(m_nStartVal);
+	}
+	else
+	{
+		m_nStartVal = 0;
+		g_pLTServer->CPrint("EventCounter %s: the save has no starting value, RESET uses 0.", GetObjectName(m_hObject));
+	}
+#endif
 }

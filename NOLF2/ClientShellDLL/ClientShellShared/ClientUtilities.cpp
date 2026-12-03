@@ -19,6 +19,9 @@
 #include "WeaponMgr.h"
 #include "ClientServerShared.h"
 #include "ClientMultiplayerMgr.h"
+#ifdef _TRONBUILD
+#include "../TRON/RetailStrings.h"
+#endif
 
 //-------------------------------------------------------------------------------------------
 // CropSurface
@@ -466,6 +469,19 @@ static void FormatMessage(int flags, char* source, int message_id, int language_
 
 #endif
 
+// Reads a string from the client resource module.
+static uint32 LoadResString(HMODULE hModule, int messageCode, char* pBuf, int nBufLen)
+{
+	uint32 nBytes = LoadString(hModule, messageCode, pBuf, nBufLen);
+#ifdef _TRONBUILD
+	if (!nBytes)
+	{
+		nBytes = LoadRetailString(messageCode, pBuf, nBufLen);
+	}
+#endif
+	return nBytes;
+}
+
 void FormatString(int messageCode, char *outBuf, int outBufLen,  ...)
 {
     va_list marker;
@@ -481,7 +497,7 @@ void FormatString(int messageCode, char *outBuf, int outBufLen,  ...)
         va_start(marker, outBufLen);
 
 		char tmpBuffer[kMaxStringBuffer];
-		uint32 nBytes = LoadString(hModule, messageCode, (char*)tmpBuffer, sizeof(tmpBuffer));
+		uint32 nBytes = LoadResString(hModule, messageCode, (char*)tmpBuffer, sizeof(tmpBuffer));
 		if (nBytes)
 		{
 			FormatMessage(FORMAT_MESSAGE_FROM_STRING,tmpBuffer,0,0,outBuf,outBufLen,&marker);
@@ -504,7 +520,7 @@ void LoadString(int messageCode, char *outBuf, int outBufLen)
 
     if (hModule)
     {
-		uint32 nBytes = LoadString(hModule, messageCode, (char*)outBuf, outBufLen);
+		uint32 nBytes = LoadResString(hModule, messageCode, (char*)outBuf, outBufLen);
     }
 }
 
@@ -524,7 +540,7 @@ char* FormatTempString(int messageCode, ...)
         va_start(marker, messageCode);
 
 		char tmpBuffer[kMaxStringBuffer];
-		uint32 nBytes = LoadString(hModule, messageCode, tmpBuffer, sizeof(tmpBuffer));
+		uint32 nBytes = LoadResString(hModule, messageCode, tmpBuffer, sizeof(tmpBuffer));
 		if (nBytes)
 		{
 			FormatMessage(FORMAT_MESSAGE_FROM_STRING,tmpBuffer,0,0,s_szStringBuffer,sizeof(s_szStringBuffer),&marker);
@@ -548,7 +564,7 @@ char* LoadTempString(int messageCode)
 
     if (hModule)
     {
-		uint32 nBytes = LoadString(hModule, messageCode, s_szStringBuffer, sizeof(s_szStringBuffer));
+		uint32 nBytes = LoadResString(hModule, messageCode, s_szStringBuffer, sizeof(s_szStringBuffer));
     }
 
 	return s_szStringBuffer;
@@ -732,4 +748,66 @@ void GetContouringInfo( LTVector &vForward, LTVector &vNormal,
 	// Subtract the pitch from 90 degrees cause we want to be parallel to the plane
 
 	fOutAmount = MATH_HALFPI - (float)atan2( vNormal.y, fXZLen );
+}
+
+
+std::string StripTextColorTags(const char* pszText, TextColorRuns &runs)
+{
+	runs.clear();
+	std::string sPlain;
+	if (!pszText)
+		return sPlain;
+
+	static const char s_szTag[] = "<color";
+	const size_t nTagLen = sizeof(s_szTag) - 1;
+	const char* p = pszText;
+	while (*p)
+	{
+		unsigned int r, g, b;
+		int nUsed = 0;
+		if (strncmp(p, s_szTag, nTagLen) == 0 &&
+			sscanf(p + nTagLen, " %u %u %u>%n", &r, &g, &b, &nUsed) == 3 && nUsed > 0 &&
+			r < 256 && g < 256 && b < 256)
+		{
+			TextColorRun run = { (uint16)sPlain.size(), (r << 16) | (g << 8) | b };
+			if (!runs.empty() && runs.back().nStart == run.nStart)
+				runs.back() = run;
+			else
+				runs.push_back(run);
+			p += nTagLen + nUsed;
+			continue;
+		}
+		sPlain += *p++;
+	}
+	return sPlain;
+}
+
+void ApplyTextColorRuns(CUIPolyString* pText, const TextColorRuns &runs)
+{
+	if (!pText || runs.empty())
+		return;
+
+	LT_POLYGT4* pPolys = pText->GetPolys();
+	uint16 nLength = pText->GetLength();
+	if (!pPolys)
+		return;
+
+	for (size_t iRun = 0; iRun < runs.size(); ++iRun)
+	{
+		uint16 nEnd = (iRun + 1 < runs.size()) ? runs[iRun + 1].nStart : nLength;
+		if (nEnd > nLength)
+			nEnd = nLength;
+		uint8 r = (uint8)(runs[iRun].nRGB >> 16);
+		uint8 g = (uint8)(runs[iRun].nRGB >> 8);
+		uint8 b = (uint8)runs[iRun].nRGB;
+		for (uint16 i = runs[iRun].nStart; i < nEnd; ++i)
+		{
+			for (int v = 0; v < 4; ++v)
+			{
+				pPolys[i].verts[v].rgba.r = r;
+				pPolys[i].verts[v].rgba.g = g;
+				pPolys[i].verts[v].rgba.b = b;
+			}
+		}
+	}
 }
