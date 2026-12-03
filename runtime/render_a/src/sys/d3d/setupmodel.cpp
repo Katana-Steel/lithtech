@@ -20,6 +20,7 @@
 #include "rendermodelinfolist.h"
 
 #include "modeldebug.h"
+#include "rendererconsolevars.h"
 
 //------------------------------------------------------------------
 //------------------------------------------------------------------
@@ -149,7 +150,7 @@ void ModelDraw::StaticLightCB(WorldTreeObj *pObj, void *pUser)
 
 	CRenderLight RenderLight;
 
-	if(pStaticLight->m_FOV > -0.99f)
+	if((pStaticLight->m_FOV > -0.99f) && !g_CV_ModelLightIgnoreSpotFOV.m_Val)
 	{
 		RenderLight.SetupSpotLight(	vPos, vDir, vColor,
 									pStaticLight->m_AttCoefs, 
