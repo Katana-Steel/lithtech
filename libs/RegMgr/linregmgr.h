@@ -45,6 +45,13 @@ public:
   bool IsValid() { return true; };
 
 private:
+  void Save();
+  // Native builds write the file in Term(), which the static destructors call at exit. A browser
+  // build never runs them, so it writes the file after each change.
+  void Changed()
+  {
+  }
+
   bool m_bInitialized;
   nlohmann::json m_jDoc;
   nlohmann::json *m_jCurKey;

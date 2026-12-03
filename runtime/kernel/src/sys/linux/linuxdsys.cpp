@@ -378,6 +378,7 @@ LTRESULT dsi_InitClientShellDE()
         RETURN_ERROR_PARAM(1, InitClientShellDE, LT_INVALIDSHELLDLL, clientlib);
 	}
 
+
     copied = false;
     memset(filename, 0, MAX_PATH);
     dResult = GetOrCopyClientFile( reslib, filename, MAX_PATH, copied );
@@ -523,13 +524,19 @@ void dsi_PrintToConsole(const char *pMsg, ...) {
     va_list marker;
     char msg[1000];
 
-    if (g_pServerMgr && g_pServerMgr->m_pServerAppHandler) {
-        va_start(marker, pMsg);
-        vsnprintf(msg, 999, pMsg, marker);
-        va_end(marker);
+    va_start(marker, pMsg);
+    vsnprintf(msg, 999, pMsg, marker);
+    va_end(marker);
 
+    if (g_pServerMgr && g_pServerMgr->m_pServerAppHandler) {
         g_pServerMgr->m_pServerAppHandler->ConsoleOutputFn(msg);
     }
+#ifdef DE_CLIENT_COMPILE
+    else {
+        // The local server of a client has no server app, so its messages go to the client console.
+        con_PrintString(CONRGB(255,255,0), 0, msg);
+    }
+#endif
 }
 
 void* dsi_GetInstanceHandle()
