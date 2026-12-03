@@ -18,6 +18,7 @@
 
 #include "BaseScreen.h"
 #include "ClientUtilities.h"
+#include "RetailStrings.h"
 
 class CScreenSingle : public CBaseScreen
 {
@@ -27,6 +28,8 @@ public:
 
 	// Build the screen
     LTBOOL   Build();
+	void	GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen);
+	void	StartNewGame();
     void	Escape();
 
     virtual LTBOOL   HandleKeyDown(int key, int rep);
@@ -37,7 +40,8 @@ public:
 
 
 protected:
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+	CRetailHelp		m_RetailHelp;
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
 	void	AddFilesToFilenames(FileEntry* pFiles, char* pPath);
 	void	BuildCustomLevelsList(int nWidth);
 

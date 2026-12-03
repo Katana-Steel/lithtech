@@ -9,11 +9,11 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientRes.h"
 #include "TronHUDMgr.h"
 #include "HUDCrosshair.h"
-#include "TronPlayerStats.h"
+#include "TRONPlayerStats.h"
 #include "SurfaceFunctions.h"
 #include "CharacterFX.h"
 #include "BodyFX.h"
@@ -44,7 +44,6 @@ namespace
 	char * szReticleTex[] = {
 		"Interface\\HUD\\reticle.dtx",
 		"Interface\\HUD\\reticle_innocent.dtx",
-		"Interface\\HUD\\reticle_locked.dtx",
 		"Interface\\HUD\\reticle_activate.dtx",
 	};
 }
@@ -58,9 +57,11 @@ CHUDCrosshair::CHUDCrosshair()
 {
 	m_UpdateFlags = kHUDFrame;
 	m_bEnabled = true;
-	m_bArmed = false;
+	m_hObj = LTNULL;
+	m_nString = 0;
 	m_pStr = LTNULL;
 	m_fScale = 0.0f;
+	m_fScaleY = 0.0f;
 	m_x = 0.0f;
 	m_y = 0.0f;
 	m_dbgx = 0.0f;
@@ -100,16 +101,32 @@ LTBOOL CHUDCrosshair::Init()
 	for (int i = 0; i < NUM_RETICLES; i++)
 	{
 		m_hReticleTex[i] = g_pInterfaceResMgr->GetTexture(szReticleTex[i]);
+		if (!m_hReticleTex[i])
+			g_pLTClient->CPrint("ERROR CHUDCrosshair: cannot load %s. The reticle has no such state.", szReticleTex[i]);
 	}
 	g_pDrawPrim->SetRGBA(&m_ReticlePrim, argbWhite);
 	g_pDrawPrim->SetUVWH(&m_ReticlePrim, 0.0f, 0.0f, 1.0f, 1.0f);
+
+	for (int i = 0; i < 8; i++)
+	{
+		HTEXTURE* aTex[3] = { &m_hPSetEmptyTex[i], &m_hPSetNeedTex[i], &m_hPSetFullTex[i] };
+		const char* aName[3] = { "empty", "need", "full" };
+		for (int j = 0; j < 3; j++)
+		{
+			char szTex[64];
+			sprintf(szTex, "Interface\\HUD\\reticle_psets_%s_%d.dtx", aName[j], i + 1);
+			*aTex[j] = g_pInterfaceResMgr->GetTexture(szTex);
+			if (!*aTex[j])
+				g_pLTClient->CPrint("ERROR CHUDCrosshair: cannot load %s. The permission ring has no such segment.", szTex);
+		}
+	}
 
 	uint8 nFont = g_pLayoutMgr->GetHUDFont();
 	CUIFont* pFont = g_pInterfaceResMgr->GetFont(nFont);
 
 	m_StrPos = LTIntPt(320,220);
 	m_nStrSz = 16;
-	m_nStrJust = 1;
+	m_nStrJust = 2;
 	m_StrColor = argbWhite;
 	m_StrDisColor = 0x80808080;
 
@@ -129,7 +146,7 @@ LTBOOL CHUDCrosshair::Init()
 	m_InfoPos = LTIntPt(320, 260);
 	m_nInfoSz = 12;
 	m_nInfoWidth = 200;
-	m_nInfoJust = 1;
+	m_nInfoJust = 2;
 	m_InfoColor = 0x8000FF00;
 	m_InfoBadColor = 0x80FF0000;
 
@@ -178,31 +195,22 @@ void CHUDCrosshair::Render()
 		return;
 
 
-	if (m_bArmed)
-		RenderArmed();
-	else
-		RenderUnarmed();
+	// Retail CSHELL.DLL 10024620 draws the reticle with or without a weapon.
+	LTIntPt pos(g_pInterfaceResMgr->GetScreenWidth() / 2, g_pInterfaceResMgr->GetScreenHeight() / 2);
+	RenderArmed(LTFALSE, pos);
+	RenderPSets();
 
+	// Retail draws the three texts with no shadow, and the prompt always in ActivationTextColor.
 	if( m_pStr )
 	{
-		m_pStr->SetPosition(m_x+2.0f,m_y+2.0f);
-		m_pStr->SetColor(argbBlack);
-		m_pStr->Render();
-
 		m_pStr->SetPosition(m_x,m_y);
-		if (g_pPlayerMgr->GetTargetMgr()->CanActivateTarget())
-			m_pStr->SetColor(m_StrColor);
-		else
-			m_pStr->SetColor(m_StrDisColor);
+		m_pStr->SetColor(m_StrColor);
+		ApplyTextColorRuns(m_pStr, m_PromptColorRuns);
 		m_pStr->Render();
 	}
 
 	if( m_pDbgStr )
 	{
-		m_pDbgStr->SetPosition(m_dbgx+1.0f,m_dbgy+1.0f);
-		m_pDbgStr->SetColor(argbBlack);
-		m_pDbgStr->Render();
-
 		m_pDbgStr->SetColor(m_DbgColor);
 		m_pDbgStr->SetPosition(m_dbgx,m_dbgy);
 		m_pDbgStr->Render();
@@ -210,10 +218,6 @@ void CHUDCrosshair::Render()
 
 	if (m_pInfoStr)
 	{
-		m_pInfoStr->SetPosition(m_infox+1.0f,m_infoy+1.0f);
-		m_pInfoStr->SetColor(argbBlack);
-		m_pInfoStr->Render();
-
 		m_pInfoStr->SetColor(m_InfoColor);
 		m_pInfoStr->SetPosition(m_infox,m_infoy);
 		m_pInfoStr->Render();
@@ -221,53 +225,68 @@ void CHUDCrosshair::Render()
 }
 
 
+// Text positions and heights for the current screen size.
+void CHUDCrosshair::ApplyTextScale()
+{
+	m_fScale = g_pInterfaceResMgr->GetXRatio();
+	m_fScaleY = g_pInterfaceResMgr->GetYRatio();
+
+	// Retail scales the positions by the width ratio. That is the same on a 4:3 screen.
+	// On other screens, the port puts the 640x480 layout in the 4:3 area, as the mission text.
+	float fPosScale = g_pInterfaceResMgr->GetYRatio();
+	float fOffset = (float)g_pInterfaceResMgr->Get4x3Offset();
+	float fSizeScale = GetHUDSizeScale();
+
+	m_x = (float)m_StrPos.x * fPosScale + fOffset;
+	m_y = (float)m_StrPos.y * fPosScale;
+
+	uint8 nTextSize = (uint8)((float)m_nStrSz * fSizeScale);
+	m_pStr->SetCharScreenHeight(nTextSize);
+
+	m_dbgx = (float)m_DbgPos.x * fPosScale + fOffset;
+	m_dbgy = (float)m_DbgPos.y * fPosScale;
+
+	nTextSize = (uint8)((float)m_nDbgSz * fSizeScale);
+	m_pDbgStr->SetCharScreenHeight(nTextSize);
+
+	m_infox = (float)m_InfoPos.x * fPosScale + fOffset;
+	m_infoy = (float)m_InfoPos.y * fPosScale;
+
+	nTextSize = (uint8)((float)m_nInfoSz * fSizeScale);
+	m_pInfoStr->SetCharScreenHeight(nTextSize);
+}
+
+// Retail InfoString prompts carry <color r g b> tags, for example "ID: Power Stream <color 255 0 0>(DANGER)".
+void CHUDCrosshair::SetPromptText(const char* pszText)
+{
+	m_sPromptText = pszText ? pszText : "";
+	m_pStr->SetText(StripTextColorTags(m_sPromptText.c_str(), m_PromptColorRuns).c_str());
+}
+
 void CHUDCrosshair::Update()
 {
 	if (!m_bEnabled)
 		return;
 
-	if (m_fScale != g_pInterfaceResMgr->GetXRatio())
-	{
-		m_fScale = g_pInterfaceResMgr->GetXRatio();
-		m_x = (float)m_StrPos.x * m_fScale;
-		m_y = (float)m_StrPos.y * m_fScale;
+	if (m_fScale != g_pInterfaceResMgr->GetXRatio() || m_fScaleY != g_pInterfaceResMgr->GetYRatio())
+		ApplyTextScale();
 
-		uint8 nTextSize = (uint8)((float)m_nStrSz * m_fScale);
-		m_pStr->SetCharScreenHeight(nTextSize);
-
-		m_dbgx = (float)m_DbgPos.x * m_fScale;
-		m_dbgy = (float)m_DbgPos.y * m_fScale;
-	
-		nTextSize = (uint8)((float)m_nDbgSz * m_fScale);
-		m_pDbgStr->SetCharScreenHeight(nTextSize);
-
-		m_infox = (float)m_InfoPos.x * m_fScale;
-		m_infoy = (float)m_InfoPos.y * m_fScale;
-
-		nTextSize = (uint8)((float)m_nInfoSz * m_fScale);
-		m_pInfoStr->SetCharScreenHeight(nTextSize);
-	}
-
-	if (g_pPlayerMgr->IsCarryingBody())
+	if (g_pPlayerMgr->GetCarryingObject() != CFX_CARRY_NONE)
 	{
 		m_nString = 0;
-		if (g_pPlayerMgr->CanDropBody())
-			m_pStr->SetText(LoadTempString(IDS_TARGET_DROP));
+		if (g_pPlayerMgr->CanDropCarriedObject())
+			SetPromptText(LoadTempString(IDS_TARGET_DROP));
 		else
-			m_pStr->SetText("");
+			SetPromptText("");
 		return;
 	}
 
 	// Draw the appropriate cross-hair based on our current weapon,
 	// and what is directly in front of us...
 
-	bool bWeaponsEnabled = g_pPlayerMgr->GetClientWeaponMgr()->WeaponsEnabled();
-	IClientWeaponBase* pClientWeapon = g_pPlayerMgr->GetCurrentClientWeapon();
-	m_bArmed = (pClientWeapon && bWeaponsEnabled);
-
 	if (g_pPlayerMgr->IsSearching())
 	{
-		m_pStr->SetText(LoadTempString(IDS_TARGET_SEARCHING));
+		SetPromptText(LoadTempString(IDS_TARGET_SEARCHING));
 		return;
 	}
 
@@ -277,12 +296,13 @@ void CHUDCrosshair::Update()
 	if (strcmp(g_pPlayerMgr->GetTargetMgr()->GetDebugString(),m_pDbgStr->GetText()))
 		m_pDbgStr->SetText(g_pPlayerMgr->GetTargetMgr()->GetDebugString());
 
-	if (hObj == m_hObj && nID == m_nString)
+	// A prompt built from a server reply has no string id, so compare the text too.
+	if (hObj == m_hObj && nID == m_nString && m_sPromptText == g_pPlayerMgr->GetTargetMgr()->GetTargetString())
 		return;
 
 	m_hObj = hObj;
 	m_nString = nID;
-	m_pStr->SetText(g_pPlayerMgr->GetTargetMgr()->GetTargetString());
+	SetPromptText(g_pPlayerMgr->GetTargetMgr()->GetTargetString());
 
 	if (g_pTronPlayerMgr->GetTronTargetMgr()->IsEnergyRequired())
 	{
@@ -333,251 +353,93 @@ void CHUDCrosshair::Update()
 }
 
 
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	CHUDCrosshair::RenderArmed()
-//
-//	PURPOSE:	Draw the weapon crosshair
-//
-// ----------------------------------------------------------------------- //
-void CHUDCrosshair::RenderArmed()
+// Retail CSHELL.DLL 10024a30: the reticle is 64 pixels at a 1024 pixel wide screen.
+float CHUDCrosshair::GetReticleSize() const
 {
-	LTIntPt pos;
-	pos.x = g_pInterfaceResMgr->GetScreenWidth() / 2;
-	pos.y = g_pInterfaceResMgr->GetScreenHeight() / 2;
-	RenderArmed(LTFALSE, pos);
+	return 64.0f * GetHUDSizeScale() * 0.625f;
 }
 
+// Retail CSHELL.DLL 10024a30:
+//   - a friend or a neutral program in the line of fire shows the innocent reticle;
+//   - else an object that the player can activate shows the activate reticle, which turns
+//     once each second and is drawn as a diamond in the square of the reticle;
+//   - else the normal reticle shows. An enemy shows the normal reticle.
 void CHUDCrosshair::RenderArmed(LTBOOL bMenu, LTIntPt pos)
 {
-	IClientWeaponBase* pClientWeapon = LTNULL;
+	const float cx = (float)pos.x;
+	const float cy = (float)pos.y;
+	const float fSize = GetReticleSize();
+	const float fHalf = fSize * 0.5f;
+	g_pDrawPrim->SetXYWH(&m_ReticlePrim, cx - fHalf, cy - fHalf, fSize, fSize);
+
+	eReticleType eType = RETICLE_NORMAL;
 	if (!bMenu)
 	{
-		pClientWeapon = g_pPlayerMgr->GetCurrentClientWeapon();
+		uint32 dwUserFlags = 0;
+		if (m_hObj)
+			g_pCommonLT->GetObjectFlags(m_hObj, OFT_User, dwUserFlags);
+		if (g_pTronPlayerMgr->GetTronTargetMgr()->IsInnocentTarget())
+			eType = RETICLE_INNOCENT;
+		else if (dwUserFlags & USRFLG_CAN_ACTIVATE)
+			eType = RETICLE_ACTIVATE;
 	}
 
-	float cx = (float)pos.x;
-	float cy = (float)pos.y;
+	static const bool s_bDebugTarget = getenv("LT_DEBUG_TARGET") != nullptr;
+	static eReticleType s_eLastType = RETICLE_NORMAL;
+	if (s_bDebugTarget && !bMenu && eType != s_eLastType)
+	{
+		s_eLastType = eType;
+		g_pLTClient->CPrint("LTRETICLE %d obj=%p", (int)eType, (void*)m_hObj);
+	}
 
-	g_pDrawPrim->SetXYWH(&m_ReticlePrim, cx-32.0f, cy-32.0f, 64.0f, 64.0f);
+	g_pDrawPrim->SetTexture(m_hReticleTex[eType]);
+	if (eType != RETICLE_ACTIVATE)
+	{
+		g_pDrawPrim->DrawPrim(&m_ReticlePrim);
+		return;
+	}
 
-	// ABM TEST OF ISRAEL's CURSOR
-	g_pDrawPrim->SetTexture(m_hReticleTex[0]);
+	const float fTime = g_pLTClient->GetTime();
+	const float fAngle = (fTime - (float)floor(fTime)) * MATH_CIRCLE;
+	const float fCos = (float)cos(fAngle) * fHalf;
+	const float fSin = (float)sin(fAngle) * fHalf;
+	g_pDrawPrim->SetXY4(&m_ReticlePrim,
+		cx + fCos, cy - fSin,
+		cx + fSin, cy + fCos,
+		cx - fCos, cy + fSin,
+		cx - fSin, cy - fCos);
 	g_pDrawPrim->DrawPrim(&m_ReticlePrim);
-/*
-    LTFLOAT  fRad = 0.25;
-	if (GetConsoleInt("CrosshairDynamic",0)  && pClientWeapon)
-	{
-		// Just use the weapon's dynamic perturb to determine the amount the
-		// crosshair should scale...
-		
-		fRad = pClientWeapon->GetDynamicPerturb();
-	}
-
-	float fSize =  m_fCrosshairBarMin +  (fRad * m_fCrosshairBarRange);
-	float fInside = m_fCrosshairGapMin +  (fRad * m_fCrosshairGapRange);
-	float fOutside = fInside + fSize;
-	float fSlide =  fInside + (fRad * fSize);
-
-
-	uint32 cr = (uint32)(GetConsoleInt("CrosshairRed",0x00));
-	uint32 cg = (uint32)(GetConsoleInt("CrosshairGreen",0xFF));
-	uint32 cb = (uint32)(GetConsoleInt("CrosshairBlue",0xFF));
-	uint32 ca = (uint32)(GetConsoleInt("CrosshairAlpha",0xFF));
-	uint32 crosscolor = SET_ARGB(ca,cr,cg,cb);
-	g_pDrawPrim->SetRGBA(&m_Poly,crosscolor);
-
-    LTRect rect;
-
-	int style = GetConsoleInt("CrosshairStyle",0);
-    uint32 dwFlags = 0;
-	switch (style)
-	{
-	case 0:
-		dwFlags = CH_LEFT | CH_TOP | CH_RIGHT | CH_BOTTOM;
-		break;
-	case 1:
-		dwFlags = CH_LEFT | CH_TOP | CH_RIGHT | CH_BOTTOM | CH_XLEFT | CH_XTOP | CH_XRIGHT | CH_XBOTTOM;
-		break;
-	case 2:
-		dwFlags = CH_LEFT | CH_TOP | CH_RIGHT | CH_BOTTOM | CH_DOT;
-		break;
-	case 3:
-		dwFlags = CH_LEFT | CH_RIGHT | CH_FULLBOTTOM | CH_XLEFT | CH_XRIGHT;
-		break;
-	case 4:
-		dwFlags = CH_DOT;
-		break;
-	case 5:
-		dwFlags = CH_FULLRIGHT | CH_FULLBOTTOM;
-		break;
-	default:
-		dwFlags = CH_LEFT | CH_TOP | CH_RIGHT | CH_BOTTOM;
-		break;
-
-	}
-
-	g_pDrawPrim->SetTexture(LTNULL);
-
-
-	//left
-	if (dwFlags & CH_LEFT)
-	{
-		float x = cx - fOutside;
-		float y = cy - 1.0f;
-		float w = fSize;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-	if (dwFlags & CH_XLEFT)
-	{
-		float y = cy - fInside/2;
-		float x = cx - fSlide - 1.0f;
-		float w = 2.0f;
-		float h = fInside;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-
-	//right
-	if (dwFlags & CH_RIGHT)
-	{
-		float y = cy - 1.0f;
-		float x = cx + fInside;
-		float w = fSize;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-
-	}
-	if (dwFlags & CH_XRIGHT)
-	{
-		float y = cy - fInside/2;
-		float x = cx + fSlide - 1.0f;
-		float w = 2.0f;
-		float h = fInside;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-	if (dwFlags & CH_FULLRIGHT)
-	{
-		float y = cy - 1.0f;
-		float x = cx;
-		float w = fOutside;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-
-	//top
-	if (dwFlags & CH_TOP)
-	{
-		float y = cy - fOutside;
-		float x = cx - 1.0f;
-		float w = 2.0f;
-		float h = fSize;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-	if (dwFlags & CH_XTOP)
-	{
-		float y = cy - fSlide - 1.0f;
-		float x = cx - fInside/2.0f;
-		float w = fInside;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-
-	//bottom
-	if (dwFlags & CH_BOTTOM)
-	{
-		float y = cy + fInside;
-		float x = cx - 1.0f;
-		float w = 2.0f;
-		float h = fSize;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-	if (dwFlags & CH_XBOTTOM)
-	{
-		float y = cy + fSlide;
-		float x = cx - fInside/2.0f;
-		float w = fInside;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-	if (dwFlags & CH_FULLBOTTOM)
-	{
-		float y = cy;
-		float x = cx - 1.0f;
-		float w = 2.0f;
-		float h = fOutside;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-
-	if (dwFlags & CH_DOT)
-	{
-		float y = cy - 1.0f;
-		float x = cx - 1.0f;
-		float w = 2.0f;
-		float h = 2.0f;
-
-		// draw our bars
-		g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-		g_pDrawPrim->DrawPrim(&m_Poly,1);
-	}
-*/
+	g_pDrawPrim->SetXYWH(&m_ReticlePrim, cx - fHalf, cy - fHalf, fSize, fSize);
 }
 
-void CHUDCrosshair::RenderUnarmed()
+// Retail: the ring around the reticle shows the permission sets of the target.
+void CHUDCrosshair::RenderPSets()
 {
+	CTronTargetMgr* pTargetMgr = g_pTronPlayerMgr->GetTronTargetMgr();
+	if (!pTargetMgr || !pTargetMgr->IsShowingPSets())
+		return;
 
-	uint32 cr = (uint32)(GetConsoleInt("CrosshairRed",0x00));
-	uint32 cg = (uint32)(GetConsoleInt("CrosshairGreen",0xFF));
-	uint32 cb = (uint32)(GetConsoleInt("CrosshairBlue",0xFF));
-	uint32 ca = (uint32)(GetConsoleInt("CrosshairAlpha",0xFF));
-	uint32 crosscolor = SET_ARGB(ca,cr,cg,cb);
-	g_pDrawPrim->SetRGBA(&m_Poly,crosscolor);
+	uint8 nHave = 0, nRequired = 0;
+	g_pTronPlayerStats->GetPermissions(nHave, nRequired);
+	const uint8 nTarget = pTargetMgr->GetTargetPSets();
 
-    LTRect rect;
-	g_pDrawPrim->SetTexture(LTNULL);
-
-
-	float y = (float)g_pInterfaceResMgr->GetScreenWidth() / 2.0f - 1.0f;
-	float x = (float)g_pInterfaceResMgr->GetScreenHeight() / 2.0f - 1.0f;
-	float w = 2.0f;
-	float h = 2.0f;
-
-	// draw our bars
-	g_pDrawPrim->SetXYWH(&m_Poly,x,y,w,h);
-	g_pDrawPrim->DrawPrim(&m_Poly,1);
-
+	const float cx = (float)(g_pInterfaceResMgr->GetScreenWidth() / 2);
+	const float cy = (float)(g_pInterfaceResMgr->GetScreenHeight() / 2);
+	const float fSize = GetReticleSize();
+	LT_POLYFT4 poly = m_ReticlePrim;
+	g_pDrawPrim->SetXYWH(&poly, cx - fSize * 0.5f, cy - fSize * 0.5f, fSize, fSize);
+	for (int i = 0; i < 8; i++)
+	{
+		const uint8 nBit = (uint8)(1 << i);
+		HTEXTURE hTex = m_hPSetEmptyTex[i];
+		if (nTarget & nBit)
+			hTex = (nHave & nBit) ? m_hPSetFullTex[i] : m_hPSetNeedTex[i];
+		if (!hTex)
+			continue;
+		g_pDrawPrim->SetTexture(hTex);
+		g_pDrawPrim->DrawPrim(&poly);
+	}
 }
-
 
 // ----------------------------------------------------------------------- //
 //
@@ -596,9 +458,9 @@ void CHUDCrosshair::RenderScope()
 	float cy = 240.0f * g_pInterfaceResMgr->GetYRatio();
 
 	float hR = g_vtScopeLRRadius.GetFloat() * cx * 2.0f;
-	float hGap = g_vtScopeLRGap.GetFloat() * g_pInterfaceResMgr->GetXRatio();
+	float hGap = g_vtScopeLRGap.GetFloat() * GetHUDSizeScale();
 	float vR = g_vtScopeUDRadius.GetFloat() * cx * 2.0f;
-	float vGap = g_vtScopeUDGap.GetFloat() * g_pInterfaceResMgr->GetXRatio();
+	float vGap = g_vtScopeUDGap.GetFloat() * GetHUDSizeScale();
 
 
 	//left post
@@ -729,34 +591,25 @@ void CHUDCrosshair::UpdateLayout()
 	if (color > 0)
 		m_InfoBadColor = color;
 
-	m_fScale = g_pInterfaceResMgr->GetXRatio();
-
-	m_x = (float)m_StrPos.x * m_fScale;
-	m_y = (float)m_StrPos.y * m_fScale;
-	uint8 nTextSize = (uint8)((float)m_nStrSz * m_fScale);
+	ApplyTextScale();
 
 	m_pStr->SetPosition(m_x,m_y);
-	m_pStr->SetCharScreenHeight(nTextSize);
 
+	// Retail CSHELL.DLL: justify 1 aligns right and 2 centres (LAYOUT.TXT uses 2).
 	switch (m_nStrJust)
 	{
 	case 0:
 		m_pStr->SetAlignmentH(CUI_HALIGN_LEFT);
 		break;
 	case 1:
-		m_pStr->SetAlignmentH(CUI_HALIGN_CENTER);
+		m_pStr->SetAlignmentH(CUI_HALIGN_RIGHT);
 		break;
 	case 2:
-		m_pStr->SetAlignmentH(CUI_HALIGN_RIGHT);
+		m_pStr->SetAlignmentH(CUI_HALIGN_CENTER);
 		break;
 	}
 
-	m_dbgx = (float)m_DbgPos.x * m_fScale;
-	m_dbgy = (float)m_DbgPos.y * m_fScale;
-	nTextSize = (uint8)((float)m_nDbgSz * m_fScale);
-
 	m_pDbgStr->SetPosition(m_dbgx,m_dbgy);
-	m_pDbgStr->SetCharScreenHeight(nTextSize);
 
 	switch (m_nDbgJust)
 	{
@@ -764,19 +617,14 @@ void CHUDCrosshair::UpdateLayout()
 		m_pDbgStr->SetAlignmentH(CUI_HALIGN_LEFT);
 		break;
 	case 1:
-		m_pDbgStr->SetAlignmentH(CUI_HALIGN_CENTER);
+		m_pDbgStr->SetAlignmentH(CUI_HALIGN_RIGHT);
 		break;
 	case 2:
-		m_pDbgStr->SetAlignmentH(CUI_HALIGN_RIGHT);
+		m_pDbgStr->SetAlignmentH(CUI_HALIGN_CENTER);
 		break;
 	}
 
-	m_infox = (float)m_InfoPos.x * m_fScale;
-	m_infoy = (float)m_InfoPos.y * m_fScale;
-	nTextSize = (uint8)((float)m_nInfoSz * m_fScale);
-
 	m_pInfoStr->SetPosition(m_infox,m_infoy);
-	m_pInfoStr->SetCharScreenHeight(nTextSize);
 
 	switch (m_nInfoJust)
 	{
@@ -784,10 +632,10 @@ void CHUDCrosshair::UpdateLayout()
 		m_pInfoStr->SetAlignmentH(CUI_HALIGN_LEFT);
 		break;
 	case 1:
-		m_pInfoStr->SetAlignmentH(CUI_HALIGN_CENTER);
+		m_pInfoStr->SetAlignmentH(CUI_HALIGN_RIGHT);
 		break;
 	case 2:
-		m_pInfoStr->SetAlignmentH(CUI_HALIGN_RIGHT);
+		m_pInfoStr->SetAlignmentH(CUI_HALIGN_CENTER);
 		break;
 	}
 }

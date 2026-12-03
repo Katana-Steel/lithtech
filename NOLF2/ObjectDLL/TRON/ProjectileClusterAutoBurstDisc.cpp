@@ -22,12 +22,13 @@
 
 
 // Includes
-#include "Stdafx.h"
+#include "StdAfx.h"
 
 #include "ProjectileClusterAutoBurstDisc.h"		
 #include "FXButeMgr.h"
 #include "WeaponFireInfo.h"
 #include "AIUtils.h"
+#include "VersionMgr.h"
 
 // Forward declarations
 
@@ -64,6 +65,28 @@ CClusterAutoBurstDisc::CClusterAutoBurstDisc() :
 //----------------------------------------------------------------------------
 /*virtual*/ CClusterAutoBurstDisc::~CClusterAutoBurstDisc()
 {
+}
+
+void CClusterAutoBurstDisc::Save( ILTMessage_Write *pMsg, uint32 dwSaveFlags )
+{
+	CClusterDisc::Save( pMsg, dwSaveFlags );
+	if ( !pMsg )
+	{
+		return;
+	}
+	SAVE_FLOAT( m_flAutoBurstDistance );
+	SAVE_FLOAT( m_flMinTraveledDistance );
+}
+
+void CClusterAutoBurstDisc::Load( ILTMessage_Read *pMsg, uint32 dwLoadFlags )
+{
+	CClusterDisc::Load( pMsg, dwLoadFlags );
+	if ( !pMsg || g_pVersionMgr->GetCurrentSaveVersion() < CVersionMgr::kSaveVersion__TronDiscFlight )
+	{
+		return;
+	}
+	LOAD_FLOAT( m_flAutoBurstDistance );
+	LOAD_FLOAT( m_flMinTraveledDistance );
 }
 
 //----------------------------------------------------------------------------
@@ -140,7 +163,7 @@ CClusterAutoBurstDisc::CClusterAutoBurstDisc() :
 		{
 			if ( IInfo.m_hObject != m_hFiredFrom )
 			{
-				EnterReturnMode(false);
+				EnterReturnMode( LTNULL );
 			}
 		}
 	}

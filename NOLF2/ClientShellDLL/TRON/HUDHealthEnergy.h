@@ -30,6 +30,10 @@ public:
     void        UpdateLayout();
 
 private:
+	void		DrawHUDPrim(LT_POLYFT4 &poly);
+	void		SetBar(LT_POLYFT4 &poly, const LTRect &texRect, float x, float y, float w, float h);
+	void		PlaceText(CUIPolyString *pStr, LTIntPt offset, bool bRightJustify);
+
 	float		m_fScale;
 
 	// Local copies only maintained to see if something has changed
@@ -38,27 +42,24 @@ private:
 	uint32		m_iEnergy;
 	uint32		m_iEnergyMax;
 
-	// FIXME add rects (XYWH) for healthBG, energyBG, healthbar, energybar
 	uint32		m_iHealthWidth;		// width of the bar at full health
 	uint32		m_iEnergyWidth;		// width of the bar at full energy
 
-	bool		m_bHealthBlink;
-	float		m_fHealthBlinkTime;
-	float		m_fLayoutHealthBlinkTime;
-
 	HTEXTURE	m_hHUDTex;
-	HTEXTURE	m_hHUDHubTex;
+	float		m_fTexWidth;
+	float		m_fTexHeight;
 
-	LT_POLYFT4	m_HUDHub;
+	LTIntPt		m_HealthTextOffset;
+	LTIntPt		m_EnergyTextOffset;
+
 	LT_POLYFT4	m_HealthBG;
 	LT_POLYFT4	m_EnergyBG;
 	LT_POLYFT4	m_HealthBar;
 	LT_POLYFT4	m_EnergyBar;
-	LT_POLYFT4	m_HealthBlinkBar;
-
-	LT_POLYF4	m_EnergyTransfer;
+	LT_POLYFT4	m_EnergyTransfer;
 
 	int			m_iFontNum;
+	int			m_iFontSize;
 
 	CUIPolyString * m_pHealthStr;
 	CUIPolyString * m_pEnergyStr;

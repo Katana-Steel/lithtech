@@ -1,7 +1,8 @@
-cmake_minimum_required (VERSION 2.8)
-project (TRON_ServerRes)
-add_library (TRON_ServerRes SHARED 
-	main.cpp
+project(TRON_ServerRes)
+
+add_library(${PROJECT_NAME} SHARED
+	MAIN.CPP
 	ServerRes.rc)
-set_target_properties(TRON_ServerRes 
+
+set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME SRes)

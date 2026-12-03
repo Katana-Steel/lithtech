@@ -1,12 +1,17 @@
 
-#include "stdafx.h"
+#include "Stdafx.h"
 
 #include "StandardCreator.h"
-#include "TronClientWeaponAllocator.h"
+#include "TRONClientWeaponAllocator.h"
 #include "ClientWeaponBase.h"
 #include "ClientWeaponNone.h"
 #include "ClientWeaponDisc.h"
 #include "ClientWeaponClusterDisc.h"
+#include "ClientWeaponContinuousFire.h"
+#include "ClientWeaponPrankster.h"
+#include "ClientWeaponBall.h"
+#include "ClientWeaponSequencerDisc.h"
+#include "ClientWeaponSuffusion.h"
 
 //
 // Typedefs
@@ -22,7 +27,17 @@ typedef enum _CLIENT_WEAPON_TYPE
 	CLIENT_WEAPON_TYPE_VECTOR,
 	CLIENT_WEAPON_TYPE_PROJECTILE,
 	CLIENT_WEAPON_TYPE_DISC,
+	CLIENT_WEAPON_TYPE_SEQUENCERDISC,
 	CLIENT_WEAPON_TYPE_CLUSTERDISC,
+	CLIENT_WEAPON_TYPE_PROD,
+	CLIENT_WEAPON_TYPE_SUFFUSION,
+	CLIENT_WEAPON_TYPE_LOL,
+	CLIENT_WEAPON_TYPE_BALL,
+	CLIENT_WEAPON_TYPE_BALLLAUNCHER,
+	CLIENT_WEAPON_TYPE_DRUNKENDIMS,
+	CLIENT_WEAPON_TYPE_BLASTER,
+	CLIENT_WEAPON_TYPE_ENERGYCLAW,
+	CLIENT_WEAPON_TYPE_PRANKSTERBIT,
 
 	NUM_CLIENT_WEAPON_TYPES  // always last!
 } CLIENT_WEAPON_TYPE;
@@ -35,6 +50,12 @@ CStandardCreator< IClientWeaponBase, CClientWeaponNone > ClientWeaponNoneCreator
 CStandardCreator< IClientWeaponBase, CClientWeapon > ClientWeaponCreator;
 CStandardCreator< IClientWeaponBase, CClientWeaponDisc > ClientWeaponDiscCreator;
 CStandardCreator< IClientWeaponBase, CClientWeaponClusterDisc > ClientWeaponClusterDiscCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponPRod > ClientWeaponPRodCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponEnergyClaw > ClientWeaponEnergyClawCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponPrankster > ClientWeaponPranksterCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponBall > ClientWeaponBallCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponSequencerDisc > ClientWeaponSequencerDiscCreator;
+CStandardCreator< IClientWeaponBase, CClientWeaponSuffusion > ClientWeaponSuffusionCreator;
 
 
 // This table matches the enumeration from above to a
@@ -49,8 +70,20 @@ CCreator< IClientWeaponBase > *aWeaponClasses[] =
 	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_VECTOR,
 	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_PROJECTILE,
 	&ClientWeaponDiscCreator,           // CLIENT_WEAPON_TYPE_DISC,
+	&ClientWeaponSequencerDiscCreator,  // CLIENT_WEAPON_TYPE_SEQUENCERDISC,
 	&ClientWeaponClusterDiscCreator,    // CLIENT_WEAPON_TYPE_CLUSTERDISC,
+	// This source has no specific class for the types below. The generic weapon fires them.
+	&ClientWeaponPRodCreator,           // CLIENT_WEAPON_TYPE_PROD,
+	&ClientWeaponSuffusionCreator,      // CLIENT_WEAPON_TYPE_SUFFUSION,
+	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_LOL,
+	&ClientWeaponBallCreator,           // CLIENT_WEAPON_TYPE_BALL,
+	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_BALLLAUNCHER,
+	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_DRUNKENDIMS,
+	&ClientWeaponCreator,               // CLIENT_WEAPON_TYPE_BLASTER,
+	&ClientWeaponEnergyClawCreator,     // CLIENT_WEAPON_TYPE_ENERGYCLAW,
+	&ClientWeaponPranksterCreator,      // CLIENT_WEAPON_TYPE_PRANKSTERBIT,
 };
+static_assert( sizeof( aWeaponClasses ) / sizeof( aWeaponClasses[0] ) == NUM_CLIENT_WEAPON_TYPES, "aWeaponClasses must match CLIENT_WEAPON_TYPE" );
 
 
 // ----------------------------------------------------------------------- //
@@ -63,15 +96,16 @@ CCreator< IClientWeaponBase > *aWeaponClasses[] =
 
 IClientWeaponBase *CTronClientWeaponAllocator::New( int nClientWeaponType ) const
 {
-	// check the specified client weapon type (do NOT include type NONE)
-	ASSERT( ( CLIENT_WEAPON_TYPE_NONE <= nClientWeaponType ) &&
-	        ( NUM_CLIENT_WEAPON_TYPES > nClientWeaponType ) );
-
 	// return 0 if the client weapon type is invalid
-	if ( !( ( CLIENT_WEAPON_TYPE_NONE <= nClientWeaponType ) &&
-	        ( NUM_CLIENT_WEAPON_TYPES > nClientWeaponType ) ) )
+	if ( CLIENT_WEAPON_TYPE_NONE > nClientWeaponType )
 	{
 		// specified an invalid client weapon type
+		return 0;
+	}
+
+	if ( NUM_CLIENT_WEAPON_TYPES <= nClientWeaponType )
+	{
+		g_pLTClient->CPrint( "Unknown ClientWeaponType %d.", nClientWeaponType );
 		return 0;
 	}
 
