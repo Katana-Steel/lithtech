@@ -12,6 +12,8 @@
 #include <mpg123.h>
 #include <vector>
 
+#include "timescale.h"
+
 typedef sint16	S16;
 typedef uint16	U16;
 typedef sint32	S32;
@@ -143,49 +145,57 @@ int adpcm_decode_block (int16_t *outbuf, const uint8_t *inbuf, size_t inbufsize,
     return samples;
 }
 
-static char* adpcm_decode_data(void* p, int num_channels,
-	size_t num_samples, int block_size)
+// Decodes an IMA ADPCM data chunk to 16-bit PCM. A short last block decodes its whole chunks.
+// The fact sample count cuts the padding of the last block. The caller frees the result with delete [].
+static char* DecodeIMAADPCM( const WAVEFORMATEX* pFormat, const void* pData, uint32 uiDataSize,
+	uint32 uiFactSamples, uint32& uiPCMSize )
 {
-    int samples_per_block = (block_size - num_channels * 4) * (num_channels ^ 3) + 1;
-    char* pcm_block = new char[num_samples * num_channels * 2];
-    unsigned char* adpcm_block = new unsigned char[block_size];
-    int ret_samples;
-    char* pcm_ptr = pcm_block;
+	const int nChannels = pFormat->nChannels;
+	const uint32 uiBlockSize = pFormat->nBlockAlign;
+	if( pData == NULL || ( nChannels != 1 && nChannels != 2 ) || uiBlockSize < ( uint32 )nChannels * 4 )
+		return NULL;
 
-    if (!pcm_block || !adpcm_block)
-    {
-        return NULL;
-    }
+	const uint32 uiSamplesPerBlock = ( uiBlockSize - nChannels * 4 ) * ( nChannels ^ 3 ) + 1;
+	const uint32 uiBlocks = ( uiDataSize + uiBlockSize - 1 ) / uiBlockSize;
+	char* pPCM = new char[ ( size_t )uiBlocks * uiSamplesPerBlock * nChannels * 2 ];
+	int16_t* pOut = ( int16_t* )pPCM;
+	const uint8_t* pIn = ( const uint8_t* )pData;
+	uint32 uiSamples = 0;
 
-    while (num_samples)
-    {
-		int this_block_adpcm_samples = samples_per_block;
-		int this_block_pcm_samples = samples_per_block;
+	for( uint32 uiLeft = uiDataSize; uiLeft > 0; )
+	{
+		uint32 uiThisBlock = uiLeft < uiBlockSize ? uiLeft : uiBlockSize;
+		int nDecoded = adpcm_decode_block( pOut + ( size_t )uiSamples * nChannels, pIn, uiThisBlock, nChannels );
+		if( nDecoded <= 0 )
+			break;
+		uiSamples += nDecoded;
+		pIn += uiThisBlock;
+		uiLeft -= uiThisBlock;
+	}
 
-		if (this_block_adpcm_samples > num_samples)
-		{
-			this_block_adpcm_samples = ((num_samples + 6) & ~7) + 1;
-			block_size = (this_block_adpcm_samples - 1) / (num_channels ^ 3) + (num_channels * 4);
-			this_block_pcm_samples = num_samples;
-		}
+	if( uiFactSamples > 0 && uiFactSamples < uiSamples )
+		uiSamples = uiFactSamples;
+	if( uiSamples == 0 )
+	{
+		delete [] pPCM;
+		return NULL;
+	}
 
-		memcpy(adpcm_block, p, block_size);
-		p = (char*)p + block_size;
+	uiPCMSize = uiSamples * nChannels * 2;
+	return pPCM;
+}
 
-		ret_samples = adpcm_decode_block ((int16_t*)pcm_ptr,
-			(uint8_t*)adpcm_block, block_size, num_channels);
-		if (ret_samples != this_block_adpcm_samples)
-		{
-			return NULL;
-		}
-
-		pcm_ptr += (this_block_pcm_samples * 2);
-		num_samples -= this_block_pcm_samples;
-
-    }
-
-    delete [] adpcm_block;
-    return (char*)pcm_block;
+static WAVEFORMATEX PCMFormatOfADPCM( const WAVEFORMATEX* pADPCMFormat )
+{
+	WAVEFORMATEX pcmFormat;
+	memset( &pcmFormat, 0, sizeof( pcmFormat ));
+	pcmFormat.wFormatTag = WAVE_FORMAT_PCM;
+	pcmFormat.nChannels = pADPCMFormat->nChannels;
+	pcmFormat.nSamplesPerSec = pADPCMFormat->nSamplesPerSec;
+	pcmFormat.wBitsPerSample = 16;
+	pcmFormat.nBlockAlign = pcmFormat.nChannels * 2;
+	pcmFormat.nAvgBytesPerSec = pcmFormat.nBlockAlign * pcmFormat.nSamplesPerSec;
+	return pcmFormat;
 }
 
 #define OUTBUFF 1024
@@ -270,6 +280,17 @@ static char* mpeg3_decode(char* p, unsigned int length,
 }
 
 class COpenALSoundSys;
+
+const char* SoundSampleFileName( const uintptr_t* pUserData );
+
+// Logs an OpenAL error that a listener call left.
+static void CheckALListener( const char* pszCall )
+{
+	ALenum error = alGetError( );
+	if( error != AL_NO_ERROR )
+		fprintf( stderr, "OpenAL error 0x%x after %s on the listener\n", error, pszCall );
+}
+
 struct COALSource
 {
 	COALSource()
@@ -331,7 +352,7 @@ public:
 		void** ppChunk2, unsigned int* pdwChunkSize2, unsigned int dwFlags );
 	void Unlock( void* pChunk1, unsigned int dwChunkSize1, void* pChunk2, unsigned int dwChunkSize2 );
 	void HandleLoop( COpenALSoundSys* pSoundSys );
-	void DisplayError();
+	void CheckAL( const char* pszCall );
 
 
 public:
@@ -353,6 +374,9 @@ public:
 	int32					m_nLastPlayPos;
 	bool					m_bLooping;
 	float					m_fVolume;
+	bool					m_bFilled;
+	// The user data that names the sound in the OpenAL error log.
+	const uintptr_t*		m_pNameData;
 
 	static 	LTLink			m_lstSampleLoopHead;
 };
@@ -361,6 +385,7 @@ LTLink CSample::m_lstSampleLoopHead;
 
 CSample::CSample( )
 {
+	m_pNameData = m_userData;
 	memset( &m_userData, 0, sizeof( m_userData ));
 	m_bLoopBlock = false;
 	Reset( );
@@ -379,6 +404,7 @@ void CSample::Reset( )
 	m_dwPlayFlags = 0;
 	m_nLastPlayPos = 0;
 	m_bLooping = false;
+	m_bFilled = false;
 	source = 0;
 	buffer = 0;
 	error = 0;
@@ -386,32 +412,26 @@ void CSample::Reset( )
 	alGetError();
 }
 
-void CSample::DisplayError()
+void CSample::CheckAL( const char* pszCall )
 {
-	switch (error) {
-	case AL_NO_ERROR: break;
-	case AL_INVALID_NAME:
-		std::cout << "OpenAL invalid name\n";
-		break;
-	case AL_INVALID_ENUM:
-		std::cout << "OpenAL invalid Enum\n";
-		break;
-	case AL_INVALID_VALUE:
-		std::cout << "OpenAL invalid Value\n";
-		break;
-	case AL_INVALID_OPERATION:
-		std::cout << "OpenAL invalid Operation\n";
-		break;
-	case AL_OUT_OF_MEMORY:
-		std::cout << "OpenAL Out of Memory\n";
-		break;
-	}
+	error = alGetError( );
+	if( error != AL_NO_ERROR )
+		fprintf( stderr, "OpenAL error 0x%x after %s: source %u, buffer %u, sound %s\n",
+			error, pszCall, source, buffer, SoundSampleFileName( m_pNameData ));
 }
 
 void CSample::Term( )
 {
-	alDeleteSources(1, &source);
-	alDeleteBuffers(1, &buffer);
+	if( source != 0 )
+	{
+		alDeleteSources(1, &source);
+		CheckAL( "alDeleteSources" );
+	}
+	if( buffer != 0 )
+	{
+		alDeleteBuffers(1, &buffer);
+		CheckAL( "alDeleteBuffers" );
+	}
 
 	if( m_bAllocatedSoundData && m_pSoundData != NULL )
 		delete[] m_pSoundData;
@@ -440,9 +460,8 @@ bool CSample::Init( int& hResult, void* pDS, uint32 uiNumSamples,
 	if (buffer == 0)
 	{
 		alGenBuffers(1, &buffer);
+		CheckAL( "alGenBuffers" );
 		if (error != AL_NO_ERROR) {
-			std::cout << "genBuffers ";
-			DisplayError();
 			Term();
 			return false;
 		}
@@ -458,6 +477,7 @@ bool CSample::IsPlaying( )
 		return false;
 
 	alGetSourcei(source, AL_SOURCE_STATE, &status);
+	CheckAL( "alGetSourcei" );
 	if (status == AL_PLAYING)
 	{
 		return true;
@@ -477,7 +497,11 @@ void CSample::SetLooping( COpenALSoundSys* pSoundSys, bool bLoop )
 	}
 
 	m_bLooping = bLoop;
-	alSourcei(source, AL_LOOPING, m_bLooping ? AL_TRUE : AL_FALSE);
+	if( source != 0 )
+	{
+		alSourcei(source, AL_LOOPING, m_bLooping ? AL_TRUE : AL_FALSE);
+		CheckAL( "alSourcei" );
+	}
 }
 
 bool CSample::GetCurrentPosition( unsigned int* pdwPlayPos, unsigned int* pdwWritePos )
@@ -495,6 +519,7 @@ bool CSample::SetCurrentPosition( unsigned int dwStartOffset )
 		return false;
 
 	alSourcei(source, AL_BYTE_OFFSET, dwStartOffset);
+	CheckAL( "alSourcei" );
 
 	// Set the last play pos to zero, because doing this on a playing sound
 	// seems to not really set it to exactly dwStartOffset anyway.
@@ -508,29 +533,42 @@ bool CSample::Play( )
 	if( buffer == 0 )
 		return false;
 
+	CheckAL( "an earlier OpenAL call (before Play)" );
+
 	if (source == 0)
 	{
-		alGetError(); // clear errors, prior to create a new source
 		alGenSources(1, &source);
-		error = alGetError();
-		if (error != AL_NO_ERROR) {
-			std::cout << "CSample::Play genSources: ";
-			DisplayError();
+		CheckAL( "alGenSources" );
+		if (error != AL_NO_ERROR)
 			return false;
-		}
 	}
 
-	alSourcei(source, AL_BUFFER, buffer);
-	alSourcei(source, AL_BYTE_OFFSET, m_nLastPlayPos);
-	alSource3i(source, AL_POSITION, 0, 0, 0);
-	alSourcei(source, AL_LOOPING, m_bLooping ? AL_TRUE : AL_FALSE);
-	alSourcef(source, AL_GAIN, m_fVolume);
-	alSourcePlay(source);
-	error = alGetError();
-	if (error != AL_NO_ERROR){
-		std::cout << "CSample::Play: ";
-		DisplayError();
+	// OpenAL refuses a new buffer on a playing or paused source.
+	if (IsPlaying( ))
+	{
+		alSourceStop(source);
+		CheckAL( "alSourceStop" );
 	}
+	ALint attached = 0;
+	alGetSourcei(source, AL_BUFFER, &attached);
+	CheckAL( "alGetSourcei" );
+	if ((ALuint)attached != buffer)
+	{
+		alSourcei(source, AL_BUFFER, buffer);
+		CheckAL( "alSourcei" );
+	}
+	alSourcei(source, AL_BYTE_OFFSET, m_nLastPlayPos);
+	CheckAL( "alSourcei" );
+	alSource3i(source, AL_POSITION, 0, 0, 0);
+	CheckAL( "alSource3i" );
+	alSourcei(source, AL_LOOPING, m_bLooping ? AL_TRUE : AL_FALSE);
+	CheckAL( "alSourcei" );
+	alSourcef(source, AL_GAIN, m_fVolume);
+	CheckAL( "alSourcef" );
+	alSourcef(source, AL_PITCH, ts_GetSoundPitch());
+	CheckAL( "alSourcef" );
+	alSourcePlay(source);
+	CheckAL( "alSourcePlay" );
 	return true;
 }
 
@@ -540,8 +578,10 @@ bool CSample::Stop( bool bReset )
 		return false;
 
 	alSourceStop(source);
+	CheckAL( "alSourceStop" );
 
 	alGetSourcei(source, AL_BYTE_OFFSET, &m_nLastPlayPos);
+	CheckAL( "alGetSourcei" );
 	if( bReset )
 	{
 		m_nLastPlayPos = 0;
@@ -550,6 +590,7 @@ bool CSample::Stop( bool bReset )
 	if (! m_bLooping )
 	{
 		alDeleteSources(1, &source);
+		CheckAL( "alDeleteSources" );
 		source = 0;
 	}
 	return true;
@@ -557,7 +598,8 @@ bool CSample::Stop( bool bReset )
 
 void CSample::Restore( )
 {
-	if( buffer == 0 )
+	// OpenAL buffers are never lost, unlike DirectSound buffers.
+	if( buffer == 0 || m_bFilled )
 		return;
 
 	Fill( );
@@ -585,12 +627,7 @@ bool CSample::Fill( )
 	// Make sure we're stopped.  Shouldn't get here, since buffer's are stopped
 	// when the sound ends.
 	if( IsPlaying( ))
-	{
-		error = alGetError();
-		DisplayError();
-		if (error != AL_NO_ERROR)
-			ASSERT( !"CSample::Fill:  Buffer should have been stopped before reaching fill." );
-	}
+		fprintf( stderr, "CSample::Fill: source %u still plays, sound %s\n", source, SoundSampleFileName( m_pNameData ));
 
 	if (m_waveFormat.nChannels != 1 && m_waveFormat.nChannels != 2)
 	{
@@ -610,7 +647,20 @@ bool CSample::Fill( )
 		return false;
 	}
 
+	// OpenAL refuses new data in a buffer that a source holds, even a stopped source.
+	if( source != 0 )
+	{
+		alSourceStop(source);
+		CheckAL( "alSourceStop" );
+		alSourcei(source, AL_BUFFER, 0);
+		CheckAL( "alSourcei" );
+	}
+
 	alBufferData(buffer, fmt, m_pSoundData, m_uiSoundDataLen, m_waveFormat.nSamplesPerSec);
+	CheckAL( "alBufferData" );
+	if (error != AL_NO_ERROR)
+		return false;
+	m_bFilled = true;
 
 	return true;
 }
@@ -707,13 +757,18 @@ public:
 	float					m_outerRadius;
 	float					m_innerRadiusSquared;
 	float					m_DSMinDist;
+	float					m_fMaxDist;
 	U32						m_status;
 	CSample					m_sample;
+
+	void Play( );
+	void ApplySourceState( );
 };
 
 C3DSample::C3DSample( )
 {
 	Reset( );
+	m_sample.m_pNameData = m_userData;
 }
 
 C3DSample::~C3DSample( )
@@ -726,6 +781,32 @@ void C3DSample::Reset( )
 	I3DObject::Reset( );
 	m_sample.Reset( );
 	m_status = LS_DONE;
+	m_fMaxDist = 0.0f;
+}
+
+// CSample::Play makes a new source at the listener, so give it the 3D state again.
+void C3DSample::Play( )
+{
+	m_sample.Play( );
+	ApplySourceState( );
+}
+
+void C3DSample::ApplySourceState( )
+{
+	if( m_sample.source == 0 )
+		return;
+
+	alSource3f(m_sample.source, AL_POSITION, -m_position.x, m_position.y, m_position.z);
+	m_sample.CheckAL( "alSource3f" );
+	alSource3f(m_sample.source, AL_VELOCITY, m_velocity.x, m_velocity.y, m_velocity.z);
+	m_sample.CheckAL( "alSource3f" );
+	alSourcef(m_sample.source, AL_REFERENCE_DISTANCE, C3D_REFERENCE_DISTANCE);
+	m_sample.CheckAL( "alSourcef" );
+	if( m_fMaxDist > 0.0f )
+	{
+		alSourcef(m_sample.source, AL_MAX_DISTANCE, m_fMaxDist);
+		m_sample.CheckAL( "alSourcef" );
+	}
 }
 
 bool C3DSample::Init( int& hResult, void* pDS, uint32 uiNumSamples, WAVEFORMATEX* pWaveFormat, LTSOUNDFILTERDATA* pFilterData )
@@ -758,8 +839,10 @@ void C3DSample::SetPosition( LTVector& pos )
 		return;
 
 	alSource3f(m_sample.source, AL_POSITION, -pos.x, pos.y, pos.z);
+	m_sample.CheckAL( "alSource3f" );
 
 	alSourcef(m_sample.source, AL_REFERENCE_DISTANCE, C3D_REFERENCE_DISTANCE);
+	m_sample.CheckAL( "alSourcef" );
 
 /*
 	// we want the relative position of the object to the inner
@@ -793,6 +876,7 @@ void C3DSample::SetVelocity( LTVector& vel )
 		return;
 
 	alSource3f(m_sample.source, AL_VELOCITY, vel.x, vel.y, vel.z);
+	m_sample.CheckAL( "alSource3f" );
 	PRINTSTUB;
 }
 
@@ -1099,6 +1183,7 @@ uint32 CStream::FillBuffer( COpenALSoundSys* pSoundSys )
 	}
 
 	alBufferData(buffer, fmt, m_pSoundData, m_uiSoundDataLen, m_pWaveFile->m_wfmt.nSamplesPerSec);
+	CheckAL( "alBufferData" );
 
 	return 1;
 }
@@ -1114,6 +1199,7 @@ bool CStream::SetCurrentPosition( unsigned int dwStartOffset )
 		return false;
 
 	alSourcef(source, AL_BYTE_OFFSET, dwStartOffset);
+	CheckAL( "alSourcef" );
 
 	// Set the last play pos to zero, because doing this on a playing sound
 	// seems to not really set it to exactly dwStartOffset anyway.
@@ -1529,6 +1615,7 @@ void COpenALSoundSys::Set3DPosition( LH3DPOBJECT hObj, float fX, float fY, float
 	if (hObj == alcontext)
 	{
 		alListener3f(AL_POSITION, fX, fY, fZ);
+		CheckALListener( "alListener3f" );
 	}
 	else
 	{
@@ -1559,6 +1646,7 @@ void COpenALSoundSys::Set3DOrientation( LH3DPOBJECT hObj, float fX_face, float f
 	ori[4] = fY_up;
 	ori[5] = fZ_up;
 	alListenerfv(AL_ORIENTATION, ori);
+	CheckALListener( "alListenerfv" );
 }
 
 void COpenALSoundSys::Set3DUserData( LH3DPOBJECT hObj, U32 uiIndex, uintptr_t siValue )
@@ -1633,8 +1721,8 @@ void COpenALSoundSys::Start3DSample( LH3DSAMPLE hS )
 		return;
 
 	C3DSample* p3DSample = ( C3DSample* )hS;
-	CSample* pSample = &p3DSample->m_sample;
-	ResumeSample(pSample);
+	p3DSample->m_sample.Restore( );
+	p3DSample->Play( );
 }
 
 void COpenALSoundSys::Resume3DSample( LH3DSAMPLE hS )
@@ -1645,7 +1733,7 @@ void COpenALSoundSys::Resume3DSample( LH3DSAMPLE hS )
 	C3DSample* p3DSample = ( C3DSample* )hS;
 	p3DSample->m_sample.Restore( );
 
-	p3DSample->m_sample.Play( );
+	p3DSample->Play( );
 	p3DSample->m_status = LS_PLAYING;
 	char* m_pcLastError = LastError( );
 }
@@ -1708,12 +1796,17 @@ static bool ParseWaveFile( void* pWaveFileBlock, void*& rpWaveFormat, uint32& ru
 
 	ruiSampleDataSize = ruiWaveFormatSize = 0;
 	rpSampleData = rpWaveFormat = NULL;
+	if( pWaveFileBlock == NULL )
+		return false;
 
 	uint8* pucFileBlock = ( uint8* )pWaveFileBlock;
+	const uint8* pucFileEnd = NULL;
 
 	bool bFinished = false;
 	while( !bFinished )
 	{
+		if( pucFileEnd != NULL && pucFileBlock + 2 * sizeof( uint32 ) > pucFileEnd )
+			return false;
 
 		uint32 uiChunkId = *( ( uint32* )pucFileBlock );
 		pucFileBlock += sizeof( uint32 );
@@ -1724,6 +1817,7 @@ static bool ParseWaveFile( void* pWaveFileBlock, void*& rpWaveFormat, uint32& ru
 			{
 				uint32 uiRiffSize = *( ( uint32* )pucFileBlock );
 				pucFileBlock += sizeof( uint32 );
+				pucFileEnd = pucFileBlock + uiRiffSize;
 				break;
 			}
 
@@ -1784,7 +1878,13 @@ static bool ParseWaveFile( void* pWaveFileBlock, void*& rpWaveFormat, uint32& ru
 
 			default:
 			{
-				return false;
+				if( pucFileEnd == NULL )
+					return false;
+
+				// Skip the chunks that the driver does not use, for example LIST before data.
+				uint32 uiSkipSize = *( ( uint32* )pucFileBlock );
+				pucFileBlock += sizeof( uint32 ) + uiSkipSize + ( uiSkipSize & 1 );
+				break;
 			}
 		}
 	}
@@ -1841,22 +1941,12 @@ sint32	COpenALSoundSys::Init3DSampleFromFile( LH3DSAMPLE hS, void* pFile_image,
 	}
 	else if (pWaveFormatEx->wFormatTag == WAVE_FORMAT_IMA_ADPCM)
 	{
-		uint32 dwSamplesPerBlock = 4 << ( pWaveFormatEx->nChannels / 2 );
-		uint32 dwSamples;
-		dwSamplesPerBlock = 1 + ( pWaveFormatEx->nBlockAlign - dwSamplesPerBlock ) * 8 / dwSamplesPerBlock;
-		dwSamples = (( uiSampleDataSize + pWaveFormatEx->nBlockAlign - 1 ) /
-			pWaveFormatEx->nBlockAlign ) * dwSamplesPerBlock;
+		WAVEFORMATEX pcmFormat = PCMFormatOfADPCM( pWaveFormatEx );
+		PCM = DecodeIMAADPCM( pWaveFormatEx, pSampleData, uiSampleDataSize, num_fact_samples, uiSampleDataSize );
+		if( PCM == NULL )
+			return LTFALSE;
 
-		PCM = adpcm_decode_data(pSampleData, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
-		pWaveFormatEx->wBitsPerSample = 16;
-		if (num_fact_samples < dwSamples && num_fact_samples > dwSamples - dwSamplesPerBlock)
-		{
-			dwSamples = num_fact_samples;
-		}
-		uiSampleDataSize = dwSamples * 2 * pWaveFormatEx->nChannels;
-		pSampleData = PCM;
-
-		if ( !Init3DSampleFromAddress( hS, pSampleData, uiSampleDataSize, pWaveFormatEx, siPlaybackRate, pFilterData ) )
+		if ( !Init3DSampleFromAddress( hS, PCM, uiSampleDataSize, &pcmFormat, siPlaybackRate, pFilterData ) )
 		{
 			delete [] PCM;
 			return LTFALSE;
@@ -1887,6 +1977,7 @@ sint32	COpenALSoundSys::Init3DSampleFromFile( LH3DSAMPLE hS, void* pFile_image,
 	else
 	{
 		printf("error in Init3DSampleFromFile - format tag %i not handled yet!\n", pWaveFormatEx->wFormatTag);
+		return LTFALSE;
 	}
 
 	return LTTRUE;
@@ -1927,6 +2018,7 @@ void COpenALSoundSys::Set3DSampleVolume( LH3DSAMPLE hS, S32 siVolume )
 	if (p3DSample->m_sample.source > 0)
 	{
 		alSourcef(p3DSample->m_sample.source, AL_GAIN, p3DSample->m_sample.m_fVolume);
+		p3DSample->m_sample.CheckAL( "alSourcef" );
 	}
 }
 
@@ -1958,7 +2050,12 @@ void COpenALSoundSys::Set3DSampleDistances( LH3DSAMPLE hS, float fMax_dist, floa
 {
 	if ( !hS ) return;
 	C3DSample *sample = (C3DSample*)hS;
-	alSourcef(sample->m_sample.source, AL_MAX_DISTANCE, fMax_dist);
+	sample->m_fMaxDist = fMax_dist;
+	if( sample->m_sample.source != 0 )
+	{
+		alSourcef(sample->m_sample.source, AL_MAX_DISTANCE, fMax_dist);
+		sample->m_sample.CheckAL( "alSourcef" );
+	}
 
 }
 
@@ -1990,8 +2087,19 @@ void COpenALSoundSys::Set3DSampleLoop( LH3DSAMPLE hS, bool bLoop )
 }
 
 
+// Retail SndDrv.dll ignores obstruction and occlusion (vtable 0x1000c1e0, slots 64 to 67: ret 8, and fld 0.0).
+static void LogIgnoredOcclusion( const char* pszKind, float fLevel )
+{
+	static bool s_bLogged = false;
+	if( fLevel == 0.0f || s_bLogged )
+		return;
+	s_bLogged = true;
+	printf( "OpenAL: sound %s %.2f ignored, as in the retail driver\n", pszKind, fLevel );
+}
+
 void COpenALSoundSys::Set3DSampleObstruction( LH3DSAMPLE hS, float fObstruction )
 {
+	LogIgnoredOcclusion( "obstruction", fObstruction );
 }
 
 float COpenALSoundSys::Get3DSampleObstruction( LH3DSAMPLE hS )
@@ -2001,6 +2109,7 @@ float COpenALSoundSys::Get3DSampleObstruction( LH3DSAMPLE hS )
 
 void COpenALSoundSys::Set3DSampleOcclusion( LH3DSAMPLE hS, float fOcclusion )
 {
+	LogIgnoredOcclusion( "occlusion", fOcclusion );
 }
 
 float COpenALSoundSys::Get3DSampleOcclusion( LH3DSAMPLE hS )
@@ -2095,6 +2204,7 @@ void COpenALSoundSys::SetSampleVolume( LHSAMPLE hS, S32 siVolume )
 	if (pSample->source > 0)
 	{
 		alSourcef(pSample->source, AL_GAIN, pSample->m_fVolume);
+		pSample->CheckAL( "alSourcef" );
 	}
 }
 
@@ -2189,9 +2299,13 @@ void COpenALSoundSys::SetSampleMsPosition( LHSAMPLE hS, S32 siMilliseconds )
 	int lengthInSamples;
 
 	alGetBufferi(pSample->buffer, AL_SIZE, &sizeInBytes);
+	pSample->CheckAL( "alGetBufferi" );
 	alGetBufferi(pSample->buffer, AL_CHANNELS, &channels);
+	pSample->CheckAL( "alGetBufferi" );
 	alGetBufferi(pSample->buffer, AL_BITS, &bits);
+	pSample->CheckAL( "alGetBufferi" );
 	alGetBufferi(pSample->buffer, AL_FREQUENCY, &frequency);
+	pSample->CheckAL( "alGetBufferi" );
 
 	lengthInSamples = sizeInBytes * 8 / (channels * bits);
 	durationInMilliseconds = ((float)lengthInSamples / (float)frequency) * 1000.0f;
@@ -2254,11 +2368,26 @@ LHSTREAM COpenALSoundSys::OpenStream( char* sFilename, uint32 nOffset, LHDIGDRIV
 			}
 			else if( pWaveFormatEx->wFormatTag == WAVE_FORMAT_PCM )
 			{
-				printf("error in OpenStream for %s - PCM not handled yet!\n", sFilename);
+				if( pSampleData == NULL || uiSampleDataSize == 0 )
+				{
+					printf("error in OpenStream for %s - PCM file has no data\n", sFilename);
+				}
+				else
+				{
+					PCM = new char[uiSampleDataSize];
+					memcpy( PCM, pSampleData, uiSampleDataSize );
+					uncompressedSize = uiSampleDataSize;
+					WAVEFORMATEX& wfmt = m_WaveStream[i].m_wfmt;
+					memset( &wfmt, 0, sizeof( wfmt ));
+					memcpy( &wfmt, pWaveFormat, uiWaveFormatSize < sizeof( wfmt ) ? uiWaveFormatSize : sizeof( wfmt ));
+				}
 			}
 			else if (pWaveFormatEx->wFormatTag == WAVE_FORMAT_IMA_ADPCM)
 			{
-				printf("error in OpenStream for %s - ADPCM not handled yet!\n", sFilename);
+				PCM = DecodeIMAADPCM( pWaveFormatEx, pSampleData, uiSampleDataSize, num_fact_samples, uncompressedSize );
+				m_WaveStream[i].m_wfmt = PCMFormatOfADPCM( pWaveFormatEx );
+				if( PCM == NULL )
+					printf("error in OpenStream for %s - ADPCM file has no valid data\n", sFilename);
 			}
 			else
 			{
@@ -2289,6 +2418,7 @@ LHSTREAM COpenALSoundSys::OpenStream( char* sFilename, uint32 nOffset, LHDIGDRIV
 
 	pStream->Init( m_hResult, NULL, uncompressedSize, false, NULL );
 	pStream->m_pSoundData = PCM;
+	pStream->m_bAllocatedSoundData = true;
 	pStream->m_uiSoundDataLen = uncompressedSize;
 	pStream->m_pWaveFile = pWaveFile;
 	pStream->m_uiNextWriteOffset = 0;
@@ -2329,9 +2459,13 @@ void COpenALSoundSys::SetStreamMsPosition( LHSTREAM hS, S32 siMilliseconds )
 	int lengthInSamples;
 
 	alGetBufferi(pStream->buffer, AL_SIZE, &sizeInBytes);
+	pStream->CheckAL( "alGetBufferi" );
 	alGetBufferi(pStream->buffer, AL_CHANNELS, &channels);
+	pStream->CheckAL( "alGetBufferi" );
 	alGetBufferi(pStream->buffer, AL_BITS, &bits);
+	pStream->CheckAL( "alGetBufferi" );
 	alGetBufferi(pStream->buffer, AL_FREQUENCY, &frequency);
+	pStream->CheckAL( "alGetBufferi" );
 
 	lengthInSamples = sizeInBytes * 8 / (channels * bits);
 	durationInMilliseconds = ((float)lengthInSamples / (float)frequency) * 1000.0f;
@@ -2531,23 +2665,12 @@ sint32 COpenALSoundSys::InitSampleFromFile( LHSAMPLE hS, void* pFile_image, sint
 	}
 	else if (pWaveFormatEx->wFormatTag == WAVE_FORMAT_IMA_ADPCM)
 	{
-		uint32 dwSamplesPerBlock = 4 << ( pWaveFormatEx->nChannels / 2 );
-		uint32 dwSamples;
-		dwSamplesPerBlock = 1 + ( pWaveFormatEx->nBlockAlign - dwSamplesPerBlock ) * 8 / dwSamplesPerBlock;
-		dwSamples = (( uiSampleDataSize + pWaveFormatEx->nBlockAlign - 1 ) /
-			pWaveFormatEx->nBlockAlign ) * dwSamplesPerBlock;
+		WAVEFORMATEX pcmFormat = PCMFormatOfADPCM( pWaveFormatEx );
+		PCM = DecodeIMAADPCM( pWaveFormatEx, pSampleData, uiSampleDataSize, num_fact_samples, uiSampleDataSize );
+		if( PCM == NULL )
+			return LTFALSE;
 
-		PCM = adpcm_decode_data(pSampleData, pWaveFormatEx->nChannels, dwSamples, pWaveFormatEx->nBlockAlign);
-
-		pWaveFormatEx->wBitsPerSample = 16;
-		if (num_fact_samples < dwSamples && num_fact_samples > dwSamples - dwSamplesPerBlock)
-		{
-			dwSamples = num_fact_samples;
-		}
-		uiSampleDataSize = dwSamples * 2 * pWaveFormatEx->nChannels;
-		pSampleData = PCM;
-
-		if ( !InitSampleFromAddress( hS, pSampleData, uiSampleDataSize, pWaveFormatEx, siPlaybackRate, pFilterData ) )
+			if ( !InitSampleFromAddress( hS, PCM, uiSampleDataSize, &pcmFormat, siPlaybackRate, pFilterData ) )
 		{
 			delete [] PCM;
 			return LTFALSE;
