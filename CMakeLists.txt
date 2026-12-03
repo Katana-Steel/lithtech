@@ -1,7 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(Lithtech)
 
-if(NOT WIN32)
+if(APPLE)
+  # The D3D9 renderer runs on the in-tree GL ES 3 shim (render_a/src/sys/gles) over ANGLE.
+  find_package(PkgConfig)
+  include(${CMAKE_SOURCE_DIR}/cmake/macos-deps.cmake)
+  set(GL OFF)
+  set(VK ON)
+elseif(NOT WIN32)
   find_package(PkgConfig)
   pkg_check_modules(DXVK dxvk-d3d9)
   if(DXVK_FOUND)
@@ -49,9 +55,24 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-fsigned-char)
 endif()
 
+if(APPLE)
+    # The macOS SDK marks sprintf and vsprintf deprecated. The code uses them in many places.
+    add_compile_options(-Wno-deprecated-declarations)
+    # The game modules use engine symbols that the executable exports, as on Linux.
+    # Mach-O needs this flag to leave them unresolved at link time.
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -undefined dynamic_lookup")
+    set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -undefined dynamic_lookup")
+    # The engine loads the game modules by their Linux names (libCShell.so, libCRes.so).
+    set(CMAKE_SHARED_LIBRARY_SUFFIX ".so")
+endif()
+
 if (ENABLE_DXVK)
 	option(ENABLE_D3D "Enable Direct3D" ON)
-	pkg_check_modules(DXVK dxvk-d3d9)
+	if(APPLE)
+		add_definitions(-DLT_D3D9_GLES)
+	else()
+		pkg_check_modules(DXVK dxvk-d3d9)
+	endif()
 	add_definitions(-DUSE_DXVK)
 endif()
 
@@ -59,6 +80,10 @@ if (ENABLE_OPENAL AND NOT WIN32)
 	pkg_check_modules(OPENAL REQUIRED openal)
 	pkg_check_modules(MPG123 REQUIRED libmpg123)
 endif()
+
+if(ENABLE_D3D)
+    add_definitions(-D__D3D -D__D3DREND)
+endif(ENABLE_D3D)
 
 # Startup movies: FFmpeg with the Bink decoders only, from docker/linux/ffmpeg-bink.sh.
 # Without it, the game logs a line and goes to the menu.
@@ -81,10 +106,6 @@ if(ENABLE_DXVK)
 		message(STATUS "Movies: no FFmpeg in ${FFMPEG_BINK_PREFIX}, the game does not play them")
 	endif()
 endif()
-
-if(ENABLE_D3D)
-    add_definitions(-D__D3D -D__D3DREND)
-endif(ENABLE_D3D)
 
 
 if(WIN32)
@@ -141,7 +162,10 @@ if(BUILD_ENGINE)
 
 	if(ENABLE_D3D)
 		add_subdirectory(runtime/render_a/src/sys/d3d)	# LIB_D3DRender
-	endif(ENABLE_D3D)
+		if(APPLE)
+			add_subdirectory(runtime/render_a/src/sys/gles)	# LIB_D3D9GLES
+		endif()
+	endif()
 	 if(WIN32)
         if(NOT ENABLE_OPENAL)
             add_subdirectory(runtime/sound/src/sys/s_dx8)	# DLL_SndDrvDX8
@@ -201,8 +225,12 @@ if(BUILD_TRON)
         add_subdirectory(libs/CryptMgr)
         add_subdirectory(libs/RegMgr)
         add_subdirectory(libs/LTGUIMgr)
-        add_subdirectory(libs/ServerDir)
-        add_subdirectory(libs/WONAPI)
+        if(APPLE)
+            add_subdirectory(libs/ServerDir/stub)
+        else()
+            add_subdirectory(libs/ServerDir)
+            add_subdirectory(libs/WONAPI)
+        endif()
         add_subdirectory(NOLF2/ClientFxDLL)		# ClientFXDLL
     endif(NOT BUILD_NOLF2)
     add_subdirectory(NOLF2/ClientRes/TRON)		# ClientRes
@@ -216,10 +244,10 @@ if(BUILD_TOOLS)
     add_subdirectory(tools/LithRez)			# TOOLS_LithRez
 endif(BUILD_TOOLS)
 
-if(NOT WIN32)
+if(NOT WIN32 AND NOT APPLE)
 add_subdirectory(tests/RegMgr)
 add_subdirectory(tests/CShell)
 add_subdirectory(tests/DynRes)
 add_subdirectory(tests/DynResDLL)
 add_subdirectory(tests/rndgen)
-endif(NOT WIN32)
+endif()

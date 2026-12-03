@@ -653,6 +653,16 @@ void d3d_SwapBuffers(uint flags)
 	}
 	else
 	{
+#ifdef LT_D3D9_GLES
+		// A fullscreen window larger than the render mode shows the picture centered, with its aspect.
+		LTLetterbox box;
+		if (lt_GetWindowLetterbox((SDL_Window*)g_hWnd, (int)g_ScreenWidth, (int)g_ScreenHeight, &box))
+		{
+			RECT rcDest = {box.x, box.y, box.x + box.w, box.y + box.h};
+			PD3DDEVICE->Present(NULL,&rcDest,NULL,NULL);
+		}
+		else
+#endif
 		HRESULT hResult = PD3DDEVICE->Present(NULL,NULL,NULL,NULL);
 	}
 
