@@ -456,8 +456,12 @@ void CPerformanceMgr::LoadPerformanceOptions(CButeMgr &buteMgr,sPerformCfg *pCfg
 {
 	for (int i = 0; i < kNumDetailSettings; i++)
 	{
+#ifdef _TRONBUILD
 		// If a profile has no value for an option, use the value of the default configuration.
 		pCfg->nSettings[i] = buteMgr.GetInt("Settings",sSettings[i].szName, cfgDefaultHigh.nSettings[i]);
+#else
+		pCfg->nSettings[i] = buteMgr.GetInt("Settings",sSettings[i].szName, 0);
+#endif
 	}
 
 	int nDetail = pCfg->nSettings[kPerform_DetailLevel];
