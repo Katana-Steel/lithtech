@@ -1,6 +1,9 @@
 #include "bdefs.h"
 #include "videomgr.h"
 
+#ifdef LT_VIDEO_FFMPEG
+VideoMgr* CreateFFmpegVideoMgr();
+#endif
 
 LTRESULT VideoMgr::CreateScreenVideo(const char *pFilename, uint32, VideoInst *&pVideo)
 {
@@ -17,5 +20,9 @@ void VideoMgr::OnRenderTerm()
 
 VideoMgr* CreateVideoMgr(const char *)
 {
+#ifdef LT_VIDEO_FFMPEG
+    return CreateFFmpegVideoMgr();
+#else
     return new VideoMgr();
+#endif
 }

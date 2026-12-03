@@ -380,6 +380,14 @@ if(ENABLE_D3D)
 	endif()
 endif(ENABLE_D3D)
 
+if(LT_VIDEO_FFMPEG)
+	set(exec_src ${exec_src} ../kernel/src/sys/linux/ffmpegvideomgr.cpp)
+	set_source_files_properties(../kernel/src/sys/linux/ffmpegvideomgr.cpp ../kernel/src/sys/linux/videomgr.cpp
+		PROPERTIES COMPILE_DEFINITIONS LT_VIDEO_FFMPEG COMPILE_OPTIONS "-Werror")
+	include_directories(SYSTEM ${FFMPEG_BINK_INCLUDE_DIR})
+	set(libs ${libs} ${FFMPEG_BINK_LIBRARIES})
+endif()
+
 add_executable(${PROJECT_NAME} ${exec_src})
 set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME Lithtech)
