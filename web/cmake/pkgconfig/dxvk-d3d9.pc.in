@@ -1,0 +1,7 @@
+prefix=@DXVK_NATIVE_PREFIX@
+includedir=${prefix}/include
+Name: dxvk-d3d9
+Description: Direct3D 9 headers from dxvk-native native-1.9.2b. Headers only: the browser build links no DXVK library.
+Version: 1.9.2
+Cflags: -I${includedir}/native/directx -I${includedir}/native/windows -I${includedir}/native/wsi -I${includedir}/native
+Libs:

@@ -709,6 +709,7 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 #else
 	window = (SDL_Window*)dsi_GetSDL2Window();
 #endif
+#ifndef __EMSCRIPTEN__
 	SDL_DestroyWindow(window);
 #if defined(USE_DXVK) && defined(__APPLE__)
 	// Borderless fullscreen covers the screen in the current Space, as on other systems.
@@ -717,6 +718,7 @@ LTRESULT r_InitRender(RMode *pMode, const char* window_name)
 #endif
 	window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
 		SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, flags);
+#endif
 #ifdef USE_DXVK
 	g_ClientGlob.m_window = window;
 #else

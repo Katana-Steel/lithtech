@@ -1,6 +1,9 @@
 
 // This module implements all the dsi_interface functions.
 
+#ifdef __EMSCRIPTEN__
+#include <dlfcn.h>
+#endif
 #include <cstdarg>
 #include <iostream>
 
@@ -378,6 +381,14 @@ LTRESULT dsi_InitClientShellDE()
         RETURN_ERROR_PARAM(1, InitClientShellDE, LT_INVALIDSHELLDLL, clientlib);
 	}
 
+#ifdef __EMSCRIPTEN__
+    // The browser build links CRes into the engine. dlsym on the engine handle finds LoadString.
+    g_pClientMgr->m_hClientResourceModule = bm_CreateHandleBinding("", dlopen(nullptr, RTLD_NOW));
+    if (instance_handle_client != nullptr) {
+        instance_handle_client->SetInstanceHandle(g_pClientMgr->m_hShellModule);
+    }
+    return LT_OK;
+#endif
 
     copied = false;
     memset(filename, 0, MAX_PATH);

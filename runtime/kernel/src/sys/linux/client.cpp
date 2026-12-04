@@ -13,6 +13,14 @@
 #include <SDL_syswm.h>
 #include <csignal>
 #include <dlfcn.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <algorithm>
+#include "web_al.h"
+#include "web_input.h"
+#include "consolecommands.h"
+#endif
+#ifndef __EMSCRIPTEN__
 #include <execinfo.h>
 #include <cerrno>
 #include <cstring>
@@ -22,6 +30,7 @@
 #include <sys/ucontext.h>
 #else
 #include <ucontext.h>
+#endif
 #endif
 
 //holder for command line argument mgr interface.
@@ -145,6 +154,7 @@ static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
         dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
     }
 
+#ifndef __EMSCRIPTEN__
     // A VNC client sends absolute positions. A warp to the window center
     // makes each move count from the center, and XInput2 relative mode
     // gets no motion from XTEST. So use the plain motion deltas.
@@ -163,6 +173,7 @@ static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
     {
         SDL_SetRelativeMouseMode(SDL_FALSE);
     }
+#endif
     return true;
 }
 
@@ -189,6 +200,62 @@ static int EndClientApp(ClientGlob *pGlob, bool bOutOfMemory)
     return 0;
 }
 
+#ifdef __EMSCRIPTEN__
+static void WebFrame()
+{
+    static bool s_bPrevHighPriority = false;
+    static uint32 s_nFrames = 0;
+    static uint32 s_nFramesAtReport = 0;
+    static uint32 s_ReportMS = timeGetTime();
+    static std::vector<double> s_WorkMS, s_GapMS;
+    static double s_PrevStart = 0;
+
+    const double start = emscripten_get_now();
+    if (s_PrevStart > 0)
+        s_GapMS.push_back(start - s_PrevStart);
+    s_PrevStart = start;
+    web_input_pump(g_Render.m_Width, g_Render.m_Height, g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus);
+    for (std::string command; web_take_console_command(command);)
+    {
+        printf("web: console command from the test hook: %s\n", command.c_str());
+        c_CommandHandler(command.c_str());
+    }
+    const bool bRunning = RunFrame(&g_ClientGlob, s_bPrevHighPriority);
+    web_al_flush();
+    if (bRunning)
+    {
+        s_WorkMS.push_back(emscripten_get_now() - start);
+        ++s_nFrames;
+        uint32 nowMS = timeGetTime();
+        if (nowMS - s_ReportMS >= 10000)
+        {
+            printf("frame loop: %u frames, %.1f fps over the last %.1f s, %.1f s since start\n", s_nFrames,
+                (s_nFrames - s_nFramesAtReport) * 1000.0f / (nowMS - s_ReportMS), (nowMS - s_ReportMS) / 1000.0f,
+                (nowMS - g_EngineStartMS) / 1000.0f);
+            // Work is the CPU time of one frame in the Worker. Gap is the time from one frame start to the next.
+            auto pct = [](std::vector<double> &v, double p) {
+                if (v.empty())
+                    return 0.0;
+                std::sort(v.begin(), v.end());
+                return v[std::min(v.size() - 1, (size_t)(p * v.size()))];
+            };
+            printf("frame time: work median %.2f ms p95 %.2f ms max %.2f ms, gap median %.2f ms p95 %.2f ms max %.2f ms\n",
+                pct(s_WorkMS, 0.5), pct(s_WorkMS, 0.95), pct(s_WorkMS, 1.0), pct(s_GapMS, 0.5), pct(s_GapMS, 0.95),
+                pct(s_GapMS, 1.0));
+            s_WorkMS.clear();
+            s_GapMS.clear();
+            s_nFramesAtReport = s_nFrames;
+            s_ReportMS = nowMS;
+        }
+        return;
+    }
+
+    emscripten_cancel_main_loop();
+    EndClientApp(&g_ClientGlob, false);
+    SDL_Quit();
+    emscripten_force_exit(0);
+}
+#endif
 
 int RunClientApp()
 {
@@ -233,6 +300,10 @@ int RunClientApp()
 
     pGlob->m_bBreakOnError = command_line_args->FindArgDash("breakonerror") != NULL;
 
+#ifdef __EMSCRIPTEN__
+    // No SDL window in the browser build: the renderer gets its surface from the page.
+    pGlob->m_window = nullptr;
+#else
     SDL_Rect screenRect;
     SDL_GetDisplayBounds(0, &screenRect);
 
@@ -251,16 +322,23 @@ int RunClientApp()
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
 	SDL_GetWindowWMInfo(pGlob->m_window, &info);
+#endif
 
     if(StartClient(pGlob)) {
         if (getenv("LT_MOUSE_ABSOLUTE")) {
             dsi_PrintToConsole("LT_MOUSE_ABSOLUTE: no relative mouse mode and no cursor warp");
         }
         pGlob->m_bProcessWindowMessages = true;
+#ifdef __EMSCRIPTEN__
+        // The browser presents a frame only when control returns to the event loop.
+        // simulate_infinite_loop unwinds the stack here: RunClientApp does not return.
+        emscripten_set_main_loop(WebFrame, 0, true);
+#else
         bool bPrevHighPriority = false;
         while (RunFrame(pGlob, bPrevHighPriority))
         {
         }
+#endif
     }
 
     return EndClientApp(pGlob, false);
@@ -273,6 +351,7 @@ bool SetupArgs(int argc, char *argv[])
     return true;
 }
 
+#ifndef __EMSCRIPTEN__
 // Raises sig with the default action. Under Rosetta the raised signal can get lost,
 // so abort() then writes the core.
 static void EndAfterCrash(int sig)
@@ -322,14 +401,17 @@ static void PrintCrash(int sig, siginfo_t *info, void *context)
     EndAfterCrash(sig);
 }
 
+#endif
+
+#ifndef __EMSCRIPTEN__
 static void WriteStderr(const char *text)
 {
     ssize_t written = write(2, text, strlen(text));
     (void)written;
 }
 
-// A test run (LT_TESTBOT) must not leave a core or a crash report: the handler writes the CRASH line
-// and the stack to the game log, then ends the process.
+// A test run (LT_TESTBOT) must not leave a crash report or a system dialog: the handler writes
+// the CRASH line and the stack to the game log, then ends the process without a core.
 static void EndTestRunCrash(int sig, siginfo_t *info, void *)
 {
     static volatile sig_atomic_t s_bCrashed = 0;
@@ -371,7 +453,7 @@ static bool InstallTestRunCrashHandler()
     action.sa_flags = SA_SIGINFO | SA_ONSTACK;
     for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGTRAP})
         sigaction(sig, &action, nullptr);
-    WriteStderr("LTOWNER test run: crashes go to this log, without a core or a crash report\n");
+    WriteStderr("LTOWNER test run: crashes go to this log, without a crash report\n");
     return true;
 }
 
@@ -423,9 +505,11 @@ static void StartOwnerWatchdog()
         }
     }).detach();
 }
+#endif
 
 static void InstallCrashHandler()
 {
+#ifndef __EMSCRIPTEN__
     StartOwnerWatchdog();
     if (InstallTestRunCrashHandler() || !getenv("LT_DEBUG_CRASH"))
         return;
@@ -434,6 +518,7 @@ static void InstallCrashHandler()
     action.sa_flags = SA_SIGINFO | SA_RESETHAND;
     for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT})
         sigaction(sig, &action, nullptr);
+#endif
 }
 
 #if defined(LT_D3D9_GLES) && !defined(__EMSCRIPTEN__)
@@ -442,9 +527,15 @@ extern "C" void d3dgl_ConfigureSDL();
 
 int main(int p1, char *p2[])
 {
+#ifdef __EMSCRIPTEN__
+    // The engine runs in Node or in a Worker, without a DOM. SDL video, audio and joystick need one.
+    SDL_Init(SDL_INIT_TIMER | SDL_INIT_EVENTS);
+    web_input_init();
+#else
 	SDL_Init(SDL_INIT_EVERYTHING);
 #ifdef LT_D3D9_GLES
 	d3dgl_ConfigureSDL();
+#endif
 #endif
     InstallCrashHandler();
     LTMemInit();

@@ -1,7 +1,9 @@
 #include "d3d9_gles.h"
 #include "d3d9_gles_platform.h"
 
+#ifndef __EMSCRIPTEN__
 #include <SDL.h>
+#endif
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -561,6 +563,7 @@ extern "C" IDirect3D9 *WINAPI Direct3DCreate9(UINT)
     return new d3dgl::Direct3D9();
 }
 
+#ifndef __EMSCRIPTEN__
 // Call before the first window: it selects ANGLE and the GL ES 3 context in SDL.
 extern "C" void d3dgl_ConfigureSDL()
 {
@@ -583,3 +586,4 @@ extern "C" void d3dgl_ConfigureSDL()
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
 }
+#endif

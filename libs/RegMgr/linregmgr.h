@@ -50,6 +50,9 @@ private:
   // build never runs them, so it writes the file after each change.
   void Changed()
   {
+#ifdef __EMSCRIPTEN__
+    Save();
+#endif
   }
 
   bool m_bInitialized;

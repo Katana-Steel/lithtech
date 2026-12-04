@@ -768,6 +768,10 @@ void cm_HandleMaxFPS()
 {
     static float s_fNextFrame = -1.0f;
 
+#ifdef __EMSCRIPTEN__
+    // requestAnimationFrame paces the frames. A sleep here blocks the browser thread.
+    return;
+#endif
     if (g_CV_MaxFPS == 0.0f)
     {
         s_fNextFrame = -1.0f;

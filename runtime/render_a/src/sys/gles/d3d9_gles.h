@@ -599,6 +599,11 @@ private:
     void DestroyMultisampleBuffers();
     void ResolveMultisample();
     void CopyBackBufferToMultisample();
+#ifdef __EMSCRIPTEN__
+    GLuint m_stretchProg = 0, m_stretchVAO = 0;
+    GLint m_stretchRectLoc = -1;
+    bool StretchByDraw(Surface *pSrc, const RECT &s, Surface *pDst, const RECT &d, GLenum filter);
+#endif
     GLuint FramebufferForPair(Surface *pColor, Surface *pDepth);
     void MarkDraw() { if (m_msFBO && m_pRenderTarget == m_pBackBuffer) m_bMSDirty = true; }
 };
