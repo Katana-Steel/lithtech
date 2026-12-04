@@ -260,6 +260,10 @@ Device::~Device()
     if (m_gammaProg) glDeleteProgram(m_gammaProg);
     if (m_msCopyProg) glDeleteProgram(m_msCopyProg);
     if (m_msCopyVAO) glDeleteVertexArrays(1, &m_msCopyVAO);
+#ifdef __EMSCRIPTEN__
+    if (m_stretchProg) glDeleteProgram(m_stretchProg);
+    if (m_stretchVAO) glDeleteVertexArrays(1, &m_stretchVAO);
+#endif
     if (m_gammaVAO) glDeleteVertexArrays(1, &m_gammaVAO);
     if (m_gammaLUT) glDeleteTextures(1, &m_gammaLUT);
     if (m_scaledCopyFBO) glDeleteFramebuffers(1, &m_scaledCopyFBO);
@@ -1275,6 +1279,24 @@ HRESULT STDMETHODCALLTYPE Device::StretchRect(IDirect3DSurface9 *pSourceSurface,
     MakeCurrent();
     RECT s = pSourceRect ? *pSourceRect : RECT{0, 0, (LONG)pSrc->m_nWidth, (LONG)pSrc->m_nHeight};
     RECT d = pDestRect ? *pDestRect : RECT{0, 0, (LONG)pDst->m_nWidth, (LONG)pDst->m_nHeight};
+#ifdef __EMSCRIPTEN__
+    // LT_GL_BLIT=1 uses glBlitFramebuffer, to test a Chrome that fixes the bug in web/ANGLE-BLIT-BUG.md.
+    static const bool s_bBlit = []
+    {
+        const char *p = getenv("LT_GL_BLIT");
+        const bool b = p && strcmp(p, "1") == 0;
+        if (b)
+            Log("LT_GL_BLIT=1: StretchRect uses glBlitFramebuffer (Chrome on ANGLE Metal can lose it, see web/ANGLE-BLIT-BUG.md)");
+        return b;
+    }();
+    if (!s_bBlit && StretchByDraw(pSrc, s, pDst, d, Filter == D3DTEXF_POINT || Filter == D3DTEXF_NONE ? GL_NEAREST : GL_LINEAR))
+    {
+        BackBufferWritten(pDst);
+        CheckGL("StretchRect");
+        ApplyRenderTarget();
+        return D3D_OK;
+    }
+#endif
     glBindFramebuffer(GL_READ_FRAMEBUFFER, FramebufferFor(pSrc, nullptr));
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, FramebufferFor(pDst, nullptr));
     glDisable(GL_SCISSOR_TEST);
@@ -1288,6 +1310,89 @@ HRESULT STDMETHODCALLTYPE Device::StretchRect(IDirect3DSurface9 *pSourceSurface,
     return D3D_OK;
 }
 
+#ifdef __EMSCRIPTEN__
+// Chrome on ANGLE Metal: after a glBlitFramebuffer into the back buffer, the Present blit reads the back buffer
+// without that write, so the startup movies showed black. A draw into the back buffer has no such problem.
+bool Device::StretchByDraw(Surface *pSrc, const RECT &s, Surface *pDst, const RECT &d, GLenum filter)
+{
+    if (!m_stretchProg)
+    {
+        static const char *kVS =
+            "#version 300 es\n"
+            "uniform highp vec4 uRect;\n"
+            "out highp vec2 vUV;\n"
+            "void main() {\n"
+            "  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));\n"
+            "  vUV = mix(uRect.xy, uRect.zw, p);\n"
+            "  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
+            "}\n";
+        static const char *kFS =
+            "#version 300 es\n"
+            "precision highp float;\n"
+            "uniform sampler2D uSrc;\n"
+            "in highp vec2 vUV;\n"
+            "out vec4 fragColor;\n"
+            "void main() { fragColor = texture(uSrc, vUV); }\n";
+        GLuint v = CompileGammaShader(GL_VERTEX_SHADER, kVS), f = CompileGammaShader(GL_FRAGMENT_SHADER, kFS);
+        GLuint prog = (v && f) ? glCreateProgram() : 0;
+        if (prog)
+        {
+            glAttachShader(prog, v);
+            glAttachShader(prog, f);
+            glLinkProgram(prog);
+            GLint ok = 0;
+            glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+            if (!ok)
+            {
+                glDeleteProgram(prog);
+                prog = 0;
+            }
+        }
+        if (v) glDeleteShader(v);
+        if (f) glDeleteShader(f);
+        if (!prog)
+        {
+            LogOnce("stretchdraw", "the StretchRect program failed: StretchRect uses glBlitFramebuffer");
+            return false;
+        }
+        m_stretchProg = prog;
+        glUseProgram(prog);
+        glUniform1i(glGetUniformLocation(prog, "uSrc"), 0);
+        m_stretchRectLoc = glGetUniformLocation(prog, "uRect");
+        glGenVertexArrays(1, &m_stretchVAO);
+    }
+    // The draw samples the texture, so the multisampled draws must reach it first.
+    if (pSrc == m_pBackBuffer)
+        ResolveMultisample();
+    const GLint kd = (GLint)pDst->m_nScale;
+    glBindFramebuffer(GL_FRAMEBUFFER, FramebufferFor(pDst, nullptr));
+    glViewport(d.left * kd, d.top * kd, (d.right - d.left) * kd, (d.bottom - d.top) * kd);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glUseProgram(m_stretchProg);
+    const float w = (float)pSrc->m_nWidth, h = (float)pSrc->m_nHeight;
+    glUniform4f(m_stretchRectLoc, s.left / w, s.top / h, s.right / w, s.bottom / h);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, pSrc->m_glRenderTex);
+    glBindSampler(0, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindVertexArray(m_stretchVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindVertexArray(m_vao);
+    glViewport(ToPixels(m_viewport.X), ToPixels(m_viewport.Y), ToPixels(m_viewport.Width), ToPixels(m_viewport.Height));
+    m_curProgram = m_stretchProg;
+    m_boundSampler[0] = 0;
+    m_bFixedStateDirty = true;
+    return true;
+}
+#endif
 
 HRESULT STDMETHODCALLTYPE Device::ColorFill(IDirect3DSurface9 *pSurface, const RECT *pRect, D3DCOLOR color)
 {

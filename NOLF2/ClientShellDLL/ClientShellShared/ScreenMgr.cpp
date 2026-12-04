@@ -190,6 +190,9 @@ void CScreenMgr::ExitScreens()
 
 void CScreenMgr::SwitchToScreen(CBaseScreen *pNewScreen)
 {
+#ifdef __EMSCRIPTEN__
+	fprintf(stderr, "screen: %s\n", GetScreenName((eScreenID)pNewScreen->GetScreenID()));
+#endif
 
 	CBaseScreen *pOldScreen = m_pCurrentScreen;
 	// Tell the old screen that it is losing focus

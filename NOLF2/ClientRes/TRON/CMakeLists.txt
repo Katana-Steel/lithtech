@@ -19,7 +19,12 @@ endif(LINUX)
 
 list(APPEND exec_src ClientRes.rc)
 
-add_library(${PROJECT_NAME} SHARED ${exec_src})
+if(EMSCRIPTEN)
+  # The browser build links the string table into the engine (web/cmake/main-module.cmake).
+  add_library(${PROJECT_NAME} STATIC ${exec_src})
+else()
+  add_library(${PROJECT_NAME} SHARED ${exec_src})
+endif()
 
 set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME CRes)

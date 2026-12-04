@@ -374,11 +374,29 @@ endif(ENABLE_VULKAN)
 
 if(ENABLE_D3D)
 	include_directories(../render_a/src/sys/d3d)
-	set(libs ${libs} LIB_D3DRender)
-	if (APPLE)
-		set(libs ${libs} LIB_D3D9GLES)
-	elseif (ENABLE_DXVK)
-		set(libs ${libs} dxvk_d3d9)
+	if(ENABLE_NULL_RENDER)
+		find_file(D3D9_HEADER d3d9.h PATHS ${DXVK_INCLUDE_DIRS} NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+		if(NOT D3D9_HEADER)
+			message(FATAL_ERROR "ENABLE_NULL_RENDER needs d3d9.h")
+		endif()
+		set(null_d3d9_device ${CMAKE_CURRENT_BINARY_DIR}/nullrender/null_d3d9device.h)
+		add_custom_command(OUTPUT ${null_d3d9_device}
+			COMMAND ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../render_a/src/sys/nulldib/gen-null-d3d9.mjs
+				${D3D9_HEADER} ${null_d3d9_device} IDirect3DDevice9 NullD3DDevice9
+			DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../render_a/src/sys/nulldib/gen-null-d3d9.mjs ${CMAKE_CURRENT_SOURCE_DIR}/../render_a/src/sys/gles/d3d9-header.mjs ${D3D9_HEADER})
+		include_directories(${CMAKE_CURRENT_BINARY_DIR}/nullrender)
+		set(exec_src ${exec_src}
+			../render_a/src/sys/nulldib/nullrender.cpp
+			../render_a/src/sys/nulldib/null_d3dlinks.cpp
+			../render_a/src/sys/d3d/d3d_device_wrapper.cpp
+			${null_d3d9_device})
+	else()
+		set(libs ${libs} LIB_D3DRender)
+		if (APPLE OR EMSCRIPTEN)
+			set(libs ${libs} LIB_D3D9GLES)
+		elseif (ENABLE_DXVK)
+			set(libs ${libs} dxvk_d3d9)
+		endif()
 	endif()
 endif(ENABLE_D3D)
 
