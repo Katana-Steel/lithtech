@@ -188,6 +188,13 @@ if(BUILD_FEAR)
 endif(BUILD_FEAR)
 
 if(BUILD_TRON)
+    # TronVersionMgr.cpp logs the commit of the build and writes it next to each save.
+    set(TRON_GIT_COMMIT_DIR "${CMAKE_BINARY_DIR}/generated/TronGitCommit")
+    add_custom_target(TronGitCommit
+        COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${TRON_GIT_COMMIT_DIR}/TronGitCommit.h
+            -P ${CMAKE_SOURCE_DIR}/cmake/TronGitCommit.cmake
+        BYPRODUCTS ${TRON_GIT_COMMIT_DIR}/TronGitCommit.h
+        VERBATIM)
     if(NOT BUILD_NOLF2)
         add_subdirectory(libs/MFCStub)
         add_subdirectory(libs/ButeMgr)
