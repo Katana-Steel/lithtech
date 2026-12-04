@@ -87,39 +87,16 @@ END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_WEAPON_1            "Hands"
-    IDS_WEAPON_2            "Disc (Primitive)"
     IDS_WEAPON_3            "Sequencer"
     IDS_WEAPON_4            "Cluster"
-    IDS_WEAPON_5            "Prod (Primitive)"
     IDS_WEAPON_6            "Suffusion"
     IDS_WEAPON_7            "LOL"
-    IDS_WEAPON_8            "Ball (Primitive)"
-    IDS_WEAPON_9            "C2FTW"
-    IDS_WEAPON_10           "Drunken Rockets"
-    IDS_WEAPON_11           "Mesh (Primitive)"
-    IDS_WEAPON_12           "Threading Claw"
-    IDS_WEAPON_13           "Prankster"
-    IDS_WEAPON_14           "Cluster/Burster Shard"
     IDS_WEAPON_15           "Enemy Disc"
     IDS_WEAPON_16           "Corruptic Dims"
 END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_WEAPON_17           "<weapon name 17>"
-    IDS_WEAPON_18           "<weapon name 18>"
-    IDS_WEAPON_19           "<weapon name 19>"
-    IDS_WEAPON_20           "<weapon name 20>"
-    IDS_WEAPON_21           "<weapon name 21>"
-    IDS_WEAPON_22           "<weapon name 22>"
-    IDS_WEAPON_23           "<weapon name 23>"
-    IDS_WEAPON_24           "<weapon name 24>"
-END
-
-STRINGTABLE DISCARDABLE 
-BEGIN
-    IDS_WEAPON_DESC_1       "Beat you enemies senseless when you have no weapons."
     IDS_WEAPON_DESC_2       "Encoded disc, can be used to attack or defend."
     IDS_WEAPON_DESC_3       "Disc with ability to attack a target multiple times."
     IDS_WEAPON_DESC_4       "Disc that can break into multiple segments on impact, damaging everything in the immediate vicinity."
@@ -129,7 +106,6 @@ BEGIN
     IDS_WEAPON_DESC_8       "Acts like a grenade."
     IDS_WEAPON_DESC_9       "Acts like a rocket launcher."
     IDS_WEAPON_DESC_10      "Several rockets to inflict damage on your enemies."
-    IDS_WEAPON_DESC_11      "Equivilant to a tommy gun."
     IDS_WEAPON_DESC_12      "Stop enemies in their tracks, cold!"
     IDS_WEAPON_DESC_13      "Guided missile."
     IDS_WEAPON_DESC_14      ""
@@ -139,8 +115,6 @@ STRINGTABLE DISCARDABLE
 BEGIN
     IDS_WEAPON_DESC_15      "Enemy disc to smite the good guys."
     IDS_WEAPON_DESC_16      "Balls of corruption.  Don't get hit, very bad."
-    IDS_WEAPON_DESC_17      "<weapon decription 17>"
-    IDS_WEAPON_DESC_18      "<weapon decription 18>"
     IDS_WEAPON_DESC_19      "<weapon decription 19>"
     IDS_WEAPON_DESC_20      "<weapon decription 20>"
 END
@@ -149,36 +123,17 @@ STRINGTABLE DISCARDABLE
 BEGIN
     IDS_AMMO_1              "Knuckle Sandwich"
     IDS_AMMO_2              "Disc Energy"
-    IDS_AMMO_3              "Sequencer Enegry"
     IDS_AMMO_4              "Cluster Energy"
     IDS_AMMO_5              "Prod Energy"
     IDS_AMMO_6              "Suffusion Energy"
     IDS_AMMO_7              "LOL Energy"
     IDS_AMMO_8              "Ball Energy"
-    IDS_AMMO_9              "C2FTW Energy"
-    IDS_AMMO_10             "Drunken Rockets Energy"
-    IDS_AMMO_11             "Mesh Energy"
-    IDS_AMMO_12             "Threading Claw Energy"
 END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_AMMO_13             "Prankster Energy"
-    IDS_AMMO_14             "Cluster/Burster Ammo"
     IDS_AMMO_15             "Enemy Disc Ammo"
     IDS_AMMO_16             "Corruptic Dims Energy Ball"
-    IDS_AMMO_17             "<ammo type 17>"
-    IDS_AMMO_18             "<ammo type 18>"
-    IDS_AMMO_19             "<ammo type 19>"
-    IDS_AMMO_20             "<ammo type 20>"
-    IDS_AMMO_21             "<ammo type 21>"
-    IDS_AMMO_22             "<ammo type 22>"
-    IDS_AMMO_23             "<ammo type 23>"
-    IDS_AMMO_24             "<ammo type 24>"
-    IDS_AMMO_25             "<ammo type 25>"
-    IDS_AMMO_26             "<ammo type 26>"
-    IDS_AMMO_27             "<ammo type 27>"
-    IDS_AMMO_28             "<ammo type 28>"
 END
 
 STRINGTABLE DISCARDABLE 
@@ -240,12 +195,7 @@ BEGIN
     IDS_SUBROUTINE_01_NAME  "Cluster"
     IDS_SUBROUTINE_02_NAME  "Suffusion"
     IDS_SUBROUTINE_03_NAME  "LOL"
-    IDS_SUBROUTINE_04_NAME  "AbUser"
-    IDS_SUBROUTINE_05_NAME  "Drunken Rockets"
-    IDS_SUBROUTINE_06_NAME  "Blaster"
-    IDS_SUBROUTINE_07_NAME  "Prankster"
     IDS_SUBROUTINE_08_NAME  "Submask"
-    IDS_SUBROUTINE_09_NAME  "Truncate Plate"
     IDS_SUBROUTINE_10_NAME  "Peripheral Seal"
     IDS_SUBROUTINE_11_NAME  "Support Safeguard"
     IDS_SUBROUTINE_12_NAME  "Base Damping"
@@ -258,14 +208,12 @@ STRINGTABLE DISCARDABLE
 BEGIN
     IDS_SUBROUTINE_16_NAME  "Fuzzy Signature"
     IDS_SUBROUTINE_17_NAME  "Flash Buffer"
-    IDS_SUBROUTINE_18_NAME  "Shield Prism"
     IDS_SUBROUTINE_19_NAME  "Corrode"
     IDS_SUBROUTINE_20_NAME  "Megahurtz"
     IDS_SUBROUTINE_21_NAME  "Triangulate"
     IDS_SUBROUTINE_22_NAME  "Y-Amp"
     IDS_SUBROUTINE_23_NAME  "Primitive Charge"
     IDS_SUBROUTINE_24_NAME  "Profiler"
-    IDS_SUBROUTINE_25_NAME  "*Undefined*"
     IDS_SUBROUTINE_26_NAME  "*Undefined*"
     IDS_SUBROUTINE_27_NAME  "*Undefined*"
     IDS_SUBROUTINE_28_NAME  "*Undefined*"
@@ -290,36 +238,9 @@ END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_SUBROUTINE_00_DESC  "The Sequencer modifies a disc primitive to be more, um, painful."
-    IDS_SUBROUTINE_01_DESC  "Disc Modifier"
-    IDS_SUBROUTINE_02_DESC  "*Default Description*"
-    IDS_SUBROUTINE_03_DESC  "*Default Description*"
-    IDS_SUBROUTINE_04_DESC  "*Default Description*"
-    IDS_SUBROUTINE_05_DESC  "*Default Description*"
-    IDS_SUBROUTINE_06_DESC  "*Default Description*"
-    IDS_SUBROUTINE_07_DESC  "*Default Description*"
-    IDS_SUBROUTINE_08_DESC  "Transfers damage to Jet's head node (20% of total) to be absorbed through energy."
-    IDS_SUBROUTINE_09_DESC  "*Default Description*"
-    IDS_SUBROUTINE_10_DESC  "*Default Description*"
-    IDS_SUBROUTINE_11_DESC  "*Default Description*"
-END
-
-STRINGTABLE DISCARDABLE 
-BEGIN
-    IDS_SUBROUTINE_12_DESC  "*Default Description*"
-    IDS_SUBROUTINE_13_DESC  "*Default Description*"
     IDS_SUBROUTINE_14_DESC  "*Default Description*"
     IDS_SUBROUTINE_15_DESC  "*Default Description*"
-    IDS_SUBROUTINE_16_DESC  "*Default Description*"
     IDS_SUBROUTINE_17_DESC  "*Default Description*"
-    IDS_SUBROUTINE_18_DESC  "*Default Description*"
-    IDS_SUBROUTINE_19_DESC  "*Default Description*"
-    IDS_SUBROUTINE_20_DESC  "*Default Description*"
-    IDS_SUBROUTINE_21_DESC  "*Default Description*"
-    IDS_SUBROUTINE_22_DESC  "*Default Description*"
-    IDS_SUBROUTINE_23_DESC  "*Default Description*"
-    IDS_SUBROUTINE_24_DESC  "*Default Description*"
-    IDS_SUBROUTINE_25_DESC  "*Default Description*"
     IDS_SUBROUTINE_26_DESC  "*Default Description*"
     IDS_SUBROUTINE_27_DESC  "*Default Description*"
 END
@@ -392,14 +313,11 @@ END
 STRINGTABLE DISCARDABLE 
 BEGIN
     IDS_AMMO_DESC_21        "<ammo description 21>"
-    IDS_AMMO_DESC_22        "<ammo description 22>"
     IDS_AMMO_DESC_23        "<ammo description 23>"
     IDS_AMMO_DESC_24        "<ammo description 24>"
     IDS_AMMO_DESC_25        "<ammo description 25>"
     IDS_AMMO_DESC_26        "<ammo description 26>"
     IDS_AMMO_DESC_27        "<ammo description 27>"
-    IDS_AMMO_DESC_28        "<ammo description 28>"
-    IDS_AMMO_DESC_29        "<ammo description 29>"
     IDS_AMMO_DESC_30        "<ammo description 30>"
     IDS_AMMO_DESC_31        "<ammo description 31>"
     IDS_AMMO_DESC_32        "<ammo description 32>"
@@ -421,12 +339,6 @@ END
 STRINGTABLE DISCARDABLE 
 BEGIN
     IDS_MISSION_OBJ_5000    "<CHAPTER 1 OBJECTIVES>"
-    IDS_MISSION_OBJ_5001    "Rendezvous with Hatori-san, who will provide additional information about your mission."
-    IDS_MISSION_OBJ_5002    "Discover the new meeting location."
-    IDS_MISSION_OBJ_5003    "Report back to Hatori-san."
-    IDS_MISSION_OBJ_5004    "Infiltrate the estate."
-    IDS_MISSION_OBJ_5005    "Photograph the meeting."
-    IDS_MISSION_OBJ_5006    "Escape with the evidence and meet Yamata-san at the bridge."
     IDS_MISSION_OBJ_5007    "Recover information on the ninja clan's leader."
 END
 
@@ -452,8 +364,6 @@ END
 
 STRINGTABLE DISCARDABLE 
 BEGIN
-    IDS_AMMO_29             "<ammo type 29>"
-    IDS_AMMO_30             "<ammo type 30>"
     IDS_AMMO_31             "<ammo type 31>"
     IDS_AMMO_32             "<ammo type 32>"
     IDS_AMMO_33             "<ammo type 33>"
@@ -491,6 +401,59 @@ BEGIN
     IDS_AMMO_63             "<ammo type 63>"
     IDS_AMMO_64             "<ammo type 64>"
     IDS_AMMO_65             "<ammo type 65>"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    IDS_SKILL_MAXENERGY     "Max Energy"
+    IDS_SKILL_HELP_MAXENERGY "Multiplier for the size of the energy meter"
+    IDS_TEXTURE_REGULAR     "Small Textures"
+    IDS_TEXTURE_LARGE       "Large Textures"
+    IDS_TEXTURE_XLARGE      "Very Large Textures"
+    IDS_HELP_TEXTURE_REGULAR "Adjust the resolution of small textures"
+    IDS_HELP_TEXTURE_LARGE  "Adjust the resolution of large textures"
+    IDS_HELP_TEXTURE_XLARGE "Adjust the resolution of very large textures"
+    IDS_TRON_DIFFICULTY     "Difficulty"
+    IDS_OBJECTIVE_MSGS      "Objective Messages"
+    IDS_HELP_OBJECTIVE_MSGS "Show a message when your objectives change"
+    IDS_CONTROL_DEFEND      "Disc recall / block"
+    IDS_CONTROL_DEFEND_MODIFIER "Disc attack modifier"
+    IDS_CONTROL_TOGGLE_PROGRESS "Toggle status display"
+    IDS_CONTROL_SUBROUTINES "Subroutines"
+    IDS_ACTIONSTRING_DEFEND "Defend"
+    IDS_ACTIONSTRING_DEFEND_MODIFIER "DiscAttackModifier"
+    IDS_ACTIONSTRING_TOGGLE_PROGRESS "ToggleProgress"
+    IDS_ACTIONSTRING_SUBROUTINES "Subroutines"
+    IDS_ACTIONSTRING_SEND_TEAM_MESSAGE "SendTeamMessage"
+    IDS_CONTROL_MANUAL_LC_CAM "Toggle manual light cycle camera"
+    IDS_CONTROL_TOGGLE_LC_CAMERA "Toggle 1st/3rd person light cycle camera"
+    IDS_ACTIONSTRING_MANUAL_LC_CAM "ManualLCCam"
+    IDS_ACTIONSTRING_TOGGLE_LC_CAMERA "ToggleLightCycleCamera"
+    IDS_TRON_CONTROL_STRAFELEFT "Strafe left"
+    IDS_TRON_CONTROL_STRAFERIGHT "Strafe right"
+    IDS_TRON_CONTROL_CROUCHTOGGLE "Toggle crouch"
+    IDS_TRON_CONTROL_WALK "Walk"
+    IDS_TRON_CONTROL_WALKTOGGLE "Toggle walk"
+    IDS_TRON_CONTROL_ZOOMIN "Zoom in"
+    IDS_TRON_CONTROL_TOGGLE_MATCHES "Toggle match display"
+    IDS_TRON_CONTROL_VIEW_HELP "Browse help files"
+    IDS_TRON_CONTROL_VIEW_EMAIL "Browse emails"
+    IDS_TRON_CONTROL_TEAM_TALK "Team talk"
+    IDS_ACTIONSTRING_TOGGLE_MATCHES "ToggleMatches"
+    IDS_ACTIONSTRING_VIEW_HELP "ViewHelp"
+    IDS_ACTIONSTRING_VIEW_EMAIL "ViewEmail"
+    IDS_LC_THIRDPERSON_CAM "Light cycle 3rd person camera"
+    IDS_HELP_LC_THIRDPERSON_CAM "Specifies the default camera view while on a light cycle"
+    IDS_LC_CAM_SPEED "Light cycle camera speed"
+    IDS_HELP_LC_CAM_SPEED "Speed that the light cycle camera automatically swings around your cycle."
+    IDS_LC_CAM_DELAY "Light cycle camera delay"
+    IDS_HELP_LC_CAM_DELAY "Delay before the light cycle camera attempts to move behind your cycle."
+    IDS_LC_DIALOG "Light cycle dialogue"
+    IDS_HELP_LC_DIALOG "Toggles light cycle dialogue."
+    IDS_LC_INVERT_MOUSE "Invert light cycle camera control"
+    IDS_HELP_LC_INVERT_MOUSE "Inverts the y-axis on your mouse camera controls while on a light cycle."
+    IDS_DISC_AUTOAIM "Disc auto aims at enemies"
+    IDS_HELP_DISC_AUTOAIM "Activating this feature will allow discs fired with a single click to automatically aim at enemies."
 END
 
 #endif    // English (U.S.) resources

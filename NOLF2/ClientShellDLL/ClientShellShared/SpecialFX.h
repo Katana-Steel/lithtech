@@ -130,6 +130,10 @@ class CSpecialFX
 		virtual uint32 GetSFXID() { return SFX_TOTAL_NUMBER + 1; }
 
 		virtual uint8 GetMenuLayer() { return m_nMenuLayer; }
+#ifdef _TRONBUILD
+		// The interface draws its effects one menu layer after the other, the lowest first.
+		void SetMenuLayer(uint8 nLayer) { m_nMenuLayer = nLayer; }
+#endif
 
 	protected :
 

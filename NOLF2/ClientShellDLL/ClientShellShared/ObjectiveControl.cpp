@@ -15,6 +15,12 @@
 
 LTBOOL CObjectiveCtrl::Create (const char *pText, 	CUIFont *pFont, uint8 nFontSize, uint16 nTextOffset, HTEXTURE hTex)
 {
+#ifdef _TRONBUILD
+	// The menu draws objectives in its own colours, so it drops the colour tags.
+	TextColorRuns runs;
+	std::string sText = StripTextColorTags(pText, runs);
+	pText = sText.c_str();
+#endif
 	CLTGUITextCtrl::Create(pText,LTNULL,LTNULL,pFont,nFontSize,LTNULL);
 	SetIndent(nTextOffset);
 
@@ -39,6 +45,11 @@ void CObjectiveCtrl::ApplyPosition(float fScale, int nOffset)
 
 void CObjectiveCtrl::SetString(const char *pText)
 {
+#ifdef _TRONBUILD
+	TextColorRuns runs;
+	std::string sText = StripTextColorTags(pText, runs);
+	pText = sText.c_str();
+#endif
 	CLTGUITextCtrl::SetString(pText);
 	ScalePoly();
 }

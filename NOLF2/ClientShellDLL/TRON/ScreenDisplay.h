@@ -16,6 +16,7 @@
 #endif // _MSC_VER > 1000
 
 #include "BaseScreen.h"
+#include "RetailStrings.h"
 
 
 typedef struct ScreenDisplayResolution_t
@@ -27,7 +28,7 @@ typedef struct ScreenDisplayResolution_t
 
 typedef struct ScreenDisplayRenderer_t
 {
-    LTBOOL   m_bHardware;
+    bool	m_bHWTnL;
 
 	char	m_renderDll[200];		// The DLL name for the renderer
 	char	m_internalName[200];	// This is what the DLLs use to identify a card
@@ -57,11 +58,12 @@ public:
 
 	void	Escape();
     void    OnFocus(LTBOOL bFocus);
+	void	GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen);
 
 	void	ConfirmHardwareCursor(LTBOOL bReturn);
 
 protected:
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
 
 	// Build the array of resolutions
 	void	GetRendererData();
@@ -71,6 +73,8 @@ protected:
 
 	// Sort the render resolution based on screen width and height
 	void	SortRenderModes();
+
+	void	AddModeIfMissing(const RMode &mode);
 
 	// Gets a RMode structure based on resolution index
 	RMode	GetRendererModeStruct(int nResolutionIndex);
@@ -85,9 +89,10 @@ protected:
 
 private:
     LTBOOL                          m_bBitDepth32;
-    LTBOOL                          m_bTexture32;
 	LTBOOL							m_bEscape;
 	LTBOOL							m_bHardwareCursor;
+	LTBOOL							m_bVSync;
+	CRetailHelp						m_RetailHelp;
 	int								m_nGamma;
 
 	CLTGUICycleCtrl					*m_pResolutionCtrl;		// The resolution control

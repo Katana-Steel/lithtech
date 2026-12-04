@@ -17,6 +17,9 @@
 #include "ParsedMsg.h"
 #include "CommandMgr.h"
 #include "MsgIDs.h"
+#ifdef _TRONBUILD
+#include "VersionMgr.h"
+#endif
 
 LINKFROM_MODULE( DecisionObject );
 
@@ -43,6 +46,10 @@ BEGIN_CLASS(DecisionObject)
 		ADD_STRINGPROP_FLAG(Choice6Cmd, "", PF_GROUP(6) | PF_NOTIFYCHANGE)
 	ADD_STRINGPROP_FLAG(AbortCmd, "", PF_NOTIFYCHANGE)
     ADD_BOOLPROP(RemoveAfterChoice, LTTRUE)
+#ifdef _TRONBUILD
+	ADD_BOOLPROP(Escapable, LTTRUE)
+	ADD_LONGINTPROP(WindowStyle, kDecisionWindow_Dialogue)
+#endif
 
 END_CLASS_DEFAULT_FLAGS_PLUGIN(DecisionObject, BaseClass, NULL, NULL, 0, CDecisionObjectPlugin)
 #pragma force_active off
@@ -103,6 +110,11 @@ DecisionObject::DecisionObject() : GameBase(OT_NORMAL)
 	m_bLock = false;
 	m_bRemoveAfterChoice = true;
 	m_fRadius = 300.0f;
+#ifdef _TRONBUILD
+	m_bEscapable = true;
+	m_nWindowStyle = kDecisionWindow_Dialogue;
+	m_bShowAfterLoad = false;
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -267,6 +279,35 @@ void DecisionObject::ReadProp(ObjectCreateStruct *)
 		m_bRemoveAfterChoice = ( genProp.m_Bool ? true : false);
 	}
 
+#ifdef _TRONBUILD
+	// Retail reads the level Radius. The tutorial choice uses 1500, and the old default of 300 closed it too soon.
+	if (g_pLTServer->GetPropGeneric("Radius", &genProp) == LT_OK)
+	{
+		m_fRadius = genProp.m_Float;
+	}
+	if (g_pLTServer->GetPropGeneric("Escapable", &genProp) == LT_OK)
+	{
+		m_bEscapable = genProp.m_Bool ? true : false;
+	}
+	if (g_pLTServer->GetPropGeneric("WindowStyle", &genProp) == LT_OK)
+	{
+		m_nWindowStyle = (uint8)genProp.m_Long;
+		if (m_nWindowStyle == kDecisionWindow_ArchiveBin || m_nWindowStyle == kDecisionWindow_CoreDump)
+		{
+			g_pLTServer->CPrint("DecisionObject: WindowStyle %d is an item window style. The dialogue style 0 is used.", m_nWindowStyle);
+			m_nWindowStyle = kDecisionWindow_Dialogue;
+		}
+	}
+	static const char* s_aNotPorted[] = { "StartOn", "PlayerFiredAbortCmd" };
+	for (int i = 0; i < (int)(sizeof(s_aNotPorted) / sizeof(s_aNotPorted[0])); i++)
+	{
+		if (g_pLTServer->GetPropGeneric(s_aNotPorted[i], &genProp) == LT_OK && (genProp.m_Bool || genProp.m_String[0]))
+		{
+			g_pLTServer->CPrint("DecisionObject: the retail property %s is not ported. It is ignored.", s_aNotPorted[i]);
+		}
+	}
+#endif
+
 }
 
 // ----------------------------------------------------------------------- //
@@ -295,6 +336,13 @@ void DecisionObject::InitialUpdate()
 
 void DecisionObject::Update()
 {
+#ifdef _TRONBUILD
+	if (m_bShowAfterLoad)
+	{
+		m_bShowAfterLoad = false;
+		Show(true, true);
+	}
+#endif
     SetNextUpdate(UPDATE_NEVER);
 }
 
@@ -419,12 +467,18 @@ void DecisionObject::Show(bool bShow, bool bForceShow)
 	{
 		cMsg.Writeuint8(LTTRUE);
 		cMsg.Writeuint8( (bForceShow ? LTTRUE : LTFALSE) );
+#ifdef _TRONBUILD
+		cMsg.Writeuint8(m_nWindowStyle);
+#endif
 		for (int i=0; i < MAX_DECISION_CHOICES; i++)
 		{
 			cMsg.Writeuint32(m_ChoiceData[i].nStringID);
 		}
 		cMsg.WriteObject(m_hObject);
 		cMsg.Writefloat(m_fRadius);
+#ifdef _TRONBUILD
+		cMsg.Writeuint8(m_bEscapable ? 1 : 0);
+#endif
 	}
 	else
 	{
@@ -458,6 +512,10 @@ void DecisionObject::Save(ILTMessage_Write *pMsg)
 	SAVE_bool(m_bRemoveAfterChoice);
 	SAVE_FLOAT(m_fRadius);
 	SAVE_bool( m_bLock );
+#ifdef _TRONBUILD
+	SAVE_bool( m_bEscapable );
+	SAVE_BYTE( m_nWindowStyle );
+#endif
 }
 
 
@@ -485,8 +543,28 @@ void DecisionObject::Load(ILTMessage_Read *pMsg)
 	LOAD_bool(m_bRemoveAfterChoice);
 	LOAD_FLOAT(m_fRadius);
 	LOAD_bool( m_bLock );
+#ifdef _TRONBUILD
+	if (g_pVersionMgr->GetCurrentSaveVersion() >= CVersionMgr::kSaveVersion__TronDecisionEscapable)
+	{
+		LOAD_bool( m_bEscapable );
+		LOAD_BYTE( m_nWindowStyle );
+	}
+	else if (m_fRadius == 300.0f)
+	{
+		g_pLTServer->CPrint("DecisionObject %s: an older save keeps the old radius of 300.", GetObjectName(m_hObject));
+	}
+#endif
 
 	if (bVisible)
+	{
+#ifdef _TRONBUILD
+		// The client does not have this object yet during the load. It would get a null object and close the window.
+		m_bVisible = true;
+		m_bShowAfterLoad = true;
+		SetNextUpdate(UPDATE_NEXT_FRAME);
+#else
 		Show(true,true);
+#endif
+	}
 
 }

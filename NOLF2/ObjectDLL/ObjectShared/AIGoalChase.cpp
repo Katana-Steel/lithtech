@@ -123,6 +123,14 @@ void CAIGoalChase::Load(ILTMessage_Read *pMsg)
 void CAIGoalChase::ActivateGoal()
 {
 	super::ActivateGoal();
+#ifdef _TRONBUILD
+	ActivateChase();
+}
+
+// Retail 0x1020b8b0.
+void CAIGoalChase::ActivateChase()
+{
+#endif
 
 	if( m_pAI->GetState()->GetStateType() == kState_HumanChase )
 	{
@@ -142,9 +150,15 @@ void CAIGoalChase::ActivateGoal()
 
 	ASSERT(m_hStimulusSource != LTNULL);
 
+#ifdef _TRONBUILD
+	m_pAI->Target( m_hStimulusSource );
+
+	if( !m_pAI->GetCurrentWeapon() )
+#else
 	// Draw a weapon if necessary.
 
 	if( !m_pAI->GetPrimaryWeapon() )
+#endif
 	{
 		AIASSERT( m_pAI->HasHolsterString(), m_pAI->m_hObject, "CAIGoalChase::ActivateGoal: AI has no current weapon or holster string." );
 		m_pAI->SetState( kState_HumanDraw );

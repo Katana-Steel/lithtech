@@ -8,13 +8,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TronHUDMgr.h"
 #include "HUDHealthEnergy.h"
 #include "PlayerStats.h"
 #include "InterfaceMgr.h"
 #include "TronLayoutMgr.h"
 #include "TronPlayerMgr.h"
+#include <algorithm>
 
 //******************************************************************************************
 //**
@@ -22,50 +23,53 @@
 //**
 //******************************************************************************************
 
+// The retail HUD reads its geometry from [HUDLayout<n>] in LAYOUT.TXT.
+// Texture rects are in pixels of INTERFACE/HUD/HUD.DTX. Offsets are in screen pixels,
+// they are not scaled, and they start at the bottom centre of the screen.
+// The health group goes right from the centre. The energy group is its mirror image.
+
 namespace
 {
 	const uint32 argbTransWhite		= 0x80FFFFFF;
+	const uint32 argbBar			= 0xC0FFFFFF;
 }
 
 CHUDHealthEnergy::CHUDHealthEnergy()
 {
-	// Make this something new
 	m_UpdateFlags = kHUDHealth | kHUDEnergy;
 	m_fScale = 0.0f;
+	m_iHealth = m_iHealthMax = m_iEnergy = m_iEnergyMax = 0;
+	m_iHealthWidth = m_iEnergyWidth = 0;
+	m_hHUDTex = LTNULL;
+	m_fTexWidth = m_fTexHeight = 1.0f;
+	m_iFontNum = 0;
+	m_iFontSize = 0;
+	m_pHealthStr = LTNULL;
+	m_pEnergyStr = LTNULL;
 }
 
 
 LTBOOL CHUDHealthEnergy::Init()
 {
-	UpdateLayout();
 	m_hHUDTex = g_pInterfaceResMgr->GetTexture("interface\\hud\\hud.dtx");
-	m_hHUDHubTex = g_pInterfaceResMgr->GetTexture("interface\\hud\\hudhub.dtx");
+	uint32 w = 0, h = 0;
+	if (m_hHUDTex && g_pTexInterface->GetTextureDims(m_hHUDTex, w, h) == LT_OK && w && h)
+	{
+		m_fTexWidth = (float)w;
+		m_fTexHeight = (float)h;
+	}
+	else
+	{
+		g_pLTClient->CPrint("ERROR CHUDHealthEnergy: cannot load interface\\hud\\hud.dtx");
+	}
 
-	// Build the drawprims
+	g_pDrawPrim->SetRGBA(&m_HealthBG, argbTransWhite);
+	g_pDrawPrim->SetRGBA(&m_EnergyBG, argbTransWhite);
+	g_pDrawPrim->SetRGBA(&m_HealthBar, argbBar);
+	g_pDrawPrim->SetRGBA(&m_EnergyBar, argbBar);
+	g_pDrawPrim->SetRGBA(&m_EnergyTransfer, argbBar);
 
-	// HUD center bit
-	g_pDrawPrim->SetRGBA(&m_HUDHub,argbWhite);
-
-	// health bg
-	g_pDrawPrim->SetRGBA(&m_HealthBG,argbTransWhite);
-	// energy bg
-	g_pDrawPrim->SetRGBA(&m_EnergyBG,argbTransWhite);
-	// health bar
-	g_pDrawPrim->SetRGBA(&m_HealthBar,0xC0FFFFFF);
-	// energy bar
-	g_pDrawPrim->SetRGBA(&m_EnergyBar,0xC0FFFFFF);
-	// energy transfer
-	g_pDrawPrim->SetRGBA(&m_EnergyTransfer, 0xC0FFFFFF);
-	// health blink
-	g_pDrawPrim->SetRGBA(&m_HealthBlinkBar,argbTransWhite);
-
-	m_fHealthBlinkTime = 0.0f;
-	m_fLayoutHealthBlinkTime = 2.0f;
-	m_bHealthBlink = false;
-
-	m_iHealthWidth = 160;
-	m_iEnergyWidth = 160;
-
+	UpdateLayout();
 	return LTTRUE;
 }
 
@@ -85,56 +89,30 @@ void CHUDHealthEnergy::Term()
 
 void CHUDHealthEnergy::Render()
 {
+	if (!IsVisible())
+		return;
+
+	if (!m_hHUDTex)
+		return;
+
 	SetRenderState();
 
-	// hub center bit
-	g_pDrawPrim->SetTexture(m_hHUDHubTex);
-	g_pDrawPrim->DrawPrim(&m_HUDHub);
+	DrawHUDPrim(m_HealthBG);
+	DrawHUDPrim(m_EnergyBG);
+	DrawHUDPrim(m_HealthBar);
+	DrawHUDPrim(m_EnergyBar);
 
-	g_pDrawPrim->SetTexture(m_hHUDTex);
+	if (g_pTronPlayerMgr->IsTransferringEnergy())
+		DrawHUDPrim(m_EnergyTransfer);
 
-	// reduce blink time, if any.
-	// hack turn it off for now
-	if (m_fHealthBlinkTime > 0.0f)
-	{
-		// reduce blink time
-		// determine if it means that the blink is actually happening this frame
-		m_fHealthBlinkTime = 0.0f;
-	}
-	m_bHealthBlink = false;
-
-	// draw backgrounds
-	g_pDrawPrim->DrawPrim(&m_HealthBG);
-	g_pDrawPrim->DrawPrim(&m_EnergyBG);
-	
-	// draw bars
-	if (m_bHealthBlink)
-		g_pDrawPrim->DrawPrim(&m_HealthBlinkBar);
-	else
-		g_pDrawPrim->DrawPrim(&m_HealthBar);
-
-	g_pDrawPrim->DrawPrim(&m_EnergyBar);
-	
-	// draw text
 	if (m_pHealthStr)
 		m_pHealthStr->Render();
 	if (m_pEnergyStr)
 		m_pEnergyStr->Render();
-
-	if (g_pTronPlayerMgr->IsTransferringEnergy())
-	{
-		g_pDrawPrim->DrawPrim(&m_EnergyTransfer);
-	}
 }
 
 void CHUDHealthEnergy::Update()
 {
-	uint32 oldHealth = m_iHealth;
-	uint32 oldEnergy = m_iEnergy;
-
-	uint32 oldHealthMax = m_iHealthMax;
-	uint32 oldEnergyMax = m_iEnergyMax;
-
 	if (g_pInterfaceResMgr->GetXRatio() != m_fScale)
 	{
 		UpdateLayout();
@@ -144,134 +122,112 @@ void CHUDHealthEnergy::Update()
 	m_iHealth = g_pPlayerStats->GetHealth();
 	m_iEnergy = g_pTronPlayerStats->GetEnergy();
 	m_iHealthMax = g_pPlayerStats->GetMaxHealth();
- 	m_iEnergyMax = g_pTronPlayerStats->GetMaxEnergy();
+	m_iEnergyMax = g_pTronPlayerStats->GetMaxEnergy();
 
-	m_bHealthBlink = ((oldHealth != m_iHealth) || (oldHealthMax != m_iHealthMax));
-	bool bEnergyBlink = ((oldEnergy != m_iEnergy) || (oldEnergyMax != m_iEnergyMax));
+	float fHealth = m_iHealthMax ? std::min(1.0f, (float)m_iHealth / (float)m_iHealthMax) : 0.0f;
+	float fEnergy = m_iEnergyMax ? std::min(1.0f, (float)m_iEnergy / (float)m_iEnergyMax) : 0.0f;
 
-	// font-y stuff
-	char buf[6];
+	// The health bar shrinks to its left edge, the energy bar to its right edge.
+	m_HealthBar.verts[1].x = m_HealthBar.verts[2].x = m_HealthBar.verts[0].x + m_iHealthWidth * fHealth;
+	m_EnergyBar.verts[0].x = m_EnergyBar.verts[3].x = m_EnergyBar.verts[1].x - m_iEnergyWidth * fEnergy;
 
-	if (m_bHealthBlink)
+	char buf[16];
+	if (m_pHealthStr)
 	{
-		// TODO Set healthblink time
-		// Update the health bar dims (left justified)
-		float fWidth = (float)(m_iHealthWidth *((float)m_iHealth / (float)m_iHealthMax));
-		m_HealthBar.verts[1].x = m_HealthBar.verts[2].x =
-			m_HealthBlinkBar.verts[1].x = m_HealthBlinkBar.verts[2].x =
-				m_HealthBar.verts[0].x + fWidth;
-
-		// Update the string
-		sprintf(buf, "%d", m_iHealth);
-		if (m_pHealthStr)
-		{
-			m_pHealthStr->SetText(buf);
-		}
+		snprintf(buf, sizeof(buf), "%u", m_iHealth);
+		m_pHealthStr->SetText(buf);
+		PlaceText(m_pHealthStr, m_HealthTextOffset, true);
 	}
-	if (bEnergyBlink)
+	if (m_pEnergyStr)
 	{
-		// Update the energy bar dims
-		float fWidth = (float)(m_iEnergyWidth *((float)m_iEnergy / (float)m_iEnergyMax));
-		m_EnergyBar.verts[0].x = m_EnergyBar.verts[3].x =
-				m_EnergyBar.verts[1].x - fWidth;
+		snprintf(buf, sizeof(buf), "%u", m_iEnergy);
+		m_pEnergyStr->SetText(buf);
+		PlaceText(m_pEnergyStr, m_EnergyTextOffset, false);
+	}
 
-		// Update the string
-		sprintf(buf, "%d", m_iEnergy);
-		if (m_pEnergyStr)
-		{
-			m_pEnergyStr->SetText(buf);
-		}
-	}
-	// If an energy transfer is in progress, show how much energy it is taking
-	if (g_pTronPlayerMgr->IsTransferringEnergy())
+	// During an energy transfer, the deficit bar shows the energy that the transfer takes.
+	if (g_pTronPlayerMgr->IsTransferringEnergy() && m_iEnergyMax)
 	{
-		float fEnergyRequired = (float)g_pTronPlayerMgr->GetEnergyRequired();
-		float fPercentTransferred = g_pTronPlayerMgr->GetPercentEnergyTransferred();
-		float fCurrentEnergyDrain = fEnergyRequired * fPercentTransferred;
-		float fDrainWidth = m_iEnergyWidth * (fCurrentEnergyDrain/(float)m_iEnergyMax);
-		// left edge
-		m_EnergyTransfer.verts[0].x = m_EnergyTransfer.verts[3].x =
-			m_EnergyBar.verts[0].x;
-		m_EnergyTransfer.verts[1].x = m_EnergyTransfer.verts[2].x =
-			m_EnergyBar.verts[0].x + fDrainWidth;
+		float fDrain = (float)g_pTronPlayerMgr->GetEnergyRequired() * g_pTronPlayerMgr->GetPercentEnergyTransferred();
+		float fDrainWidth = std::min((float)m_iEnergyWidth, m_iEnergyWidth * fDrain / (float)m_iEnergyMax);
+		m_EnergyTransfer.verts[0].x = m_EnergyTransfer.verts[3].x = m_EnergyBar.verts[0].x;
+		m_EnergyTransfer.verts[1].x = m_EnergyTransfer.verts[2].x = m_EnergyBar.verts[0].x + fDrainWidth;
 	}
+}
+
+// Outside a BeginDrawPrim block, each DrawPrim clears the texture when it ends.
+void CHUDHealthEnergy::DrawHUDPrim(LT_POLYFT4 &poly)
+{
+	g_pDrawPrim->SetTexture(m_hHUDTex);
+	g_pDrawPrim->DrawPrim(&poly);
+}
+
+void CHUDHealthEnergy::SetBar(LT_POLYFT4 &poly, const LTRect &texRect, float x, float y, float w, float h)
+{
+	g_pDrawPrim->SetXYWH(&poly, x, y, w, h);
+	g_pDrawPrim->SetUVWH(&poly, texRect.left / m_fTexWidth, texRect.top / m_fTexHeight,
+		(texRect.right - texRect.left) / m_fTexWidth, (texRect.bottom - texRect.top) / m_fTexHeight);
+}
+
+void CHUDHealthEnergy::PlaceText(CUIPolyString *pStr, LTIntPt offset, bool bRightJustify)
+{
+	float fCentreX = 320.0f * g_pInterfaceResMgr->GetXRatio();
+	float fBottom = 480.0f * g_pInterfaceResMgr->GetYRatio();
+	float x = fCentreX + offset.x - (bRightJustify ? pStr->GetWidth() : 0.0f);
+	float y = fBottom + offset.y - pStr->GetHeight() / 2.0f;
+	pStr->SetPosition(x, y);
 }
 
 void CHUDHealthEnergy::UpdateLayout()
 {
-	float xs = g_pInterfaceResMgr->GetXRatio();
-	float ys = g_pInterfaceResMgr->GetYRatio();
+	CTronLayoutMgr *pLayout = (CTronLayoutMgr *)g_pLayoutMgr;
+	int nLayout = GetConsoleInt("HUDLayout",0);
 
-	int nCurrentLayout = GetConsoleInt("HUDLayout",0);
+	float fCentreX = 320.0f * g_pInterfaceResMgr->GetXRatio();
+	float fBottom = 480.0f * g_pInterfaceResMgr->GetYRatio();
 
-	m_iFontNum = ((CTronLayoutMgr *)g_pLayoutMgr)->GetHealthEnergyFont(nCurrentLayout);
+	float fBarHeight = (float)pLayout->GetHUDInt(nLayout, "BarHeight");
+	m_iHealthWidth = pLayout->GetHUDInt(nLayout, "HealthBarWidth");
+	m_iEnergyWidth = pLayout->GetHUDInt(nLayout, "EnergyBarWidth");
 
-	// load HealthBGRect
-	// load HealthBGTexRect
-	// load HealthBarRect
-	// load HealthBarTexRect
-	// load HealthBlinkTime
+	LTRect rTex = pLayout->GetHUDRect(nLayout, "HealthBGTex");
+	LTIntPt off = pLayout->GetHUDPoint(nLayout, "HealthBGOffset");
+	SetBar(m_HealthBG, rTex, fCentreX + off.x, fBottom + off.y,
+		(float)(rTex.right - rTex.left), (float)(rTex.bottom - rTex.top));
 
-	// load EnergyBGRect
-	// load EnergyBGTexRect
-	// load EnergyBarRect
-	// load EnergyBarTexRect
+	rTex = pLayout->GetHUDRect(nLayout, "EnergyBGTex");
+	off = pLayout->GetHUDPoint(nLayout, "EnergyBGOffset");
+	float fWidth = (float)(rTex.right - rTex.left);
+	SetBar(m_EnergyBG, rTex, fCentreX - off.x - fWidth, fBottom + off.y,
+		fWidth, (float)(rTex.bottom - rTex.top));
 
-	// load HUDHubRect
-	g_pDrawPrim->SetXYWH(&m_HUDHub, (320.0f * xs) - 63, (480.0f * ys) - 32, 128, 32);
-	g_pDrawPrim->SetUVWH(&m_HUDHub, 0.0f, 0.0f, 1.0f, 1.0f);
+	rTex = pLayout->GetHUDRect(nLayout, "HealthTex");
+	off = pLayout->GetHUDPoint(nLayout, "HealthFGOffset");
+	SetBar(m_HealthBar, rTex, fCentreX + off.x, fBottom + off.y, (float)m_iHealthWidth, fBarHeight);
 
-	// load the healthbar width into m_iHealthWidth
-	m_iHealthWidth = 160;
+	rTex = pLayout->GetHUDRect(nLayout, "EnergyTex");
+	off = pLayout->GetHUDPoint(nLayout, "EnergyFGOffset");
+	SetBar(m_EnergyBar, rTex, fCentreX + off.x - m_iEnergyWidth, fBottom + off.y, (float)m_iEnergyWidth, fBarHeight);
 
-	// load the energybar width into m_iEnergyWidth
-	m_iEnergyWidth = 160;
+	rTex = pLayout->GetHUDRect(nLayout, "EnergyDeficitTex");
+	SetBar(m_EnergyTransfer, rTex, fCentreX + off.x - m_iEnergyWidth, fBottom + off.y, 0.0f, fBarHeight);
 
-	// Get HealthBlinkTime
-	m_fLayoutHealthBlinkTime = 2.0f;
+	m_HealthTextOffset = pLayout->GetHUDPoint(nLayout, "HealthTextOffset");
+	m_EnergyTextOffset = pLayout->GetHUDPoint(nLayout, "EnergyTextOffset");
 
-	// get HealthBGPos
-	g_pDrawPrim->SetXYWH(&m_HealthBG, (320.0f * xs) + 12, (480.0f * ys) - 19, 248, 20);
+	m_iFontNum = pLayout->GetHealthEnergyFont(nLayout);
+	m_iFontSize = pLayout->GetHUDInt(nLayout, "HealthEnergyFontSize");
+	CUIFont *pFont = g_pInterfaceResMgr->GetFont(m_iFontNum);
 
-	// get HealthBGTexCoords
-	g_pDrawPrim->SetUVWH(&m_HealthBG, 261.0f / 512.0f, 467.0f / 512.0f, 248.0f / 512.0f, 20.0f / 512.0f);
-
-	// get HealthBarPos
-	g_pDrawPrim->SetXYWH(&m_HealthBar, m_HealthBG.verts[0].x + 61, m_HealthBG.verts[0].y + 5, (float)m_iHealthWidth, 10);
-	g_pDrawPrim->SetXYWH(&m_HealthBlinkBar, m_HealthBG.verts[0].x + 61, m_HealthBG.verts[0].y + 5, (float)m_iHealthWidth, 10);
-
-	// get HealthBarTexCoords
-	g_pDrawPrim->SetUVWH(&m_HealthBar, 349.0f / 512.0f, 441.0f / 512.0f, 160.0f / 512.0f, 10.0f / 512.0f);
-
-	// get HealthBlinkBarTexCoords
-	g_pDrawPrim->SetUVWH(&m_HealthBlinkBar, 349.0f / 512.0f, 441.0f / 512.0f, 160.0f / 512.0f, 10.0f / 512.0f);
-
-	// get EnergyBGPos
-	g_pDrawPrim->SetXYWH(&m_EnergyBG, (320.0f * xs) - 260, (480.0f * ys) - 19, 248, 20);
-
-	// get EnergyBGTexCoords
-	g_pDrawPrim->SetUVWH(&m_EnergyBG, 261.0f / 512.0f, 490.0f / 512.0f, 248.0f / 512.0f, 20.0f / 512.0f);
-
-	// get EnergyBarPos
-	g_pDrawPrim->SetXYWH(&m_EnergyBar, m_EnergyBG.verts[0].x + 28, m_EnergyBG.verts[0].y + 5, (float)m_iEnergyWidth, 10);
-
-	g_pDrawPrim->SetXYWH(&m_EnergyTransfer, m_EnergyBG.verts[0].x + 28, m_EnergyBG.verts[0].y + 5, (float)m_iEnergyWidth, 10);
-
-	// get EnergyBarTexCoords
-	g_pDrawPrim->SetUVWH(&m_EnergyBar, 349.0f / 512.0f, 454.0f / 512.0f, 160.0f / 512.0f, 10.0f / 512.0f);
-
-	CUIFont * pFont = g_pInterfaceResMgr->GetFont(m_iFontNum);
-	float x = m_HealthBG.verts[0].x + 27;
-	float y = m_HealthBG.verts[0].y;
-	if (m_pHealthStr)
-		g_pLTClient->GetFontManager()->DestroyPolyString(m_pHealthStr);
-	m_pHealthStr = g_pLTClient->GetFontManager()->CreatePolyString(pFont, "100", x, y);
-	m_pHealthStr->SetColor(0xC0FFFFFF);
-	x = m_EnergyBG.verts[0].x + 200;
-	y = m_EnergyBG.verts[0].y;
-	if (m_pEnergyStr)
-		g_pLTClient->GetFontManager()->DestroyPolyString(m_pEnergyStr);
-	m_pEnergyStr = g_pLTClient->GetFontManager()->CreatePolyString(pFont, "100", x, y);
-	m_pEnergyStr->SetColor(0xC0FFFFFF);
+	Term();
+	m_pHealthStr = g_pLTClient->GetFontManager()->CreatePolyString(pFont, "", 0.0f, 0.0f);
+	m_pEnergyStr = g_pLTClient->GetFontManager()->CreatePolyString(pFont, "", 0.0f, 0.0f);
+	for (CUIPolyString *pStr : {m_pHealthStr, m_pEnergyStr})
+	{
+		if (!pStr)
+			continue;
+		if (m_iFontSize > 0)
+			pStr->SetCharScreenHeight((uint8)m_iFontSize);
+		pStr->SetColor(argbBar);
+	}
 }
-

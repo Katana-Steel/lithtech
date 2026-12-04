@@ -21,6 +21,7 @@
 #include "AIUtils.h"
 #include "ServerMissionMgr.h"
 #include "PlayerObj.h"
+#include "VersionMgr.h"
 
 static CVarTrack s_RemovePowerups;
 static CVarTrack s_LifetimeTrack;
@@ -1238,6 +1239,181 @@ void CBodyStateArrow::InitLoad(Body* pBody)
 
 // CBodyStateExplode
 
+#ifdef _TRONBUILD
+
+// Retail CBodyStateExplode (OBJECT.LTO 0x10218e90..0x10219705): the body flies along the death direction
+// for a random time, then drops to the floor under it and becomes a normal body.
+
+CBodyStateExplode::CBodyStateExplode()
+{
+	m_bLand = LTFALSE;
+	m_fFlyTime = 0.0f;
+	m_hAniLoop = INVALID_ANI;
+}
+
+void CBodyStateExplode::Init(Body* pBody)
+{
+	CBodyState::Init(pBody);
+
+	static CVarTrack s_vtFlyTimeMin;
+	static CVarTrack s_vtFlyTimeMax;
+	static CVarTrack s_vtVelocity;
+	if (!s_vtFlyTimeMin.IsInitted())
+	{
+		s_vtFlyTimeMin.Init(g_pLTServer, "BodyExplodeFlyTimeMin", LTNULL, 1.0f);
+	}
+	if (!s_vtFlyTimeMax.IsInitted())
+	{
+		s_vtFlyTimeMax.Init(g_pLTServer, "BodyExplodeFlyTimeMax", LTNULL, 3.0f);
+	}
+
+	LTVector vDir = pBody->GetDeathDir();
+	if ( vDir.y < 0.0f )
+	{
+		vDir.y = 0.01f;
+	}
+
+	LTRotation rRot;
+	g_pLTServer->GetObjectRotation(m_pBody->m_hObject, &rRot);
+	bool bForward = rRot.Forward().Dot(vDir) >= 0.0f;
+
+	m_pBody->FaceDir(bForward ? vDir : -vDir);
+
+	m_hAniLoop = g_pLTServer->GetAnimIndex(m_pBody->m_hObject, bForward ? "DXFLoop" : "DXBLoop");
+	if (m_hAniLoop == INVALID_ANI)
+	{
+		m_pBody->SetState(kState_BodyNormal);
+		return;
+	}
+
+	g_pLTServer->SetModelAnimation(m_pBody->m_hObject, m_hAniLoop);
+	g_pLTServer->SetModelLooping(m_pBody->m_hObject, LTFALSE);
+
+	g_pCommonLT->SetObjectFlags(m_pBody->m_hObject, OFT_Flags, 0, FLAG_GOTHRUWORLD);
+
+	m_fFlyTime = GetRandom(s_vtFlyTimeMin.GetFloat(), s_vtFlyTimeMax.GetFloat());
+
+	if (!s_vtVelocity.IsInitted())
+	{
+		s_vtVelocity.Init(g_pLTServer, "BodyExplodeVelocity", LTNULL, 500.0f);
+	}
+
+	LTVector vVel = vDir * s_vtVelocity.GetFloat();
+	g_pPhysicsLT->SetVelocity(m_pBody->m_hObject, &vVel);
+}
+
+void CBodyStateExplode::InitLoad(Body* pBody)
+{
+	CBodyState::InitLoad(pBody);
+
+	m_hAniLoop = g_pLTServer->GetAnimIndex(m_pBody->m_hObject, "DXFLoop");
+}
+
+bool FlyingFilterFn(HOBJECT hObj, void *pUserData)
+{
+	if ( !hObj ) return false;
+
+	uint32 dwFlags;
+	g_pCommonLT->GetObjectFlags(hObj, OFT_Flags, dwFlags);
+
+	if (dwFlags & FLAG_SOLID)
+	{
+		return (IsPlayer(hObj) ? false : true);
+	}
+
+	return false;
+}
+
+void CBodyStateExplode::HandleTouch(HOBJECT hObject)
+{
+	LTVector vVelocity;
+	g_pPhysicsLT->GetVelocity(m_pBody->m_hObject, &vVelocity);
+
+	if (vVelocity.Length() >= 5.0f && vVelocity.y >= 5.0f)
+	{
+		return;
+	}
+
+	LTVector vPos;
+	g_pLTServer->GetObjectPos(m_pBody->m_hObject, &vPos);
+
+	LTVector vDims;
+	uint32 dwAni = g_pLTServer->GetModelAnimation( m_pBody->m_hObject );
+	if (dwAni != INVALID_ANI)
+	{
+		g_pCommonLT->GetModelAnimUserDims( m_pBody->m_hObject, &vDims, dwAni );
+	}
+	else
+	{
+		g_pPhysicsLT->GetObjectDims( m_pBody->m_hObject, &vDims );
+	}
+
+	IntersectQuery IQuery;
+	IntersectInfo IInfo;
+	IQuery.m_From = vPos;
+	IQuery.m_To = vPos - LTVector(0, vDims.y*2.0f, 0);
+	IQuery.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	IQuery.m_FilterFn = FlyingFilterFn;
+
+	g_cIntersectSegmentCalls++;
+	if ( g_pLTServer->IntersectSegment(&IQuery, &IInfo) )
+	{
+		m_bLand = LTTRUE;
+		m_vLandPos = IInfo.m_Point + LTVector(0, vDims.y, 0);
+	}
+}
+
+void CBodyStateExplode::Update()
+{
+	bool bFlyTimeOver = false;
+	if ( m_pBody && (g_pLTServer->GetTime() - m_pBody->GetStarttime()) > m_fFlyTime )
+	{
+		LTVector vVelocity(0, 0, 0);
+		g_pPhysicsLT->SetVelocity(m_pBody->m_hObject, &vVelocity);
+		HandleTouch(LTNULL);
+		bFlyTimeOver = true;
+	}
+
+	if ( m_bLand || bFlyTimeOver )
+	{
+		if ( m_bLand )
+		{
+			g_pLTServer->TeleportObject(m_pBody->m_hObject, &m_vLandPos);
+		}
+
+		m_pBody->SetState(kState_BodyNormal);
+	}
+}
+
+void CBodyStateExplode::Save(ILTMessage_Write *pMsg)
+{
+	CBodyState::Save(pMsg);
+
+	SAVE_BOOL(m_bLand);
+	SAVE_VECTOR(m_vLandPos);
+	SAVE_FLOAT(m_fFlyTime);
+}
+
+void CBodyStateExplode::Load(ILTMessage_Read *pMsg)
+{
+	CBodyState::Load(pMsg);
+
+	LOAD_BOOL(m_bLand);
+	LOAD_VECTOR(m_vLandPos);
+	if (g_pVersionMgr->GetCurrentSaveVersion() >= CVersionMgr::kSaveVersion__TronBodyExplodeFlyTime)
+	{
+		LOAD_FLOAT(m_fFlyTime);
+	}
+	else
+	{
+		m_fFlyTime = 0.0f;
+		g_pLTServer->CPrint("CBodyStateExplode: save version %u has no fly time (version %u): the body lands now",
+			g_pVersionMgr->GetCurrentSaveVersion(), (uint32)CVersionMgr::kSaveVersion__TronBodyExplodeFlyTime);
+	}
+}
+
+#else
+
 CBodyStateExplode::CBodyStateExplode()
 {
 	m_bLand = LTFALSE;
@@ -1465,6 +1641,8 @@ void CBodyStateExplode::Load(ILTMessage_Read *pMsg)
 	LOAD_BOOL(m_bLand);
 	LOAD_VECTOR(m_vLandPos);
 }
+
+#endif // _TRONBUILD
 
 
 // CBodyStateCarried

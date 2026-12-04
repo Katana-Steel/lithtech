@@ -155,6 +155,10 @@ class CAIHuman : public CAI
 		virtual void PreCreateSpecialFX(CHARCREATESTRUCT& cs);
 		virtual void DestroyArmor();
 		virtual void CreateArmor();
+#ifdef _TRONBUILD
+		virtual void RemoveArmor();
+		void SendArmorMsg( BaseClass* pObject, const char* szMsg );
+#endif
 
 		// Handlers
 

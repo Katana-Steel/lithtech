@@ -1,21 +1,10 @@
-// ----------------------------------------------------------------------- //
-//
-// MODULE  : HUDWeapon.h
-//
-// PURPOSE : HUDItem to display Jet's current Weapon
-//
-// (c) 2001 Monolith Productions, Inc.  All Rights Reserved
-//
-// ----------------------------------------------------------------------- //
+// HUD item that shows the current weapon at the top right (retail CHUDWeapon).
 
 #ifndef __HUD_WEAPON_H
 #define __HUD_WEAPON_H
 
 #include "HUDItem.h"
 
-//******************************************************************************************
-//** HUD Weapon display
-//******************************************************************************************
 class CHUDWeapon : public CHUDItem
 {
 public:
@@ -29,21 +18,42 @@ public:
 
     void        UpdateLayout();
 
-private:
-	void		SetUVWH(LT_POLYFT4 * pPrim, LTRect rect);
-	float		m_fScale;
+	// Top left corner of the weapon icon. The weapon chooser starts its intro there.
+	bool		GetIconPos(float& x, float& y) const;
 
+private:
+	enum State
+	{
+		kFadingIn = 0,
+		kShown,
+		kFadingOut,
+		kHidden,
+	};
+
+	void		UpdateState();
+	bool		IsWeaponCorrupt() const;
+	int			GetShotCount() const;
+	void		RenderShotCount();
+
+	float		m_fScale;
 	uint8		m_nWeaponID;
+
+	State		m_eState;
+	float		m_fStateTime;
+	float		m_fAnimTime;
 
 	LT_POLYFT4	m_BasePrim;
 	LT_POLYFT4	m_WeaponPrim;
-	LT_POLYFT4	m_AmmoPrim;
 
-	HTEXTURE	m_hHUDTex;
+	HTEXTURE	m_hBaseTex;
+	HTEXTURE	m_hCorruptTex;
 	HTEXTURE	m_hWeaponTex;
 
-	LTRect		m_rcBackground;
-	LTRect		m_rcAmmo;
+	CUIPolyString*	m_pCountStr;
+	int			m_nShotCount;
+	LTIntPt		m_CountOffset;
 };
+
+extern CHUDWeapon* g_pHUDWeapon;
 
 #endif

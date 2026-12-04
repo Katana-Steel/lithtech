@@ -112,7 +112,7 @@ LTBOOL CScreenTeam::Build()
 	return CBaseScreen::Build();
 }
 
-uint32 CScreenTeam::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenTeam::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	if (dwCommand == CMD_OK)
 	{

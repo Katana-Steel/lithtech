@@ -65,7 +65,7 @@ LTBOOL CDTButeMgr::Init(const char* szAttributeFile)
 
 	for (int i = 0; i < kNumDamageTypes; i++)
 	{
-		DTInfoArray[i].nDamageFlag = ( 1 << ( uint64 )i );
+		DTInfoArray[i].nDamageFlag = ( ( uint64 )1 << i );
 
 		DTInfoArray[i].bJarCamera = (LTBOOL)m_buteMgr.GetInt(pDTNames[i],"JarCamera",0);
 		DTInfoArray[i].bGadget = (LTBOOL)m_buteMgr.GetInt(pDTNames[i],"Gadget",0);
@@ -121,6 +121,16 @@ DamageType DamageFlagToType(DamageFlags nDamageFlag)
 		}
 	}
 
+#ifdef _TRONBUILD
+	for (int i=kNumDamageTypes; i < kNumTronDamageTypes; i++)
+	{
+		if (nDamageFlag == ( ( uint64 )1 << i ))
+		{
+			return (DamageType)i;
+		}
+	}
+#endif
+
 	return DT_INVALID;
 }
 
@@ -141,6 +151,13 @@ DamageFlags DamageTypeToFlag(DamageType eType)
 			return DTInfoArray[i].nDamageFlag;
 		}
 	}
+
+#ifdef _TRONBUILD
+	if (eType >= kNumDamageTypes && eType < kNumTronDamageTypes)
+	{
+		return ( ( uint64 )1 << eType );
+	}
+#endif
 
 	return 0;
 }

@@ -17,6 +17,7 @@
 
 #include "BaseScreen.h"
 #include "BaseScaleFX.h"
+#include "RetailStrings.h"
 
 class CScreenMain : public CBaseScreen
 {
@@ -32,12 +33,15 @@ public:
 
     LTBOOL   DoMultiplayer(LTBOOL bMinimize);
 
+	void	GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen);
+
 
 protected:
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
     LTBOOL   Render(HSURFACE hDestSurf);
 
 	CLTGUITextCtrl* m_pResume;
+	CRetailHelp		m_RetailHelp;
 #ifdef _TRON_E3_DEMO
 	bool	m_bBackDemo;
 	StringSet		m_Filenames;

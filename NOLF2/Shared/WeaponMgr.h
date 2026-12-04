@@ -354,6 +354,15 @@ struct AMMO
 	int             nAreaDamage;
 	int             nAreaDamageRadius;
 	DamageType      eAreaDamageType;
+#ifdef _TRONBUILD
+	bool			bAreaDamageIgnoreOwner;
+
+	// Energy that one shot costs, or energy per second for a continuous weapon.
+	// Min at weapon efficiency 0, Max at 100, Surge in surge mode.
+	float			fEnergyRequiredMin;
+	float			fEnergyRequiredMax;
+	float			fEnergyRequiredSurge;
+#endif
 
 	float           fFireRecoilMult;
 
@@ -373,6 +382,9 @@ struct AMMO
 	IMPACTFX       *pUWImpactFX;			// Points at CFXButeMgr::m_ImpactFXList element
 	IMPACTFX       *pRicochetFX;			// Points at CFXButeMgr::m_ImpactFXList element
 	IMPACTFX       *pBlockedFX;				// Points at CFXButeMgr::m_ImpactFXList element
+#ifdef _TRONBUILD
+	IMPACTFX       *pDeadlyBlockedFX;		// Points at CFXButeMgr::m_ImpactFXList element
+#endif
 	IMPACTFX       *pMoveableImpactOverrideFX; // Points at CFXButeMgr::m_MoveableImpactOverrideFXName element
 	FIREFX         *pFireFX;				// Points at CFXButeMgr::m_FireFXList element
 	WEAPONANIS     *pAniOverrides;			// Points at m_pWeaponAnisList element
@@ -391,6 +403,25 @@ private:
 };
 
 typedef CTList<AMMO*> AmmoList;
+
+#ifdef _TRONBUILD
+// Retail [DefenseClassData<n>]: the hold block of a player weapon. Angles are in radians.
+struct DEFENSECLASSDATA
+{
+	DEFENSECLASSDATA();
+
+	bool	bValid;
+	float	fStartDefendPercentage;
+	float	fEndDefendPercentage;
+	float	fMaxDefendPercentage;
+	float	fRampUpTimePercent;
+	float	fRampDownTimePercent;
+	float	fOrientationMinDefense;
+	float	fOrientationMaxDefense;
+	float	fOrientationDeadZone;
+	float	fOrientationMaxZone;
+};
+#endif
 
 
 struct WEAPON
@@ -447,6 +478,7 @@ struct WEAPON
 	char	*szSelectSound;
 	char	*szDeselectSound;
 	char	*szPrimitiveType;
+	bool	bIsPlayerPrimitive;
 	char	*szSubroutineNeeded;
 	char	*szMiscSounds[WMGR_MAX_MISC_SNDS];
 
@@ -518,6 +550,10 @@ struct WEAPON
 	// Indicates server option has set restriction.
 	bool	bServerRestricted;
 	bool	bCanServerRestrict;
+
+#ifdef _TRONBUILD
+	DEFENSECLASSDATA	Defense;
+#endif
 
 private:
 

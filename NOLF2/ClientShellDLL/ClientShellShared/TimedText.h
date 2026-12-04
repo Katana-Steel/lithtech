@@ -86,6 +86,9 @@ public:
 	CTimedText();
 
 	void Init( TIMED_TEXT_INIT_STRUCT const &initData );
+#ifdef _TRONBUILD
+	void SetColorRuns( const TextColorRuns &runs ) { m_ColorRuns = runs; }
+#endif
 
 	// control if we are updating
 	void Start()   { SETFLAG( m_flags, CTIMEDTEXTFLAG_RUNNING );	m_prevUpdateTime = g_pLTClient->GetTime(); ASSERT( m_text );  m_fLineYPos = m_text->GetPolys()[ 0 ].verts[ 0 ].y; }
@@ -130,6 +133,9 @@ private:
 	// display
 	CUIPolyString *m_text;			// string to display, formatted and ready to go
 	uint32 m_color;					// color of the font
+#ifdef _TRONBUILD
+	TextColorRuns m_ColorRuns;
+#endif
 	int m_numberOfLinesBeforeScroll;// number of lines to display before starting to scroll
 	CUIRECT m_clipRect;				// rectangle to use to clip text (optional)
 	float m_fLineYPos;				// last knonw y position of the text (detects linefeeds)

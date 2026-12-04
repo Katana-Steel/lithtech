@@ -10,8 +10,9 @@
 //
 //-------------------------------------------------------------------------
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ArcCtrl.h"
+#include "Screen4x3.h"
 #include "InterfaceResMgr.h"
 #include "InterfaceMgr.h"
 
@@ -27,52 +28,122 @@ namespace
     LTVector g_vPos, g_vU, g_vR, g_vF;
 
 // NOTE that this list must have 1-to-1 correspondence with the enumerations above
-	char * segNames[] = {
+	const char * segNames[] = {
 		"none",
-
-		// Library models
 		"lib_hi",
-		"lib_alpha",
-		"lib_beta",
-		"lib_gold",
-		"lib_foreign",
-		"lib_ghosted",
-		"lib_corrupted",
-
-		// System models
 		"sys_hi",
 		"sys_conflict",
 		"sys_badblock",
-		"sys_basecode",
-		"sys_basecode_left",
-		"sys_basecode_middle",
-		"sys_basecode_right",
 		"sys_alpha",
 		"sys_beta",
 		"sys_gold",
-
-		// Creepin' corruption.
-		"corrupt_alpha_0",
-		"corrupt_alpha_1l",
-		"corrupt_alpha_1r",
-		"corrupt_alpha_2l",
-		"corrupt_alpha_2r",
-		"corrupt_alpha_3l",
-		"corrupt_alpha_3r",
-		"corrupt_alpha_4l",
-		"corrupt_alpha_4r",
-
-		"corrupt_beta_0l",
-		"corrupt_beta_0r",
-		"corrupt_beta_1l",
-		"corrupt_beta_1r",
-		"corrupt_beta_2l",
-		"corrupt_beta_2r",
-
-		"corrupt_gold_0",
-		"corrupt_gold_1l",
-		"corrupt_gold_1r",
+		"sys_alpha_hl",
+		"sys_beta_hl",
+		"sys_gold_hl",
 	};
+
+	// Retail menu pieces of a subroutine, by build (CSHELL.DLL 1020af68 and 1020af74).
+	const char * szRingPiece[LAST_VERSION]		= { "optring_alpha", "optring_beta", "optring_gold" };
+	const char * szCorruptPiece[LAST_VERSION]	= { "corruption_alpha", "corruption_beta", "corruption_gold" };
+
+	// Retail builds the icon piece of a subroutine in code (CSHELL.DLL 1009fc70), not from the layout.
+	const char * const kIconRenderStyle	= "RS\\Alpha_fullbright.ltb";
+	const char * const kBaseCodeModel	= "Interface\\subroutines\\Models\\sys_basecode.ltb";
+	const char * const kBaseCodeSkin	= "Interface\\subroutines\\Skins\\sys_basecode.dtx";
+	// Retail uses layer 300, above all the layout pieces (10 to 90). Our layers are 8 bits.
+	const uint8 kIconLayer = 255;
+
+	void ShowPiece(CBaseScaleFX* pFX, bool bShow)
+	{
+		if (!pFX)
+			return;
+		if (bShow)
+			g_pInterfaceMgr->AddInterfaceSFX(pFX, IFX_MENU_ATTACH);
+		else
+			g_pInterfaceMgr->RemoveInterfaceSFX(pFX);
+	}
+
+	void DestroyPiece(CBaseScaleFX*& pFX)
+	{
+		if (!pFX)
+			return;
+		g_pInterfaceMgr->RemoveInterfaceSFX(pFX);
+		pFX->Reset();
+		pFX->Term();
+		debug_delete(pFX);
+		pFX = LTNULL;
+	}
+
+	bool PlayAnim(HOBJECT hObj, const char* szAnim, bool bLoop)
+	{
+		HMODELANIM hAnim = g_pLTClient->GetAnimIndex(hObj, const_cast<char*>(szAnim));
+		if (hAnim == INVALID_MODEL_ANIM)
+			return false;
+		g_pLTClient->SetModelAnimation(hObj, hAnim);
+		g_pModelLT->SetLooping(hObj, MAIN_TRACKER, bLoop);
+		g_pModelLT->SetPlaying(hObj, MAIN_TRACKER, true);
+		return true;
+	}
+
+	// Retail shows how corrupt a subroutine is with the frame of its corruption
+	// animation: 0 at the start, 1 at the end (CSHELL.DLL 1004d9f0).
+	void HoldAnimAt(HOBJECT hObj, float fFraction)
+	{
+		uint32 nLength = 0;
+		if (g_pModelLT->GetCurAnimLength(hObj, MAIN_TRACKER, nLength) != LT_OK)
+			return;
+		fFraction = LTCLAMP(fFraction, 0.0f, 1.0f);
+		g_pModelLT->SetCurAnimTime(hObj, MAIN_TRACKER, (uint32)(fFraction * (float)nLength));
+		g_pModelLT->SetPlaying(hObj, MAIN_TRACKER, false);
+	}
+
+	void LogMissingAnim(const char* szPiece, const char* szAnim)
+	{
+		g_pLTClient->CPrint("ArcCtrl: the piece %s has no animation %s.", szPiece, szAnim);
+	}
+
+	// The retail hub has 48 sockets, one for each half block of system memory.
+	// A subroutine of iSize blocks goes on the socket at its middle. The retail
+	// code numbers the blocks the other way round from ours: our block s is at
+	// socket (36 + 2 * s) % 48 + 1.
+	void SystemSocketName(char* szSocket, int iFirst, int iSize)
+	{
+		sprintf(szSocket, "skt_sys_%d", (36 + 2 * iFirst + (iSize - 1)) % 48 + 1);
+	}
+
+	// The retail segment models have one "loop" animation. Older models have one
+	// animation for each block position.
+	bool PlayLoopAnim(HOBJECT hObj)
+	{
+		HMODELANIM hAnim = g_pLTClient->GetAnimIndex(hObj, "loop");
+		if (hAnim == INVALID_MODEL_ANIM)
+			return false;
+		g_pLTClient->SetModelAnimation(hObj, hAnim);
+		return true;
+	}
+
+	void PlaceAtSocket(HOBJECT hParent, const char* szSocket, CBaseScaleFX* pFX)
+	{
+		if (!pFX || !pFX->GetObject())
+			return;
+
+		HMODELSOCKET hSocket;
+		LTransform transform;
+		if (g_pModelLT->GetSocket(hParent, szSocket, hSocket) != LT_OK)
+		{
+			static bool s_bLogged = false;
+			if (!s_bLogged)
+			{
+				g_pLTClient->CPrint("ArcCtrl: the parent model has no socket %s. Its pieces stay where they are.", szSocket);
+				s_bLogged = true;
+			}
+			return;
+		}
+		if (g_pModelLT->GetSocketTransform(hParent, hSocket, transform, LTTRUE) != LT_OK)
+			return;
+
+		g_pLTClient->SetObjectPosAndRotation(pFX->GetObject(), &transform.m_Pos, &transform.m_Rot);
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -123,15 +194,18 @@ CArcSector::CArcSector()
 	m_iFirst			= -1;
 	m_iLast				= -1;
 
-	// Sprites
-	m_pSprite			= LTNULL;
-	m_pRingSprite		= LTNULL;
-	m_pConditionSprite	= LTNULL;
+	m_pIconFX			= LTNULL;
+	m_pRingFX			= LTNULL;
+	m_pCorruptFX		= LTNULL;
+	m_bIconHighlighted	= false;
+	m_pIconSkins		= LTNULL;
+	m_pIconRenderStyles	= LTNULL;
 
 	m_pSubPtr			= LTNULL;
 	m_pSubTypeFX		= LTNULL;
 	m_Socket			= INVALID_MODEL_SOCKET;
 	m_pHotFX			= LTNULL;
+	m_bHotOnSub			= false;
 	m_iAnimNumber		= 0;
 
 	// Visual appearance
@@ -144,6 +218,9 @@ CArcSector::CArcSector()
 
 	m_bShowSprites		= false;
 	m_bShowIcon			= true;
+
+	m_szBlockSocket[0]	= 0;
+	m_szSubSocket[0]	= 0;
 }
 
 CArcSector::~CArcSector()
@@ -171,6 +248,13 @@ void CArcSector::Build(int iNum, LTIntPt pt, float r1, float r2, float fTheta1, 
 	int iSector = iTheta / 15;
 	
 	m_iAnimNumber = ((29 - iSector) % 24) + 1;
+
+	if (m_eArcType == ARC_TYPE_SYSTEM_MEMORY)
+		SystemSocketName(m_szBlockSocket, iNum, 1);
+	else if (m_eArcType == ARC_TYPE_LIBRARY)
+		sprintf(m_szBlockSocket, "skt_lib_%d", 6 - iNum);
+	else
+		m_szBlockSocket[0] = 0;
 }
 
 void CArcSector::Term()
@@ -178,83 +262,70 @@ void CArcSector::Term()
 	ClearFX(); // remove all FX from this sector
 }
 
+// A library shows its subroutines only while it is open. Memory always shows them.
 void CArcSector::ShowSprites(bool bShow)
 {
 	m_bShowSprites = bShow;
-
-	LTBOOL bShowSprite = bShow ? LTTRUE : LTFALSE;
-	if (m_pSprite)
-	{
-		m_pSprite->Show(bShowSprite && m_bShowIcon);
-	}
-	if (m_pRingSprite)
-	{
-		m_pRingSprite->Show(bShowSprite);
-	}
-	if (m_pConditionSprite)
-	{
-		m_pConditionSprite->Show(bShowSprite);
-	}
+	ShowPiece(m_pIconFX, m_bShowSprites && m_bShowIcon);
+	ShowPiece(m_pRingFX, m_bShowSprites);
+	ShowPiece(m_pCorruptFX, m_bShowSprites);
 }
 
+// The screen hides the icon of the subroutine on the cursor.
 void CArcSector::ShowIcon(bool bShow)
 {
 	m_bShowIcon = bShow;
-	if (m_pSprite)
-	{
-		m_pSprite->Show(bShow);
-	}
+	ShowPiece(m_pIconFX, m_bShowSprites && m_bShowIcon);
 }
 
 void CArcSector::Render(HOBJECT hObj, char * szSocket)
 {
-
 	if (!hObj)
 		return;
 
-//	if (m_eArcType != ARC_TYPE_SYSTEM_MEMORY)
-//		return;
+	if (m_pIconFX && m_bIconHighlighted && m_pIconFX->GetObject())
+	{
+		HOBJECT hIcon = m_pIconFX->GetObject();
+		if (g_pLTClient->GetModelPlaybackState(hIcon) & MS_PLAYDONE)
+		{
+			PlayAnim(hIcon, "hl_loop", true);
+		}
+	}
+
+	if (m_szBlockSocket[0])
+	{
+		const char * szSubSocket = m_szSubSocket[0] ? m_szSubSocket : m_szBlockSocket;
+		PlaceAtSocket(hObj, szSubSocket, m_pSubTypeFX);
+		PlaceAtSocket(hObj, szSubSocket, m_pIconFX);
+		PlaceAtSocket(hObj, szSubSocket, m_pRingFX);
+		PlaceAtSocket(hObj, szSubSocket, m_pCorruptFX);
+		PlaceAtSocket(hObj, m_bHotOnSub ? szSubSocket : m_szBlockSocket, m_pHotFX);
+		return;
+	}
 
 	// No socket provided? Then no transform.
-	if (!szSocket)
+	if (!szSocket || !szSocket[0])
 		return;
 
-	if (!szSocket[0])
-		return;
-
-	// If we have a parent object and this arc type supports attachments to it,
-	// then iterate through all of the objects and transform them appropriately.
-	LTransform transform;;
-
+	LTransform transform;
 	g_pModelLT->GetSocket(hObj, szSocket, m_Socket);
+	if (g_pModelLT->GetSocketTransform(hObj, m_Socket, transform, LTTRUE) != LT_OK)
+		return;
 
-	if (g_pModelLT->GetSocketTransform(hObj, m_Socket, transform, LTTRUE) == LT_OK)
+	CBaseScaleFX * aFX[] = { m_pSubTypeFX, m_pHotFX, m_pIconFX, m_pRingFX, m_pCorruptFX };
+	for (CBaseScaleFX * pFX : aFX)
 	{
-		// Transform the subroutine
-		if (m_pSubTypeFX && m_pSubTypeFX->GetObject())
-		{
-			g_pLTClient->SetObjectPosAndRotation(m_pSubTypeFX->GetObject(), &transform.m_Pos, &transform.m_Rot);
-		}
-
-		// Transform the highlight
-		if (m_pHotFX && m_pHotFX->GetObject())
-		{
-			g_pLTClient->SetObjectPosAndRotation(m_pHotFX->GetObject(), &transform.m_Pos, &transform.m_Rot);
-		}
-
-		// Transform any condition FX
-		FXArray::iterator iter = m_ConditionFXArray.begin();
-		while (iter != m_ConditionFXArray.end())
-		{
-			if (*iter && (*iter)->GetObject())
-			{
-				g_pLTClient->SetObjectPosAndRotation((*iter)->GetObject(), &transform.m_Pos, &transform.m_Rot);
-			}
-			iter++;
-		}
+		if (pFX && pFX->GetObject())
+			g_pLTClient->SetObjectPosAndRotation(pFX->GetObject(), &transform.m_Pos, &transform.m_Rot);
 	}
 }
 
+// Retail CSHELL.DLL 10001400. A subroutine shows as these pieces, all on the
+// socket of the subroutine:
+//   - its icon model (IconModel and IconSkin), or foreign_sub, or the base code model;
+//   - a ring with the colour of its build (optring_*), except bad blocks and base code;
+//   - in memory, the segment model of its build (sys_*), or sys_badblock;
+//   - if it is corrupt, a corruption model held at the frame of its corruption.
 void CArcSector::Occupy(int iFirst, int iLast, PlayerSubroutine * pSubPtr)
 {
 	ClearFX();
@@ -268,277 +339,243 @@ void CArcSector::Occupy(int iFirst, int iLast, PlayerSubroutine * pSubPtr)
 	if (m_iSectorNumber != iFirst)
 		return;
 
-	int iSize;
-	SegmentType eType = SEG_TYPE_NONE;
+	const TronSubroutine * pTronSub = pSubPtr->pTronSubroutine;
+	int iVersion = LTCLAMP((int)pSubPtr->eVersion, (int)VERSION_ALPHA, (int)VERSION_GOLD);
+	bool bBaseCode = (pTronSub->eFunction == FUNCTION_BASECODE);
 
+	int iSize = 1;
+	SegmentType eSegType = SEG_TYPE_NONE;
 	if (m_eArcType == ARC_TYPE_SYSTEM_MEMORY)
 	{
-		iSize = 3 - (pSubPtr->eVersion);
-		eType = (SegmentType)((int)SEG_SYSTEM_ALPHA + (int)pSubPtr->eVersion);
-	}
-	else if (m_eArcType == ARC_TYPE_LIBRARY)
-	{
-		iSize = 1;
-		eType = (SegmentType)((int)SEG_LIBRARY_ALPHA + (int)pSubPtr->eVersion);
-	}
-
-	if (pSubPtr->pTronSubroutine->eFunction == FUNCTION_BADBLOCK)
-	{
-		iSize = 1;
-		eType = SEG_SYSTEM_BADBLOCK;
-	}
-
-	// Compute the position for these sprites
-	int sx, sy;
-	{
-		float fTheta = m_fTheta1 + ((m_fTheta2 - m_fTheta1) * 0.5f * (float)iSize);
-		if (fTheta > 2.0f * MATH_PI)
-			fTheta -= 2.0f * MATH_PI;
-		float fRadius = 0.5f * (m_fInnerRadius + m_fOuterRadius);
-		sx = m_Position.x + (int)(fRadius * ltcosf(fTheta) * 1.02f);
-		sy = m_Position.y - (int)(fRadius * ltsinf(fTheta) * 0.98f);
-	}
-
-	// CREATION OF SPRITES
-
-	// Create the condition sprite, if needed
-	if (pSubPtr->eState != SUBSTATE_OKAY)
-	{
-		// Library can have Deleted, Foreign, or Corrupt
-		// SysMem can have Corrupt
-
-		switch(pSubPtr->eState)
+		if (pTronSub->eFunction == FUNCTION_BADBLOCK)
 		{
-		case SUBSTATE_CORRUPT:
-			m_pConditionSprite = g_pScreenSpriteMgr->CreateScreenSprite("Interface\\Menu\\Sptrex\\sub_corrupt.dtx",false, SPRITELAYER_SUBROUTINE_CONDITION);
-			break;
-
-		case SUBSTATE_DELETED:
-			if (m_eArcType == ARC_TYPE_LIBRARY)
-			{
-				m_pConditionSprite = g_pScreenSpriteMgr->CreateScreenSprite("Interface\\Menu\\Sptrex\\sub_ghosted.dtx",false, SPRITELAYER_SUBROUTINE_CONDITION);
-			}
-			break;
-
-		case SUBSTATE_UNUSABLE: // bad block or base code? No extra condition info
-			// If this is base code, then select an appropriate eType
-			if (pSubPtr->pTronSubroutine->eFunction == FUNCTION_BASECODE)
-			{
-				eType = SEG_SYSTEM_BASECODE;
-				if (pSubPtr->bPrevious && pSubPtr->bNext)
-				{
-					eType = SEG_SYSTEM_BASECODE_MIDDLE;
-				}
-				else if (pSubPtr->bNext)
-				{
-					eType = SEG_SYSTEM_BASECODE_LEFT;
-				}
-				else if (pSubPtr->bPrevious)
-				{
-					eType = SEG_SYSTEM_BASECODE_RIGHT;
-				}
-			}
-			break;
-		case SUBSTATE_FOREIGN:
-			break;
+			eSegType = SEG_SYSTEM_BADBLOCK;
 		}
-	}
-
-	if (m_pConditionSprite)
-	{
-		m_pConditionSprite->Show(m_bShowSprites);
-		m_pConditionSprite->SetCenter(32,32);
-		m_pConditionSprite->SetPosition(sx, sy);
-	}
-
-	// Create the appropriate sprites.  Hidden.
-	if (pSubPtr->pTronSubroutine->szSprite[0])
-	{
-		m_pSprite = g_pScreenSpriteMgr->CreateScreenSprite(pSubPtr->pTronSubroutine->szSprite, false, SPRITELAYER_SUBROUTINE_SHAPE);
-		if (m_pSprite)
+		else if (!bBaseCode)
 		{
-			m_pSprite->SetCenter(32,32);
-			m_pSprite->SetPosition(sx, sy);
-			m_pSprite->Show(m_bShowSprites && m_bShowIcon);
+			iSize = 3 - iVersion;
+			eSegType = (SegmentType)((int)SEG_SYSTEM_ALPHA + iVersion);
 		}
+		SystemSocketName(m_szSubSocket, iFirst, iSize);
 	}
+
+	if (pSubPtr->eState == SUBSTATE_FOREIGN)
+		m_pIconFX = CreatePieceModel("foreign_sub");
+	else
+		m_pIconFX = CreateIconModel(pSubPtr);
+	if (m_pIconFX && m_pIconFX->GetObject() && !PlayAnim(m_pIconFX->GetObject(), "loop", true))
+		LogMissingAnim(pTronSub->szName, "loop");
 
 	if (pSubPtr->eState != SUBSTATE_UNUSABLE)
 	{
-		// Create the background sprite
-		m_pRingSprite = g_pScreenSpriteMgr->CreateScreenSprite(szRingTex[pSubPtr->eVersion],false, SPRITELAYER_SUBROUTINE_BUILD);
-		if (m_pRingSprite)
+		m_pRingFX = CreatePieceModel(szRingPiece[iVersion]);
+		if (m_pRingFX && m_pRingFX->GetObject())
+			PlayAnim(m_pRingFX->GetObject(), "loop", true);
+	}
+
+	if (pSubPtr->eState == SUBSTATE_CORRUPT)
+	{
+		const char * szPiece = (m_eArcType == ARC_TYPE_LIBRARY) ? "corruption_lib" : szCorruptPiece[iVersion];
+		// Retail picks the animation from the spread direction (PlayerSubroutine +0x24).
+		const char * szAnim = "loop";
+		if (m_eArcType != ARC_TYPE_LIBRARY)
 		{
-			m_pRingSprite->SetCenter(32,32);
-			m_pRingSprite->SetPosition(sx, sy);
-			m_pRingSprite->Show(m_bShowSprites);
+			if (pSubPtr->nSpreadDir == 2)
+				szAnim = "left_right";
+			else if (pSubPtr->nSpreadDir == 3)
+				szAnim = "right_left";
+			else
+				szAnim = "center_out";
+		}
+		m_pCorruptFX = CreatePieceModel(szPiece);
+		if (m_pCorruptFX && m_pCorruptFX->GetObject())
+		{
+			HOBJECT hCorrupt = m_pCorruptFX->GetObject();
+			if (PlayAnim(hCorrupt, szAnim, m_eArcType == ARC_TYPE_LIBRARY))
+				HoldAnimAt(hCorrupt, g_pSubroutineMgr->GetCorruptionFactor(pSubPtr));
+			else
+				LogMissingAnim(szPiece, szAnim);
 		}
 	}
 
-	if (m_eArcType == ARC_TYPE_SYSTEM_MEMORY)
+	if (eSegType != SEG_TYPE_NONE)
 	{
-		m_pSubTypeFX = CreateModel(eType);
-		if (m_pSubTypeFX)
+		m_pSubTypeFX = CreateModel(eSegType);
+		if (m_pSubTypeFX && m_pSubTypeFX->GetObject() && !PlayLoopAnim(m_pSubTypeFX->GetObject()))
 		{
-			HOBJECT hObj = m_pSubTypeFX->GetObject();
-			if (hObj)
-			{
-				int iAdjustedAnimNumber = m_iAnimNumber - (iSize - 1);
-				if (iAdjustedAnimNumber < 1) iAdjustedAnimNumber += 24;
-				g_pLTClient->SetModelAnimation(hObj, iAdjustedAnimNumber);
-			}
+			int iAdjustedAnimNumber = m_iAnimNumber - (iSize - 1);
+			if (iAdjustedAnimNumber < 1) iAdjustedAnimNumber += 24;
+			g_pLTClient->SetModelAnimation(m_pSubTypeFX->GetObject(), iAdjustedAnimNumber);
 		}
 	}
+
+	ShowSprites(m_eArcType == ARC_TYPE_SYSTEM_MEMORY || m_bShowSprites);
 }
 
 void CArcSector::ClearFX()
 {
-	// Clear the sprites
-	if (m_pSprite)
+	DestroyPiece(m_pIconFX);
+	if (m_pIconSkins)
 	{
-		g_pScreenSpriteMgr->DestroyScreenSprite(m_pSprite);
-		m_pSprite = LTNULL;
+		debug_delete(m_pIconSkins);
+		m_pIconSkins = LTNULL;
 	}
-
-	if (m_pRingSprite)
+	if (m_pIconRenderStyles)
 	{
-		g_pScreenSpriteMgr->DestroyScreenSprite(m_pRingSprite);
-		m_pRingSprite = LTNULL;
+		debug_delete(m_pIconRenderStyles);
+		m_pIconRenderStyles = LTNULL;
 	}
-
-	if (m_pConditionSprite)
-	{
-		g_pScreenSpriteMgr->DestroyScreenSprite(m_pConditionSprite);
-		m_pConditionSprite = LTNULL;
-	}
-
-
-	// destroy pre-existing sub type fx
-	if (m_pSubTypeFX)
-	{
-		g_pInterfaceMgr->RemoveInterfaceSFX(m_pSubTypeFX);
-		m_pSubTypeFX->Reset();
-		m_pSubTypeFX->Term();
-		debug_delete(m_pSubTypeFX);
-		m_pSubTypeFX = LTNULL;
-	}
-
-	// Remove any highlight FX
+	DestroyPiece(m_pRingFX);
+	DestroyPiece(m_pCorruptFX);
+	DestroyPiece(m_pSubTypeFX);
 	RemoveHighlighting();
-
-	// destroy any condition FX
-	FXArray::iterator iter = m_ConditionFXArray.begin();
-	while (iter != m_ConditionFXArray.end())
-	{
-		g_pInterfaceMgr->RemoveInterfaceSFX(*iter);
-		(*iter)->Reset();
-		(*iter)->Term();
-		debug_delete(*iter);
-		iter++;
-	}
-	m_ConditionFXArray.clear();
+	m_bIconHighlighted = false;
 
 	m_bOccupied = false;
 	m_pSubPtr = LTNULL;
 	m_iFirst = -1;
 	m_iLast = -1;
+	m_szSubSocket[0] = 0;
 }
 
-
+// Retail CSHELL.DLL 10001850. On an installed subroutine, memory shows the
+// highlight model of its build, and the icon plays hl_on then hl_loop.
 void CArcSector::AddHighlighting(SegmentType eSegType)
 {
-	// destroy any highlight FX
 	RemoveHighlighting();
+
+	bool bOnSub = m_bOccupied && m_pSubPtr && m_pSubPtr->pTronSubroutine;
+	if (bOnSub && m_iSectorNumber != m_iFirst)
+		return;
+
+	m_bHotOnSub = false;
+	if (eSegType == SEG_SYSTEM_HIGHLIGHT && bOnSub)
+	{
+		SubFunction eFunction = m_pSubPtr->pTronSubroutine->eFunction;
+		if (eFunction != FUNCTION_BADBLOCK && eFunction != FUNCTION_BASECODE)
+		{
+			int iVersion = LTCLAMP((int)m_pSubPtr->eVersion, (int)VERSION_ALPHA, (int)VERSION_GOLD);
+			eSegType = (SegmentType)((int)SEG_SYSTEM_ALPHA_HIGHLIGHT + iVersion);
+			m_bHotOnSub = true;
+		}
+	}
 
 	m_pHotFX = CreateModel(eSegType);
 	if (m_pHotFX)
 	{
 		HOBJECT hObj = m_pHotFX->GetObject();
-		if (hObj)
+		if (hObj && !PlayAnim(hObj, "hl", true) && !PlayLoopAnim(hObj))
 		{
 			g_pLTClient->SetModelAnimation(hObj, m_iAnimNumber);
 		}
 	}
-}
 
+	if (bOnSub && m_pIconFX && m_pIconFX->GetObject())
+	{
+		m_bIconHighlighted = PlayAnim(m_pIconFX->GetObject(), "hl_on", false);
+	}
+}
 
 void CArcSector::RemoveHighlighting()
 {
-	// destroy any highlight FX
-	if (m_pHotFX)
+	DestroyPiece(m_pHotFX);
+	m_bHotOnSub = false;
+
+	if (m_bIconHighlighted && m_pIconFX && m_pIconFX->GetObject())
 	{
-		g_pInterfaceMgr->RemoveInterfaceSFX(m_pHotFX);
-		m_pHotFX->Reset();
-		m_pHotFX->Term();
-		debug_delete(m_pHotFX);
-		m_pHotFX = LTNULL;
+		PlayAnim(m_pIconFX->GetObject(), "loop", true);
 	}
+	m_bIconHighlighted = false;
 }
 
 CBaseScaleFX * CArcSector::CreateModel(SegmentType eSegType)
 {
 	if (eSegType <= SEG_TYPE_NONE || eSegType >= SEG_TYPE_LAST)
 		return LTNULL;
+	return CreatePieceModel(segNames[eSegType]);
+}
 
-	INT_MENUPIECE * pInfo = ((CTronLayoutMgr *)(g_pLayoutMgr))->GetMenuPiece(segNames[eSegType]);
-
+CBaseScaleFX * CArcSector::CreatePieceModel(const char * szPiece)
+{
+	INT_MENUPIECE * pInfo = ((CTronLayoutMgr *)(g_pLayoutMgr))->GetMenuPiece(const_cast<char *>(szPiece));
 	if (!pInfo)
+	{
+		g_pLTClient->CPrint("ArcCtrl: the layout has no menu piece %s.", szPiece);
 		return LTNULL;
+	}
 
-	// Get some vars
+	// A system memory model is an attachment, so its layout position is not used.
+	LTVector vModPos(0.0f, 0.0f, 0.0f);
+	if (m_eArcType != ARC_TYPE_SYSTEM_MEMORY)
+		vModPos = pInfo->vPos;
+
+	return CreateFX(pInfo->szModel, &pInfo->blrSkins, &pInfo->blrRenderStyles, pInfo->nLayer, vModPos);
+}
+
+CBaseScaleFX * CArcSector::CreateIconModel(const PlayerSubroutine * pSubPtr)
+{
+	const TronSubroutine * pTronSub = pSubPtr->pTronSubroutine;
+	const char * szModel = pTronSub->szIconModel;
+	const char * szSkin = pTronSub->szIconSkin;
+	if (pTronSub->eFunction == FUNCTION_BASECODE)
+	{
+		szModel = kBaseCodeModel;
+		szSkin = kBaseCodeSkin;
+	}
+	if (!szModel[0])
+	{
+		g_pLTClient->CPrint("ArcCtrl: the subroutine %s has no IconModel. It shows no icon.", pTronSub->szName);
+		return LTNULL;
+	}
+
+	if (!m_pIconSkins)
+	{
+		m_pIconSkins = debug_new(CButeListReader);
+		m_pIconSkins->SetItem(0, szSkin, SUBROUTINE_MAX_FILE_PATH);
+	}
+	if (!m_pIconRenderStyles)
+	{
+		m_pIconRenderStyles = debug_new(CButeListReader);
+		m_pIconRenderStyles->SetItem(0, kIconRenderStyle, SUBROUTINE_MAX_FILE_PATH);
+	}
+	return CreateFX(szModel, m_pIconSkins, m_pIconRenderStyles, kIconLayer, LTVector(0.0f, 0.0f, 0.0f));
+}
+
+CBaseScaleFX * CArcSector::CreateFX(const char * szModel, CButeListReader * pSkins, CButeListReader * pRenderStyles,
+								   uint8 nLayer, const LTVector & vModPos)
+{
 	HOBJECT hCamera = g_pInterfaceMgr->GetInterfaceCamera();
 	if (!hCamera) return LTNULL;
 
 	LTVector vPos, vU, vR, vF;
-
-    g_pLTClient->GetObjectPos(hCamera, &vPos);
+	g_pLTClient->GetObjectPos(hCamera, &vPos);
 
 	LTRotation rRot;
-    g_pLTClient->GetObjectRotation(hCamera, &rRot);
+	g_pLTClient->GetObjectRotation(hCamera, &rRot);
 	vU = rRot.Up();
 	vR = rRot.Right();
 	vF = rRot.Forward();
 
+	rRot.Rotate(vU, MATH_PI);
+	vPos += vF * vModPos.z + vR * vModPos.x + vU * vModPos.y;
+
+	char szModelName[128];
+	SAFE_STRCPY(szModelName, szModel);
+
 	BSCREATESTRUCT bcs;
-	LTVector vTemp, vScale(1.0f,1.0f,1.0f);
-
-	char modName[128];
-
-	SAFE_STRCPY(modName, pInfo->szModel);
-
-	// if this model is an attachment (i.e. we're a system memory model) then
-	// discard the position data
-	LTVector vModPos(0.0f, 0.0f, 0.0f);
-	if (m_eArcType != ARC_TYPE_SYSTEM_MEMORY)
-	{
-		vModPos = pInfo->vPos;
-	}
-
-	LTFLOAT fRot = 0.0f;
-	fRot  = MATH_PI + DEG2RAD(fRot);
-	rRot.Rotate(vU, fRot);
-
-	VEC_MULSCALAR(vTemp, vF, vModPos.z);
-	VEC_ADD(vPos, vPos, vTemp);
-
-	VEC_MULSCALAR(vTemp, vR, vModPos.x);
-	VEC_ADD(vPos, vPos, vTemp);
-
-	VEC_MULSCALAR(vTemp, vU, vModPos.y);
-	VEC_ADD(vPos, vPos, vTemp);
-
-	VEC_COPY(bcs.vPos, vPos);
+	LTVector vScale(1.0f,1.0f,1.0f);
+	bcs.vPos = vPos;
 	bcs.rRot = rRot;
-	VEC_COPY(bcs.vInitialScale, vScale);
-	VEC_COPY(bcs.vFinalScale, vScale);
+	bcs.vInitialScale = vScale;
+	bcs.vFinalScale = vScale;
 	VEC_SET(bcs.vInitialColor, 1.0f, 1.0f, 1.0f);
 	VEC_SET(bcs.vFinalColor, 1.0f, 1.0f, 1.0f);
 	bcs.bUseUserColors = LTTRUE;
 
-	bcs.pFilename = modName;
-	bcs.pSkinReader = &(pInfo->blrSkins);
-	bcs.pRenderStyleReader = &(pInfo->blrRenderStyles);
-	bcs.dwFlags = FLAG_VISIBLE | FLAG_FOGDISABLE;// | FLAG_NOLIGHT;
+	bcs.pFilename = szModelName;
+	bcs.pSkinReader = pSkins;
+	bcs.pRenderStyleReader = pRenderStyles;
+	bcs.dwFlags = FLAG_VISIBLE | FLAG_FOGDISABLE;
 
 	bcs.nType = OT_MODEL;
 	bcs.fInitialAlpha = 0.99f;
@@ -550,21 +587,17 @@ CBaseScaleFX * CArcSector::CreateModel(SegmentType eSegType)
 	bcs.fMaxRotateVel = 1.0f;
 
 	CBaseScaleFX * pPiece = debug_new(CBaseScaleFX);
-	ASSERT(pPiece != LTNULL);
-
-	// andy, we can't set the model anim here because we don't have enough information
-	// so set it to anim 0 for now, and then let the calling code figure out which model to use
 	if (pPiece->Init(&bcs))
 	{
 		pPiece->CreateObject(g_pLTClient);
-		HOBJECT hObj = pPiece->GetObject();
-		if (hObj)
+		pPiece->SetMenuLayer(nLayer);
+		if (pPiece->GetObject())
 		{
 			g_pInterfaceMgr->AddInterfaceSFX(pPiece, IFX_WORLD);
 			return pPiece;
 		}
 	}
-	// Fail case.  Should only be reached if no object was created
+	g_pLTClient->CPrint("ArcCtrl: cannot create the model %s.", szModel);
 	debug_delete(pPiece);
 	return LTNULL;
 }
@@ -607,11 +640,7 @@ LTBOOL CArcCtrl::Render()
 	g_pDrawPrim->SetAlphaTestMode(DRAWPRIM_NOALPHATEST);
 	g_pDrawPrim->SetAlphaBlendMode(DRAWPRIM_BLEND_MOD_SRCALPHA);
 
-	// iterate through all ArcSectors and adjust their positions, draw programmer art
-	for (int i = 0; i < m_nNumSegments; i++)
-	{
-		m_SectorArray[i].Render(m_hObj, m_szSocketName);
-	}
+	PlaceSectors();
 
 	// Reduce animation time if needed
 	if (m_fAnimTime > 0.0f)
@@ -628,6 +657,18 @@ LTBOOL CArcCtrl::Render()
 			g_pDrawPrim->DrawPrim(m_pOutlinePrims, m_nOutlinePrims);
 	}
 	return LTTRUE;
+}
+
+// Put the pieces of each sector on the sockets of the associated model.
+void CArcCtrl::PlaceSectors()
+{
+	if (m_bHasChangedAppearance)
+		Build();
+
+	for (int i = 0; i < m_nNumSegments; i++)
+	{
+		m_SectorArray[i].Render(m_hObj, m_szSocketName);
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -649,6 +690,10 @@ LTBOOL CArcCtrl::Init()
 
 	m_fInnerRadius			= 100.0f;
 	m_fOuterRadius			= 200.0f;
+	m_BasePosition.x		= 320;
+	m_BasePosition.y		= 240;
+	m_fBaseInnerRadius		= m_fInnerRadius;
+	m_fBaseOuterRadius		= m_fOuterRadius;
 	m_fThreshold			= 0.0f;
 
 	m_nNumSegments			= 24;
@@ -695,16 +740,27 @@ LTBOOL CArcCtrl::Init(LTIntPt pos, float fInner, float fOuter, int nNumSegments)
 {
 	LTBOOL bResult = Init();
 
-	float sx = g_pInterfaceResMgr->GetXRatio();
-
-	m_Position.x = (int)((float)pos.x * sx);
-	m_Position.y = (int)((float)pos.y * g_pInterfaceResMgr->GetYRatio());
-
-	m_fInnerRadius = fInner * sx;
-	m_fOuterRadius = fOuter * sx;
+	m_BasePosition = pos;
+	m_fBaseInnerRadius = fInner;
+	m_fBaseOuterRadius = fOuter;
+	ApplyScreenLayout();
 	m_nNumSegments = nNumSegments;
 
 	return bResult;
+}
+
+// Build() makes the sectors again and loses their pieces. Only the outlines need it.
+void CArcCtrl::ApplyScreenLayout()
+{
+	float sx = Get4x3Scale();
+
+	m_Position.x = (int)To4x3ScreenX((float)m_BasePosition.x);
+	m_Position.y = (int)To4x3ScreenY((float)m_BasePosition.y);
+	m_fInnerRadius = m_fBaseInnerRadius * sx;
+	m_fOuterRadius = m_fBaseOuterRadius * sx;
+
+	if (m_bShowOutlines)
+		m_bHasChangedAppearance = LTTRUE;
 }
 
 // ----------------------------------------------------------------------- //
@@ -1513,6 +1569,46 @@ void CArcCtrl::Build()
 //				Return the corresponding angle in radians
 //
 // ----------------------------------------------------------------------- //
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CArcCtrl::HitArcEnd
+//
+//	PURPOSE:	Tell if the mouse is in the ring band just outside one end of
+//				a partial arc. The library rotation arrows are there.
+//
+// ----------------------------------------------------------------------- //
+
+ArcEnd CArcCtrl::HitArcEnd(int mx, int my, float fWidthDegrees)
+{
+	if (m_fArcStart == m_fArcEnd || m_fArcEnd - m_fArcStart >= 2.0f * MATH_PI)
+		return ARC_END_NONE;
+
+	float fInner = m_fInnerRadius - m_fThreshold;
+	float fOuter = m_fOuterRadius + m_fThreshold;
+	int dx = mx - m_Position.x;
+	int dy = my - m_Position.y;
+	float fDistSquared = (float)((dx * dx) + (dy * dy));
+	if (fDistSquared > fOuter * fOuter || fDistSquared < fInner * fInner)
+		return ARC_END_NONE;
+
+	float fAngle = VectorToAngle((float)dx, (float)-dy);
+	float fWidth = fWidthDegrees * DEG_TO_RAD;
+
+	float fBeforeStart = m_fArcStart - fAngle;
+	if (fBeforeStart < 0.0f)
+		fBeforeStart += 2.0f * MATH_PI;
+	if (fBeforeStart > 0.0f && fBeforeStart <= fWidth)
+		return ARC_END_START;
+
+	float fAfterEnd = fAngle - m_fArcEnd;
+	if (fAfterEnd < 0.0f)
+		fAfterEnd += 2.0f * MATH_PI;
+	if (fAfterEnd > 0.0f && fAfterEnd <= fWidth)
+		return ARC_END_END;
+
+	return ARC_END_NONE;
+}
 
 float CArcCtrl::VectorToAngle( float x, float y )
 {

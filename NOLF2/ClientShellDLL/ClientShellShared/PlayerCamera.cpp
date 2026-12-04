@@ -130,8 +130,13 @@ LTBOOL CPlayerCamera::Init(ILTClient* pClientDE)
 	g_vtCameraMoveUpTime.Init(pClientDE, "CameraMoveUpTime", NULL, 0.1f);
 	g_vtCameraMoveUpMinVel.Init(pClientDE, "CameraMoveUpMinVel", NULL, 140.0f);
 	g_vtCameraMaxYDifference.Init(pClientDE, "CameraMoveMaxYDiff", NULL, 30.0f);
+#ifdef _TRONBUILD
+	g_vtCameraClipDistance.Init(pClientDE, "CameraClipDist", NULL, 12.0f);
+	g_vtCameraCollisionObjScale.Init(pClientDE, "CameraCollisionObjScaleXZ", NULL, DEFAULT_COLLISION_MODEL_SCALE );
+#else
 	g_vtCameraClipDistance.Init(pClientDE, "CameraClipDist", NULL, 30.0f);
 	g_vtCameraCollisionObjScale.Init(pClientDE, "CameraCollisionObjScale", NULL, DEFAULT_COLLISION_MODEL_SCALE );
+#endif
 	g_vtCameraCollisionUseObject.Init(pClientDE, "CameraCollisionUseObject", NULL, 1.0f );
 
 	CreateCameraCollisionObject();

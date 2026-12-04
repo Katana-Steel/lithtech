@@ -106,7 +106,12 @@ void CInterfaceTimer::Draw()
 		m_pTimeStr = g_pFontManager->CreateFormattedPolyString(pFont, aBuffer);
 		m_pTimeStr->SetAlignmentH(CUI_HALIGN_CENTER);
 
+#ifdef _TRONBUILD
+		// Retail Tron has no timer color key and draws the text white.
+		m_nColor = argbWhite;
+#else
 		m_nColor = SET_ARGB( 0xFF, ( uint8 )vColor.x, ( uint8 )vColor.y, ( uint8 )vColor.z );
+#endif
  	}
  	else
  	{

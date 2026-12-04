@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenRatings.h"
 #include "ScreenSubroutines.h"
 #include "ScreenMgr.h"
@@ -110,7 +110,7 @@ void CScreenRatings::ClearScreen()
 //
 // ----------------------------------------------------------------------- //
 
-uint32 CScreenRatings::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenRatings::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -159,9 +159,7 @@ LTBOOL CScreenRatings::OnMouseMove(int x, int y)
 	m_SystemMemoryCtrl.OnMouseMove(x, y);
 	m_AdditiveCtrl.OnMouseMove(x, y);
 
-	m_pHotAdd = (ADDITIVE *)m_SystemMemoryCtrl.GetHotObject();
-	if (!m_pHotAdd)
-		m_pHotAdd = (ADDITIVE *)m_AdditiveCtrl.GetHotObject();
+	// CArcCtrl only reports subroutines, so no additive can be hot yet.
 
 	if (m_pHotAdd != pOldAdd)
 	{
@@ -217,6 +215,9 @@ void CScreenRatings::SetCursorMode(SubCursorMode eMode)
 
 	case CursorAdditiveDrop:
 		break;
+
+	default:
+		break;
 	}
 
 	m_eCursorMode = eMode;
@@ -227,6 +228,9 @@ void CScreenRatings::SetCursorMode(SubCursorMode eMode)
 		break;
 
 	case CursorAdditiveDrop:
+		break;
+
+	default:
 		break;
 	}
 }

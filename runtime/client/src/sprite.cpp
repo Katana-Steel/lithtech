@@ -50,6 +50,7 @@ Sprite* spr_Create(ILTStream *pStream)
 
 		// Allocate array for resource ID's
 		LT_MEM_TRACK_ALLOC(pAnim->m_Frames = (SpriteEntry*)dalloc(sizeof(SpriteEntry) * nFrames),LT_MEM_TYPE_SPRITE);
+		memset(pAnim->m_Frames, 0, sizeof(SpriteEntry) * nFrames);
 
 		// Record the name of the animation
 		LTStrCpy(pAnim->m_sName, "Untitled", sizeof(pAnim->m_sName));
@@ -80,7 +81,12 @@ Sprite* spr_Create(ILTStream *pStream)
 
 			ref.m_FileType = FILE_CLIENTFILE;
 			ref.m_pFilename = s;
-			pAnim->m_Frames[i].m_pTex = g_pClientMgr->AddSharedTexture(&ref);
+			SharedTexture *pTex = g_pClientMgr->AddSharedTexture(&ref);
+			// The sprite holds a reference, so ReleaseTextureHandle cannot free a frame
+			// that the sprite still draws. TagAndFreeTextures frees it after spr_Destroy.
+			if (pTex)
+				pTex->SetRefCount(pTex->GetRefCount() + 1);
+			pAnim->m_Frames[i].m_pTex = pTex;
 		}
 	}
 
@@ -115,6 +121,12 @@ void spr_Destroy(Sprite *pSprite)
 		{
 			if(pSprite->m_Anims[i].m_Frames)
             {
+				for (uint32 iFrame = 0; iFrame < pSprite->m_Anims[i].m_nFrames; ++iFrame)
+				{
+					SharedTexture *pTex = pSprite->m_Anims[i].m_Frames[iFrame].m_pTex;
+					if (pTex && pTex->GetRefCount() > 0)
+						pTex->SetRefCount(pTex->GetRefCount() - 1);
+				}
 				dfree(pSprite->m_Anims[i].m_Frames);
             }
 		}

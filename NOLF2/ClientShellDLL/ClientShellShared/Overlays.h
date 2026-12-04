@@ -30,6 +30,17 @@ enum eOverlayMask
 	OVM_ZOOM_IN,
 	OVM_ZOOM_OUT,
 
+#ifdef _TRONBUILD
+	// Retail Tron: [Overlay] 8..14 of LAYOUT.TXT. The zoom in and zoom out overlays of the LOL are
+	// OVM_ZOOM_IN and OVM_ZOOM_OUT.
+	OVM_LOL_LOOP,
+	OVM_TRIANGULATE_IN,
+	OVM_TRIANGULATE_OUT,
+	OVM_TRIANGULATE_LOOP,
+	OVM_TRIANGULATE_CORRUPT_IN,
+	OVM_TRIANGULATE_CORRUPT_OUT,
+	OVM_TRIANGULATE_CORRUPT_LOOP,
+#else
 	//cinematic overlays
 	OVM_CINEMATIC_1,
 	OVM_CINEMATIC_2,
@@ -40,6 +51,7 @@ enum eOverlayMask
 	OVM_CINEMATIC_7,
 	OVM_CINEMATIC_8,
 	OVM_CINEMATIC_9,
+#endif
 
 	NUM_OVERLAY_MASKS
 };

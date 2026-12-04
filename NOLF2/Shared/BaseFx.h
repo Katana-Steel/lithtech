@@ -183,9 +183,8 @@
 											}
 
 											CLIENTFX_CREATESTRUCT(const char *sName, uint32 dwFlags, const LTVector &vPos)
+											: CLIENTFX_CREATESTRUCT()
 											{
-												CLIENTFX_CREATESTRUCT();
-
 												LTStrCpy(m_sName, sName, sizeof(m_sName));
 												m_dwFlags    = dwFlags;
 												m_vPos       = LTVector{vPos};
@@ -193,9 +192,8 @@
 											}
 
 											CLIENTFX_CREATESTRUCT(const char *sName, uint32 dwFlags,const LTVector &vPos,const LTRotation &rRot)
+											: CLIENTFX_CREATESTRUCT()
 											{
-												CLIENTFX_CREATESTRUCT();
-
 												LTStrCpy(m_sName, sName, sizeof(m_sName));
 												m_dwFlags    = dwFlags;
 												m_vPos       = LTVector{vPos};
@@ -203,15 +201,15 @@
 											}
 
 											CLIENTFX_CREATESTRUCT(const char *sName, uint32 dwFlags, HOBJECT hParent)
+											: CLIENTFX_CREATESTRUCT()
 											{
-												CLIENTFX_CREATESTRUCT();
-
 												LTStrCpy(m_sName, sName, sizeof(m_sName));
 												m_dwFlags    = dwFlags;
 												m_hParent	 = hParent;
 											}
 
-		char								m_sName[32];
+		// The same size as the group name of the FX file. Tron has group names longer than 31 characters.
+		char								m_sName[128];
 		uint32								m_dwFlags;
 		LTVector							m_vPos;
 		LTRotation							m_rRot;
