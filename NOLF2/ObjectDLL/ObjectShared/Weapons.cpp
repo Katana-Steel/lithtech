@@ -1165,6 +1165,10 @@ void CWeapons::HandleProjectileMessage( HOBJECT hSender, ILTMessage_Read *pMsg )
 	switch ( nProjectileMsgType )
 	{
 		case MPROJ_RETURN:
+#ifdef _TRONBUILD
+		case MPROJ_STOP_CONTROL:
+		case MPROJ_PRANKSTER_DETONATE:
+#endif
 		case MPROJ_UPDATE_POINT_TARGET:
 		case MPROJ_UPDATE_OBJECT_TARGET:
 		case MPROJ_UPDATE_CONTROL_LINE:

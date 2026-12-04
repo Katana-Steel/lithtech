@@ -46,6 +46,64 @@ static bool IsUserFlagSet(HOBJECT hObj, uint32 dwTestFlags)
 	return !!(dwFlags & dwTestFlags);
 }
 
+// A fallback can be a hitbox. The user flags are on the character or the body that owns it.
+static HOBJECT GetUserFlagObject(HOBJECT hObj)
+{
+	CBodyFX* pBody = g_pGameClientShell->GetSFXMgr()->GetBodyFromHitBox(hObj);
+	if (pBody && pBody->GetServerObj())
+	{
+		return pBody->GetServerObj();
+	}
+
+	CCharacterFX* pCharacter = g_pGameClientShell->GetSFXMgr()->GetCharacterFromHitBox(hObj);
+	if (pCharacter && pCharacter->GetServerObj())
+	{
+		return pCharacter->GetServerObj();
+	}
+
+	return hObj;
+}
+
+#ifdef _TRONBUILD
+// Distance from vFrom to the point where the segment enters the box of hObj.
+static bool GetRayBoxEntry(const LTVector& vFrom, const LTVector& vTo, HOBJECT hObj, float& fDist)
+{
+	LTVector vPos, vDims;
+	g_pLTClient->GetObjectPos(hObj, &vPos);
+	g_pPhysicsLT->GetObjectDims(hObj, &vDims);
+
+	LTVector vDir = vTo - vFrom;
+	const float fLength = vDir.Mag();
+	if (fLength <= 0.0f)
+		return false;
+	vDir /= fLength;
+
+	float fNear = 0.0f;
+	float fFar = fLength;
+	for (int i = 0; i < 3; ++i)
+	{
+		const float fMin = vPos[i] - vDims[i];
+		const float fMax = vPos[i] + vDims[i];
+		if (fabsf(vDir[i]) < 1.0e-6f)
+		{
+			if (vFrom[i] < fMin || vFrom[i] > fMax)
+				return false;
+			continue;
+		}
+		float t0 = (fMin - vFrom[i]) / vDir[i];
+		float t1 = (fMax - vFrom[i]) / vDir[i];
+		if (t0 > t1)
+			std::swap(t0, t1);
+		fNear = LTMAX(fNear, t0);
+		fFar = LTMIN(fFar, t1);
+		if (fNear > fFar)
+			return false;
+	}
+	fDist = fNear;
+	return true;
+}
+#endif
+
 static void SetFallbackActivationObject(HOBJECT hObj, IntersectQuery* pQuery)
 {
 	if (!pQuery) 
@@ -78,7 +136,7 @@ static void SetFallbackActivationObject(HOBJECT hObj, IntersectQuery* pQuery)
 		// Don't set if my current target is activatable (doesn't matter
 		// if new one is activatable or not, we'll just keep the one we have)...
 
-		if ( !IsUserFlagSet(g_adFallbackActivationObject.m_hTarget, 
+		if ( !IsUserFlagSet(GetUserFlagObject(g_adFallbackActivationObject.m_hTarget),
 						    (USRFLG_CAN_ACTIVATE | USRFLG_CAN_SEARCH)) )
 		{
 			g_adFallbackActivationObject.m_hTarget = hObj;
@@ -95,6 +153,9 @@ CTargetMgr::CTargetMgr()
 	m_hTarget = NULL;
 	m_hLockedTarget = NULL;
 	m_fTargetRange = 10000.0f;
+#ifdef _TRONBUILD
+	m_fActivationRange = 100.0f;
+#endif
 	m_nTargetTeam = INVALID_TEAM;
 	m_szString[0] = 0;
 	m_szDebugString[0] = 0;
@@ -647,6 +708,15 @@ void CTargetMgr::CheckForIntersect(float &fDistAway)
 		{
 			bCanUseFallback = true;
 		}
+#ifdef _TRONBUILD
+		// A switch behind a large character hitbox, for example the m01-01 disc pickup, must win.
+		if (OT_WORLDMODEL == GetObjectType(m_ActivationData.m_hTarget) &&
+			IsUserFlagSet(m_ActivationData.m_hTarget, USRFLG_CAN_ACTIVATE) &&
+			fDistAway <= g_vtActivationDistance.GetFloat())
+		{
+			bCanUseFallback = false;
+		}
+#endif
 	}
 
 	if ( bCanUseFallback && g_adFallbackActivationObject.m_hTarget )
@@ -665,6 +735,20 @@ void CTargetMgr::CheckForIntersect(float &fDistAway)
 			m_hTarget = g_adFallbackActivationObject.m_hTarget;
 			m_ActivationData.m_hTarget = m_hTarget;
 		}
+
+#ifdef _TRONBUILD
+		// The filter takes a hitbox as a fallback when its center is within the activation
+		// range plus 35. Measure to the point where the ray enters the box, as for a direct hit.
+		// With the center, an AI behind a counter (MP01 in m02-01) is never in range.
+		float fBoxDist;
+		if (g_pGameClientShell->GetSFXMgr()->GetCharacterFromHitBox(g_adFallbackActivationObject.m_hTarget) &&
+			GetRayBoxEntry(IQuery.m_From, IQuery.m_To, g_adFallbackActivationObject.m_hTarget, fBoxDist))
+		{
+			LTVector vDir = IQuery.m_To - IQuery.m_From;
+			vDir.Normalize();
+			m_ActivationData.m_vIntersect = IQuery.m_From + vDir * fBoxDist;
+		}
+#endif
 
 		// Calculate how far away the object is...
 
@@ -786,6 +870,19 @@ static bool ActivateFilterFn(HOBJECT hTest, void *pUserData)
 	pCharacter = g_pGameClientShell->GetSFXMgr()->GetCharacterFromHitBox(hTest);
 	if (pCharacter)
 	{
+#ifdef _TRONBUILD
+		// Tron hitboxes can be much larger than the model. For example, the box of Byte
+		// covers the disc pedestal in m01-01. Within activation range an object behind the
+		// box must win, so the character is only a fallback there.
+		LTVector vHitBoxPos;
+		g_pLTClient->GetObjectPos(hTest, &vHitBoxPos);
+		IntersectQuery* pQuery = (IntersectQuery*)pUserData;
+		if (pQuery && (pQuery->m_From - vHitBoxPos).Mag() - 35.0f <= g_vtActivationDistance.GetFloat())
+		{
+			SetFallbackActivationObject(hTest, pQuery);
+			return false;
+		}
+#endif
 		if (pCharacter->IsUnconscious())
 		{
 			// Save character for later since it may overlap a higher priority object
@@ -1082,12 +1179,19 @@ bool CTargetMgr::IsTargetInRange()
 	{
 		return (m_fTargetRange <= g_vtReviveDistance.GetFloat());
 	}
+#ifndef _TRONBUILD
+	// Tron has no camera gadget. Its permission set 6 uses the same user flag.
 	else if( dwUserFlags & USRFLG_GADGET_CAMERA )
 	{
 		return (m_fTargetRange <= g_vtCamZoom1MaxDist.GetFloat());
 	}
+#endif
 
+#ifdef _TRONBUILD
+	return (m_fTargetRange <= m_fActivationRange);
+#else
 	return (m_fTargetRange <= g_vtActivationDistance.GetFloat());
+#endif
 }
 
 

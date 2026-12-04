@@ -48,6 +48,11 @@ class CEditable : public IAggregate
 {
 	public :
 
+#ifdef _TRONBUILD
+		// True if the trigger message with this first word goes to this aggregate.
+		static bool IsTriggerVerb(const char* szVerb);
+#endif
+
 		CEditable();
 		virtual ~CEditable();
 

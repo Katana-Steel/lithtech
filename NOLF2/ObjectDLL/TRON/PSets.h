@@ -10,6 +10,9 @@
 ;
 ****************************************************************************/
 
+#ifndef __PSETS_H__
+#define __PSETS_H__
+
 #define ADD_PSETS_PROP(group) \
 	PROP_DEFINEGROUP(PermissionSets, group) \
 	ADD_BOOLPROP_FLAG(Key1,0,group)\
@@ -21,7 +24,7 @@
 	ADD_BOOLPROP_FLAG(Key7,0,group)\
 	ADD_BOOLPROP_FLAG(Key8,0,group)
 
-uint8 MakePSetsByte(LTBOOL bPSets[8])
+inline uint8 MakePSetsByte(const bool bPSets[8])
 {
 	// Change em into a byte
 	uint8 byPSets = 0;
@@ -37,8 +40,7 @@ uint8 MakePSetsByte(LTBOOL bPSets[8])
 }
 
 #define HANDLE_READ_PSETS_PROPS(var) \
-	LTBOOL bPSets[8]; \
-	memset(bPSets,0,8*sizeof(LTBOOL)); \
+	bool bPSets[8] = {}; \
 	g_pLTServer->GetPropBool("Key1", &bPSets[0]); \
 	g_pLTServer->GetPropBool("Key2", &bPSets[1]); \
 	g_pLTServer->GetPropBool("Key3", &bPSets[2]); \
@@ -53,3 +55,5 @@ uint8 MakePSetsByte(LTBOOL bPSets[8])
 	uint32 dwFlags = pSets; \
 	dwFlags = dwFlags << 13; \
 	g_pCommonLT->SetObjectFlags(hObj, OFT_User, dwFlags, dwFlags);
+
+#endif // __PSETS_H__

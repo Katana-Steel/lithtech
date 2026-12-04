@@ -10,7 +10,8 @@ static void _SetNumProp(GenericProp *pProp, float val)
 	LTSNPrintF(pProp->m_String, sizeof(pProp->m_String), "%f", val);
 
 	pProp->m_Float = val;
-	pProp->m_Long = (uint32)val;
+	// A negative float to unsigned cast is undefined. On arm64 it gives 0, so a level value of -1 was lost.
+	pProp->m_Long = (val < 0.0f) ? (uint32)(int32)val : (uint32)val;
 	pProp->m_Bool = (val != 0.0f);
 }
 

@@ -8,6 +8,7 @@
 #include "GameClientShell.h"
 #include "ClientWeaponMgr.h"
 #include "PopupMgr.h"
+#include "ClientSoundMgr.h"
 
 
 namespace
@@ -24,6 +25,9 @@ CPopupText::CPopupText()
 	m_bVisible			= LTFALSE;
 	m_bUsePopupState	= true;
 	m_bWeaponsEnabled	= true;
+#ifdef _TRONBUILD
+	m_bShowImage		= false;
+#endif
 }
 
 
@@ -41,6 +45,13 @@ void CPopupText::Init(bool bUsePopupState/*=true*/)
 
 	m_Text.Create(" ",0,0,g_pInterfaceResMgr->GetFont(0),8,LTNULL);
 	m_Frame.Create(g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\frame.dtx"),200,320,LTTRUE);
+#ifdef _TRONBUILD
+	// Retail 1014dc6b creates the image as the frame. A NULL texture makes Create fail, and the
+	// image then draws as a 9-part frame with corners that do not scale.
+	if (!m_Image.Create(g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\frame.dtx"),200,320,LTTRUE))
+		g_pLTClient->CPrint("CPopupText: cannot create the image control. The note images draw as 9-part frames.");
+	m_bShowImage = false;
+#endif
 
 }
 
@@ -56,6 +67,10 @@ void CPopupText::Term()
 
 void CPopupText::Close()
 {
+#ifdef _TRONBUILD
+	if (m_bVisible)
+		g_pClientSoundMgr->PlayInterfaceSound("interface\\snd\\hidepopup.wav");
+#endif
 
 	m_bVisible = LTFALSE;
 
@@ -73,15 +88,61 @@ void CPopupText::Draw()
 	if (!m_bVisible) return;
 
 	m_Frame.Render();
+#ifdef _TRONBUILD
+	if (m_bShowImage)
+		m_Image.Render();
+	if (!m_ColorRuns.empty() && m_Text.GetString())
+		ApplyTextColorRuns(m_Text.GetString(), m_ColorRuns);
+#endif
 	m_Text.Render();
 
 }
 
 
+#ifdef _TRONBUILD
+void CPopupText::Show(uint32 nTextId, uint8 nPopupId, const char* pszImage)
+{
+	DisplayPopup(nPopupId, LTNULL, nTextId);
+
+	POPUP* pPopup = g_pPopupMgr->GetPopup(nPopupId);
+	if (!pPopup || !pszImage || !pszImage[0])
+		return;
+
+	HTEXTURE hImage = g_pInterfaceResMgr->GetTexture(pszImage);
+	if (!hImage)
+	{
+		g_pLTClient->CPrint("CPopupText: cannot load the image %s.", pszImage);
+		return;
+	}
+
+	LTIntPt pos((640 - pPopup->sSize.x) / 2 + pPopup->sImageOffset.x, (480 - pPopup->sSize.y) / 2 + pPopup->sImageOffset.y);
+	m_Image.SetFrame(hImage);
+	// Retail 1014df9b: without ImageSize, the image has the size of its texture.
+	uint32 nWidth = (uint32)pPopup->sImageSize.x;
+	uint32 nHeight = (uint32)pPopup->sImageSize.y;
+	if (pPopup->sImageSize.x <= 0 || pPopup->sImageSize.y <= 0)
+		g_pTexInterface->GetTextureDims(hImage, nWidth, nHeight);
+	m_Image.SetSize((uint16)nWidth, (uint16)nHeight);
+	m_Image.SetBasePos(pos);
+	m_Image.ApplyPosition(g_pInterfaceResMgr->GetYRatio(), g_pInterfaceResMgr->Get4x3Offset());
+	m_bShowImage = true;
+}
+#endif
+
 void CPopupText::DisplayPopup(uint8 nPopupId, char *pText, uint32 nTextId)
 {
 	POPUP* pPopup = g_pPopupMgr->GetPopup(nPopupId);
-	if (!pPopup) return;
+	if (!pPopup)
+	{
+#ifdef _TRONBUILD
+		g_pLTClient->CPrint("CPopupText: no PopupItem%d.", (int)nPopupId);
+#endif
+		return;
+	}
+#ifdef _TRONBUILD
+	m_bShowImage = false;
+	m_ColorRuns.clear();
+#endif
 
 	CUIFont *pFont = g_pInterfaceResMgr->GetFont(pPopup->nFont);
 	LTIntPt pos;
@@ -121,12 +182,17 @@ void CPopupText::DisplayPopup(uint8 nPopupId, char *pText, uint32 nTextId)
 		if (pBody)
 		{
 			++pBody;
-			m_Text.SetString(pBody);
 		}
 		else
 		{
-			m_Text.SetString(szString);
+			pBody = szString;
 		}
+#ifdef _TRONBUILD
+		// The Tron notes colour their text with <color r g b> tags.
+		m_Text.SetString(StripTextColorTags(pBody, m_ColorRuns).c_str());
+#else
+		m_Text.SetString(pBody);
+#endif
 	}
 
 	m_Text.SetFont(pFont,pPopup->nFontSize);
@@ -144,6 +210,9 @@ void CPopupText::DisplayPopup(uint8 nPopupId, char *pText, uint32 nTextId)
 	{
 		g_pInterfaceMgr->ChangeState(GS_POPUP);
 	}
+#ifdef _TRONBUILD
+	g_pClientSoundMgr->PlayInterfaceSound("interface\\snd\\showpopup.wav");
+#endif
 }
 
 

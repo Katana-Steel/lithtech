@@ -40,7 +40,11 @@
 LINKFROM_MODULE( ProjectileTypes );
 
 
+#ifdef _TRONBUILD
+#define DEFAULT_GRENADE_DAMPEN_PERCENT	1.0f
+#else
 #define DEFAULT_GRENADE_DAMPEN_PERCENT	0.35f
+#endif
 #define DEFAULT_GRENADE_MIN_VELOCITY	10.0f
 
 #define DEFAULT_TIMEBOMB_DEFUSETIME		5.0f
@@ -214,11 +218,16 @@ void CGrenade::HandleImpact(HOBJECT hObj)
 
 	if ( IsCharacter(hObj) || IsCharacterHitBox(hObj) || IsBody(hObj))
 	{
+#ifdef _TRONBUILD
+		Detonate(hObj);
+		return;
+#else
 		if( g_vtNetFriendlyFire.GetFloat() > 0.0f || !IsMyTeam( hObj ))
 		{
 			Detonate(hObj);
 			return;
 		}
+#endif
 	}
 
 
@@ -373,6 +382,144 @@ void CGrenade::HandleImpact(HOBJECT hObj)
 	m_cBounces++;
 }
 
+#ifdef _TRONBUILD
+
+static bool GrenadeDebug()
+{
+	static const bool s_bDebug = ( LTNULL != getenv( "LT_DEBUG_GRENADE" ));
+	return s_bDebug;
+}
+
+static char const* GrenadeObjectName( HOBJECT hObj )
+{
+	char const* pszName = hObj ? GetObjectName( hObj ) : LTNULL;
+	return pszName ? pszName : "none";
+}
+
+// Retail 0x1011cac0: the queue handler. The bounce reads the record, not the engine collision.
+bool CGrenade::HandleCollision( CollisionRecord const& rec )
+{
+	CollisionInfo cInfo = rec.cInfo;
+	SurfaceType eType = GetSurfaceType( cInfo );
+	if ( ST_SKY == eType || ST_INVISIBLE == eType )
+	{
+		return CProjectile::HandleCollision( rec );
+	}
+
+	HOBJECT hObj = rec.hObject;
+	if ( IsCharacter( hObj ) || IsCharacterHitBox( hObj ) || IsBody( hObj ))
+	{
+		if ( GrenadeDebug() )
+		{
+			g_pLTServer->CPrint( "LTGRENADE detonate obj=%s t=%.3f", GrenadeObjectName( hObj ), g_pLTServer->GetTime() );
+		}
+		// Retail detonates without the record collision.
+		CollisionRecord const* pRecord = m_pCollision;
+		m_pCollision = LTNULL;
+		Detonate( hObj );
+		m_pCollision = pRecord;
+		return true;
+	}
+
+	BounceFromRecord( rec );
+	return true;
+}
+
+void CGrenade::BounceFromRecord( CollisionRecord const& rec )
+{
+	if ( !g_vtGrenadeDampenPercent.IsInitted() )
+	{
+		g_vtGrenadeDampenPercent.Init( g_pLTServer, "GrenadeDampenPercent", LTNULL, DEFAULT_GRENADE_DAMPEN_PERCENT );
+	}
+	if ( !g_vtGrenadeMinVelMag.IsInitted() )
+	{
+		g_vtGrenadeMinVelMag.Init( g_pLTServer, "GrenadeMinVelMag", LTNULL, DEFAULT_GRENADE_MIN_VELOCITY );
+	}
+
+	HOBJECT hObj = rec.hObject;
+	LTVector vVel;
+	g_pPhysicsLT->GetVelocity( m_hObject, &vVel );
+
+	bool bEnteringLiquid = false;
+	uint16 code;
+	if ( g_pLTServer->GetContainerCode( hObj, &code ) && IsLiquid( (ContainerCode)code ))
+	{
+		bEnteringLiquid = true;
+	}
+
+	LTVector vBack = -rec.vLastVel;
+	const LTFLOAT fBackMag = vBack.Mag();
+	if ( fBackMag > 0.0f )
+	{
+		vBack /= fBackMag;
+	}
+	LTVector vPos = rec.iInfo.m_Point + vBack * ( m_vDims.y * 0.5f );
+	g_pLTServer->SetObjectPos( m_hObject, &vPos );
+
+	LTVector const& vNormal = rec.iInfo.m_Plane.m_Normal;
+	if ( !bEnteringLiquid )
+	{
+		vVel = rec.vLastVel - vNormal * ( 2.0f * rec.vLastVel.Dot( vNormal ));
+	}
+
+	LTFLOAT fDampenPercent = g_vtGrenadeDampenPercent.GetFloat();
+
+	IntersectInfo iInfo = rec.iInfo;
+	m_eLastHitSurface = GetSurfaceType( iInfo );
+	SURFACE* pSurf = g_pSurfaceMgr->GetSurface( m_eLastHitSurface );
+	if ( pSurf )
+	{
+		if ( ShouldPlayBounceSound( pSurf ))
+		{
+			uint32 dwFlags = PLAYSOUND_GETHANDLE | PLAYSOUND_TIME;
+			int nVolume = IsLiquid( m_eContainerCode ) ? 50 : 100;
+
+			LTVector vSndPos;
+			g_pLTServer->GetObjectPos( m_hObject, &vSndPos );
+
+			if ( m_hBounceSnd )
+			{
+				g_pLTServer->SoundMgr()->KillSound( m_hBounceSnd );
+				m_hBounceSnd = LTNULL;
+			}
+			else
+			{
+				g_pAIStimulusMgr->RegisterStimulus( kStim_EnemyDisturbanceSound, 1, m_hFiredFrom, m_hObject, vSndPos, pSurf->fGrenadeSndRadius );
+			}
+
+			m_hBounceSnd = g_pServerSoundMgr->PlaySoundFromPos( vSndPos, (char*)GetBounceSound( pSurf ),
+				pSurf->fGrenadeSndRadius, SOUNDPRIORITY_MISC_MEDIUM, dwFlags, nVolume );
+		}
+		fDampenPercent = 1.0f - pSurf->fHardness;
+	}
+	fDampenPercent = LTCLAMP( fDampenPercent, 0.0f, 1.0f );
+
+	const LTFLOAT fElasticity = ( m_pAmmoData && m_pAmmoData->pProjectileFX ) ? m_pAmmoData->pProjectileFX->fElasticity : 0.0f;
+	vVel *= 1.0f - fDampenPercent * fElasticity;
+
+	bool bRest = false;
+	if ( (LTFLOAT)sqrt( vVel.x * vVel.x + vVel.z * vVel.z ) < g_vtGrenadeMinVelMag.GetFloat() && vNormal.y > 0.75f )
+	{
+		bRest = true;
+		vVel.Init();
+		g_pCommonLT->SetObjectFlags( m_hObject, OFT_Flags, 0, FLAG_GRAVITY | FLAG_TOUCH_NOTIFY | FLAG_SOLID );
+		RotateToRest();
+	}
+
+	ResetRotationVel( &vVel, pSurf );
+	g_pPhysicsLT->SetVelocity( m_hObject, &vVel );
+	m_cBounces++;
+
+	if ( GrenadeDebug() )
+	{
+		g_pLTServer->CPrint( "LTGRENADE bounce obj=%s surf=%d n=(%.2f %.2f %.2f) pos=(%.0f %.0f %.0f) vel=(%.0f %.0f %.0f) rest=%d flight=%.3f t=%.3f",
+			GrenadeObjectName( hObj ), (int)m_eLastHitSurface, vNormal.x, vNormal.y, vNormal.z, vPos.x, vPos.y, vPos.z,
+			vVel.x, vVel.y, vVel.z, bRest ? 1 : 0, g_pLTServer->GetTime() - m_fStartTime, g_pLTServer->GetTime() );
+	}
+}
+
+#endif
+
 // ----------------------------------------------------------------------- //
 
 LTBOOL CGrenade::ShouldPlayBounceSound(SURFACE* pSurface)
@@ -422,6 +569,16 @@ void CGrenade::UpdateGrenade()
 
             LTRotation rRot(m_fPitch, m_fYaw, m_fRoll);
 			g_pLTServer->SetObjectRotation(m_hObject, &rRot);
+#ifdef _TRONBUILD
+			// Retail keeps the impact direction along the flight of a spinning grenade.
+			LTVector vVel;
+			g_pPhysicsLT->GetVelocity(m_hObject, &vVel);
+			if (vVel.MagSqr() > 0.0f)
+			{
+				m_vDir = vVel;
+				m_vDir.Normalize();
+			}
+#endif
 		}
 	}
 

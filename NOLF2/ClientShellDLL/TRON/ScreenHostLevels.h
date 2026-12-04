@@ -32,7 +32,7 @@ public:
 
 
 protected:
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
     LTBOOL  FillAvailList();
 	void	LoadMissionList();
 	void	MakeDefaultMissionList();

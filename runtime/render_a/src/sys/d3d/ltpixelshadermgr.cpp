@@ -28,14 +28,33 @@ bool LTPixelShaderImp::Init(ILTStream *pStream, bool bCompileShader)
 
 	memset(m_Constants, 0, sizeof(m_Constants));
 
-	// The old LithTech pixel shader format is no longer supported.
 	uint32 nTag;
 	*pStream >> nTag;
 	if (nTag == MAKEFOURCC('L', 'T', 'P', 'S'))
 	{
-		// not supported
-		assert(!"LithTech pixel shader files are no longer supported. You must use DX9 pixel shader files!");
-		return false;
+		// The LTPS header is the tag, a version and the size of the byte code that follows.
+		// The byte code is assembled ps.1.x code, which D3D9 also accepts.
+		uint32 nVersion = 0, nSize = 0;
+		*pStream >> nVersion >> nSize;
+		if (bCompileShader || nVersion != 1 || nSize == 0 || nSize + 12 > pStream->GetLen())
+		{
+			dsi_ConsolePrint("LTPixelShader: unsupported LTPS shader (version %u, size %u)", nVersion, nSize);
+			return false;
+		}
+
+		m_ByteCodeSize = nSize;
+		LT_MEM_TRACK_ALLOC(m_pByteCode = new uint8[m_ByteCodeSize + 4], LT_MEM_TYPE_RENDER_SHADER);
+		if (m_pByteCode == NULL)
+		{
+			Term();
+			return false;
+		}
+		memset(m_pByteCode, 0, m_ByteCodeSize + 4);
+		if (pStream->Read(m_pByteCode, m_ByteCodeSize) != LT_OK)
+		{
+			Term();
+			return false;
+		}
 	}
 	else
 	{

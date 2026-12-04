@@ -61,7 +61,12 @@ struct PROJECTILECLASSDATA
     virtual LTBOOL   Init(CButeMgr & buteMgr, char* aTagName);
 	virtual void	Cache(CFXButeMgr* pFXButeMgr) {}
 
+#ifdef _TRONBUILD
+	// Retail Tron names are longer, for example "PlayerBallLauncherCorrupticDimsClassData".
+	char	szName[64];
+#else
 	char	szName[FXBMGR_MAX_NAME_LENGTH];
+#endif
 };
 
 typedef CTList<PROJECTILECLASSDATA*> ProjClassDataList;
@@ -240,6 +245,28 @@ struct DISCCLASSDATA : public PROJECTILECLASSDATA
 	// so that the code doesn't have to special case specific
 	// weapons.  Luckily, this is set automatically.
 	bool			bClusterDiscInfo;
+
+#ifdef _TRONBUILD
+	// Retail disc deflection after a blocked hit.
+	char			szDeflectAttachedFXName[ FXBMGR_MAX_NAME_LENGTH ];
+	char			szDeadlyDeflectAttachedFXName[ FXBMGR_MAX_NAME_LENGTH ];
+	char			szDeadlyDeflectSmiteFXName[ FXBMGR_MAX_NAME_LENGTH ];
+	float			fDeflectTotalTime;
+	float			fMPDeflectTotalTime;
+	// Homing disc: the largest angle from the velocity to the target (radians), and
+	// the flight time after the target is lost.
+	float			fTargetAngleTrackThreshold;
+	float			fLostTargetFlightTime;
+	bool			bReturnToOwner;
+	// Retail effect when a disc that does not return goes away in flight.
+	char			szDestroyedInFlightFXName[ FXBMGR_MAX_NAME_LENGTH ];
+	char			szDeadlyBlockedPVFXName[ FXBMGR_MAX_NAME_LENGTH ];
+	// Retail magnetic homing: the pull of a character on the disc. The angle is in radians.
+	float			fMagneticRadius;
+	float			fMagneticMiddleInfluence;
+	float			fMagneticEdgeInfluence;
+	float			fMagneticAngleMax;
+#endif
 };
 
 struct CLUSTERDISCCLASSDATA : public DISCCLASSDATA
@@ -276,6 +303,11 @@ struct CLUSTERDISCCLASSDATA : public DISCCLASSDATA
 	int				nShardsTotalPerturbMin;
 	int				nShardsTotalPerturbMax;
 	int				nShardsTotalPerturbSurge;
+
+#ifdef _TRONBUILD
+	// Retail InitialExplosionSuppressTime: without a hit object, the disc bursts only after this time of flight.
+	float			fInitialExplosionSuppressTime;
+#endif
 };
 
 struct CLUSTERAUTOBURSTDISCCLASSDATA : public CLUSTERDISCCLASSDATA
@@ -288,6 +320,63 @@ struct CLUSTERAUTOBURSTDISCCLASSDATA : public CLUSTERDISCCLASSDATA
 	float			fMinBurstDistance;
 	float			fMaxBurstDistance;
 };
+
+#ifdef _TRONBUILD
+// Retail [BALLCLASSDATA<n>] records: the ball grenade of the Z-Lots and of the player.
+struct BALLCLASSDATA : public PROJECTILECLASSDATA
+{
+	BALLCLASSDATA();
+	virtual ~BALLCLASSDATA() {}
+
+	LTBOOL	Init( CButeMgr &buteMgr, char *aTagName );
+
+	LTFLOAT	fMinThrowTime;
+	LTFLOAT	fMaxThrowTime;
+	LTFLOAT	fMinThrowVelocity;
+	LTFLOAT	fMaxThrowVelocity;
+	LTFLOAT	fProximityThreshold;
+	LTFLOAT	fProximitySecondsToArm;
+	LTFLOAT	fProximityDistance;
+	char	szProximityBombEffectName[ FXBMGR_MAX_NAME_LENGTH ];
+	LTFLOAT	fRandomAngleAdjust;
+};
+
+// Retail [PRANKSTERCLASSDATA<n>] records: the Prankster Bit (retail reader 0x1014601c).
+struct PRANKSTERCLASSDATA : public PROJECTILECLASSDATA
+{
+	PRANKSTERCLASSDATA();
+	virtual ~PRANKSTERCLASSDATA() {}
+
+	LTBOOL	Init( CButeMgr &buteMgr, char *aTagName );
+
+	char	szEliminateTargetsFX[ FXBMGR_MAX_NAME_LENGTH ];
+	LTFLOAT	fTimeToAcquireTargets;
+	LTFLOAT	fTimeVictimStasis;
+	LTFLOAT	fTimeVictimStasisRange;
+	LTFLOAT	fMaxDistance;
+	int		nMaxTargets;
+	LTFLOAT	fBaseVelocity;
+	LTFLOAT	fVelocityRange;
+	LTFLOAT	fDeathRadius;
+};
+
+// Retail [CorrupticDimsClassData<n>] records: the wobbly projectiles of the ball launcher,
+// the drunken dims and the corruptic dims.
+struct CORRUPTICDIMSCLASSDATA : public PROJECTILECLASSDATA
+{
+	CORRUPTICDIMSCLASSDATA();
+	virtual ~CORRUPTICDIMSCLASSDATA() {}
+
+	LTBOOL	Init( CButeMgr &buteMgr, char *aTagName );
+
+	LTFLOAT	fRandomness;
+	LTFLOAT	fRandomnessRampUpTime;
+	LTFLOAT	fHorizontalFactor;
+	LTFLOAT	fVerticalFactor;
+	bool	bHoming;
+	LTFLOAT	fTurnRate;
+};
+#endif
 
 struct PROJECTILEFX
 {
@@ -336,6 +425,10 @@ struct PROJECTILEFX
 	LTFLOAT     fFireOffset;
 	LTFLOAT     fLifeTime;
 	LTFLOAT     fGravityOverride;
+#ifdef _TRONBUILD
+	// Retail ProjectileFX +0x1f0: the grenade bounce multiplies the surface dampen by it.
+	LTFLOAT     fElasticity;
+#endif
 	int         nFlags;
 	LTVector    vLightColor;
 	int         nLightRadius;
@@ -446,6 +539,15 @@ struct FIREFX
 
 	int			nFlags;
     LTVector    vShellScale;
+
+#ifdef _TRONBUILD
+	enum { kMaxOldStyleBeams = 3 };
+
+	void		InitOldStyleBeams(CButeMgr & buteMgr, const char* aTagName, CFXButeMgr & fxButeMgr);
+
+	int			nNumOldStyleBeams;
+	BEAMFX*		apOldStyleBeams[kMaxOldStyleBeams];
+#endif
 };
 
 typedef CTList<FIREFX*> FireFXList;

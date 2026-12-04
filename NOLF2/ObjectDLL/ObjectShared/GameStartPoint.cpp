@@ -36,6 +36,9 @@ BEGIN_CLASS(GameStartPoint)
 	ADD_STRINGPROP_FLAG(Team, "NoTeam", PF_STATICLIST)
 	ADD_BOOLPROP_FLAG( StartPoint, true, 0 )
 	ADD_BOOLPROP_FLAG( SpawnPoint, true, 0 )
+#ifdef _TRONBUILD
+	ADD_STRINGPROP_FLAG(GameType, "Single", 0)
+#endif
 END_CLASS_DEFAULT_FLAGS_PLUGIN(GameStartPoint, GameBase, NULL, NULL, CF_ALWAYSLOAD, CGameStartPointPlugin)
 #pragma force_active off
 
@@ -193,6 +196,13 @@ LTBOOL GameStartPoint::ReadProp(ObjectCreateStruct *pData)
             m_hstrName = g_pLTServer->CreateString(genProp.m_String);
 		}
 	}
+
+#ifdef _TRONBUILD
+	if (g_pLTServer->GetPropGeneric("GameType", &genProp) == LT_OK)
+	{
+		m_sGameType = genProp.m_String;
+	}
+#endif
 
     if (g_pLTServer->GetPropGeneric("Command", &genProp) == LT_OK)
 	{

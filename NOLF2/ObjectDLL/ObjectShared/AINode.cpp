@@ -1340,6 +1340,16 @@ void AINodeUseObject::ReadProp(ObjectCreateStruct* pocs)
 						g_pAINodeMgr->AddNode(eNodeType, this);
 					}
 				}
+#ifdef _TRONBUILD
+				for(uint32 iNodeType = kNode_BeginTronUseObject + 1; iNodeType < kNode_EndTronUseObject; ++iNodeType)
+				{
+					EnumAINodeType eNodeType = (EnumAINodeType)iNodeType;
+					if( pSmartObject->mapCmds.find( eNodeType ) != pSmartObject->mapCmds.end() )
+					{
+						g_pAINodeMgr->AddNode(eNodeType, this);
+					}
+				}
+#endif
 			}
 		}
 	}
@@ -1370,6 +1380,8 @@ void AINodeUseObject::Init()
 		AIChildModelInfo& aiChildModelInfo = *hold_itr;
 		if(g_pModelLT->CacheModelDB(aiChildModelInfo.sFilename.c_str( ), aiChildModelInfo.hmodeldb ) != LT_OK )
 		{
+			g_pLTServer->CPrint("SmartObject %s: cannot load the animation file %s. AIs that use it lack its animations.",
+				pSmartObject->szName, aiChildModelInfo.sFilename.c_str( ));
 			pSmartObject->addchildmodels.erase(hold_itr);
 			AIASSERT2(0, m_hObject, "SmartObject %s Could not load file %s ", pSmartObject->szName, aiChildModelInfo.sFilename.c_str( ));
 		}
@@ -1587,10 +1599,19 @@ void AINodeUseObject::ApplyChildModels( HOBJECT hObj )
 		
 	// go through the requested childmodels. If some of them cannot be loaded
 	// then remove them from the list.
+#ifdef _TRONBUILD
+	CCharacter* pCharacter = dynamic_cast<CCharacter*>(g_pLTServer->HandleToObject(hObj));
+#endif
 	for( itr = pSmartObject->addchildmodels.begin() ;
 		 itr != pSmartObject->addchildmodels.end() ;
 		 itr++	)
 	{
+#ifdef _TRONBUILD
+			if( (*itr).nSkeleton >= 0 && ( !pCharacter || (*itr).nSkeleton != (int32)pCharacter->GetModelSkeleton() ) )
+			{
+				continue;
+			}
+#endif
 			g_pModelLT->AddChildModelDB( hObj, (*itr).hmodeldb);
 	}			
 }

@@ -153,6 +153,14 @@ class CInterfaceMgr
 			m_bHideHUDInPopup = bHideHUD;
 			m_PopupText.Show(pText, nPopupId);
 		}
+#ifdef _TRONBUILD
+		void	ShowPopup(uint32 nTextId, uint8 nPopupId, const char* pszImage, bool bHideHUD)
+		{
+			m_bHideHUDInPopup = bHideHUD;
+			m_PopupText.Show(nTextId, nPopupId, pszImage);
+		}
+		bool	IsPopupVisible() { return m_PopupText.IsVisible(); }
+#endif
 		void	ClosePopup() { m_PopupText.Close(); }
 
 		// Check if we're in one of the "in game" states.
@@ -166,6 +174,9 @@ class CInterfaceMgr
 			m_fTotalFadeTime = fFadeTime;
 			m_bFadeIn = LTTRUE;
 		}
+#ifdef _TRONBUILD
+		void    StartScreenFadeOut(LTFLOAT fFadeTime);
+#else
         void    StartScreenFadeOut(LTFLOAT fFadeTime)
 		{
 			m_bFadeInitialized = LTFALSE;
@@ -173,6 +184,7 @@ class CInterfaceMgr
 			m_fTotalFadeTime = fFadeTime;
 			m_bFadeIn = LTFALSE;
 		}
+#endif
 
 		void	ForceScreenFadeIn(LTFLOAT fFadeTime)
 		{
@@ -214,6 +226,12 @@ class CInterfaceMgr
 		void OnRButtonDblClick(int x, int y);
 		void OnMouseMove(int x, int y);
 		void OnChar(unsigned char c);
+#ifdef _TRONBUILD
+		// A Tron dialog over the game. While it is open, it takes the mouse.
+		virtual bool	IsGameDialogOpen() const { return false; }
+		virtual void	OnGameDialogMouse(int x, int y, bool bClick) {}
+		virtual void	DrawGameDialog() {}
+#endif
 
         LTBOOL   PreUpdate();
         LTBOOL   Update();
@@ -314,6 +332,7 @@ class CInterfaceMgr
 	    void		ShowMessageBox(int nStringID, MBCreate* pCreate, uint8 nFontSize = 0, LTBOOL bDefaultReturn = LTTRUE);
 	    void		ShowMessageBox(const char *pString, MBCreate* pCreate, uint8 nFontSize = 0, LTBOOL bDefaultReturn = LTTRUE);
 	    void		CloseMessageBox(LTBOOL bReturn);
+		LTBOOL		IsMessageBoxVisible() { return m_MessageBox.IsVisible(); }
 
 
 		void		ViewOptions();
@@ -362,7 +381,12 @@ class CInterfaceMgr
 
 		void	UpdateClientList();
 
+#ifdef _TRONBUILD
+		// With bAlwaysShown, the FX stays on the cursor also while the mouse is still, as retail CSHELL.DLL.
+		void	SetMouseFX(char* pFXName, bool bAlwaysShown = false);
+#else
 		void	SetMouseFX(char* pFXName);
+#endif
 		void	SetSelectFX(char* pFXName);
 		void	ShowMouseFX();
 		void	ShowSelectFX(const LTIntPt &pos);
@@ -388,6 +412,20 @@ class CInterfaceMgr
 
 		// Called when a new game is started.
 		bool	StartingNewGame( );
+
+#ifdef _TRONBUILD
+		// The Credits item of the retail main menu.
+		void	StartMenuCredits() { m_Credits.Init(CM_CREDITS); }
+#endif
+		// Retail Tron: the screens get no input while the credits of the main menu run.
+		bool	MenuCreditsActive()
+		{
+#ifdef _TRONBUILD
+			return m_eGameState == GS_SCREEN && m_Credits.IsInited();
+#else
+			return false;
+#endif
+		}
 
 	protected:
 		CWeaponChooser	m_WeaponChooser;		// Next/previous weapon interface
@@ -481,6 +519,9 @@ class CInterfaceMgr
 		CLIENTFX_LINK		m_MouseFX;
 		CLIENTFX_LINK		m_SelectFX;
 		char				m_szMouseFXName[128];
+#ifdef _TRONBUILD
+		bool				m_bMouseFXAlwaysShown;
+#endif
 		char				m_szSelectFXName[128];
 		CClientFXMgr		m_InterfaceFXMgr;
 

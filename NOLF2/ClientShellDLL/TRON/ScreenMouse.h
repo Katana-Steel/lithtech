@@ -26,14 +26,16 @@ public:
 
 	// Build the screen
     LTBOOL   Build();
+	void	GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen);
     void OnFocus(LTBOOL bFocus);
 
 protected:
 	void	ClearBindings();
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
 
 
     LTBOOL	m_bInvertY;
+    LTBOOL	m_bInvertLCMouse;
     LTBOOL	m_bMouseLook;
 	int		m_nInputRate;
 	int		m_nSensitivity;

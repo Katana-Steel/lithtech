@@ -102,6 +102,16 @@ Used for: Models and Animation.
 
 /*!
 \param hObj     Model instance handle.
+\param hSocket  Socket handle.
+\param hNode    return parameter, the node that the socket is attached to.
+\return \b LT_OK, \b LT_INVALIDPARAM, \b LT_NOTINITIALIZED or \b LT_NOTFOUND.
+
+Used for: Models.
+*/
+    virtual LTRESULT GetSocketNode(HOBJECT hObj, HMODELSOCKET hSocket, HMODELNODE &hNode);
+
+/*!
+\param hObj     Model instance handle.
 \param hSocket  Socket instance handle.
 \param transform  Transform
 \param bWorldSpace What space the transform is in in relation to parent, true is in world space, false the transform
