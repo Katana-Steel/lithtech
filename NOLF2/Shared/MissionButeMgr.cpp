@@ -143,6 +143,19 @@ LEVEL* CMissionButeMgr::GetLevel( int nMissionId, int nLevelId )
 //
 // ----------------------------------------------------------------------- //
 
+// A world name can use '/' (for example "+runworld worlds/retailsingleplayer/m01-01" or a
+// path that the port builds) or '\\' (the mission attributes).
+static char const* StripLevelPath(char const* pLevel)
+{
+	char const* pLast = LTNULL;
+	for (char const* p = pLevel; *p; ++p)
+	{
+		if (*p == '\\' || *p == '/')
+			pLast = p;
+	}
+	return pLast ? pLast + 1 : pLevel;
+}
+
 bool CMissionButeMgr::IsMissionLevel(char const* pWorldFile, int & nMissionId, int & nLevel)
 {
 	if (!pWorldFile) 
@@ -150,12 +163,7 @@ bool CMissionButeMgr::IsMissionLevel(char const* pWorldFile, int & nMissionId, i
 
 
 	//strip path (if there is one) from world name
-	char const* pTmp = strrchr(pWorldFile,'\\');
-	if (pTmp)
-	{
-		pTmp++;
-		pWorldFile = pTmp;
-	}
+	pWorldFile = StripLevelPath(pWorldFile);
 
 	MissionList::iterator it = m_MissionList.begin( );
 	for( ; it != m_MissionList.end( ); it++)
@@ -168,15 +176,7 @@ bool CMissionButeMgr::IsMissionLevel(char const* pWorldFile, int & nMissionId, i
 		{
 
 			//strip path (if there is one) from each levels name
-			char const* pTmp = strrchr(pMission->aLevels[i].szLevel,'\\');
-			if (pTmp)
-			{
-				pTmp++;
-			}
-			else
-			{
-				pTmp = pMission->aLevels[i].szLevel;
-			}
+			char const* pTmp = StripLevelPath(pMission->aLevels[i].szLevel);
 
 			if (stricmp( pTmp, pWorldFile ) == 0)
 			{

@@ -26,6 +26,9 @@
 #include "MsgIDs.h"
 #include "VersionMgr.h"
 #include <algorithm>
+#ifdef __LINUX
+#include <filesystem>
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -154,7 +157,8 @@ void SaveDisplaySettings()
 									"GammaG",
 									"GammaB",
 									"FOV",
-									"Windowed"
+									"Windowed",
+									"BorderlessFullscreen"
 								};
 
 	uint32 nNumVals = sizeof(pszValsToSave) / sizeof(pszValsToSave[0]);
@@ -1067,6 +1071,20 @@ void CUserProfile::ImplementMusicVolume()
 	g_pGameClientShell->GetMusic()->SetMenuVolume(m_nMusicVolume);
 }
 
+void ApplyWindowMode()
+{
+	typedef void (*ApplyWindowModeFn)();
+	ApplyWindowModeFn pfnApply = LTNULL;
+	if (g_pLTClient->GetEngineHook("apply_window_mode", (void**)&pfnApply) == LT_OK && pfnApply)
+	{
+		pfnApply();
+	}
+	else
+	{
+		g_pLTClient->CPrint("ApplyWindowMode: the engine has no apply_window_mode hook. The window mode does not change.");
+	}
+}
+
 void CUserProfile::ApplyDisplay()
 {
 	LTBOOL previousWindowed = GetConsoleInt("Windowed", 1);
@@ -1105,7 +1123,7 @@ void CUserProfile::ApplyDisplay()
 		}
 
 
-		if ((pMode && bWindowedModeChanged) || (pMode && !IsRendererEqual(pMode, &currentMode)))
+		if (pMode && !IsRendererEqual(pMode, &currentMode))
 		{
 			//switch renderers
 			g_pInterfaceResMgr->DrawMessage(IDS_REINITIALIZING_RENDERER);
@@ -1118,11 +1136,11 @@ void CUserProfile::ApplyDisplay()
 //				g_pLTClient->CPrint("CUserProfile::ApplyDisplay() : cancel restart because of mode change");
 			bRestart = false;
 
-			SDL_Window* window;
-			if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
-			{
-				SDL_SetWindowFullscreen(window, m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
-			}
+		}
+		// The engine sets the window mode again after a new render mode. A change of Windowed alone needs no new render mode.
+		if (bWindowedModeChanged)
+		{
+			ApplyWindowMode();
 		}
 
 		// Free the linked list of render modes
@@ -1704,6 +1722,18 @@ void CProfileMgr::GetProfileList(StringSet& profileList)
 		while(_findnext(hFile, &file) == 0);
 	}
 	_findclose(hFile);
+#else
+	std::error_code ec;
+	for (const auto& entry : std::filesystem::directory_iterator(PROFILE_DIR, ec))
+	{
+		std::string name = entry.path().filename().string();
+		size_t nExtLen = strlen(PROFILE_EXT);
+		if (entry.is_regular_file(ec) && name.size() > nExtLen &&
+			stricmp(name.c_str() + name.size() - nExtLen, PROFILE_EXT) == 0)
+		{
+			profileList.insert(name.substr(0, name.find('.')));
+		}
+	}
 #endif // __LINUX
 }
 
@@ -1839,8 +1869,13 @@ void CProfileMgr::RenameProfile(const std::string& oldName,const std::string& ne
 
 	char oldDir[128];
 	char newDir[128];
+#ifdef __LINUX
+	snprintf(oldDir,sizeof(oldDir),"%s/%s",SAVE_DIR,oldName.c_str());
+	snprintf(newDir,sizeof(newDir),"%s/%s",SAVE_DIR,newName.c_str());
+#else
 	sprintf(oldDir,"%s\\%s",SAVE_DIR,oldName.c_str());
 	sprintf(newDir,"%s\\%s",SAVE_DIR,newName.c_str());
+#endif
 	rename(oldDir,newDir);
 
 	if (bIsCurrent)

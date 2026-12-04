@@ -135,6 +135,9 @@ public:
 
 
 
+// Applies the Windowed and BorderlessFullscreen console variables to the game window.
+void ApplyWindowMode();
+
 class CUserProfile
 {
 public:

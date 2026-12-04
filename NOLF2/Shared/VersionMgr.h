@@ -69,6 +69,7 @@ class CVersionMgr
 		TSaveVersion	GetCurrentSaveVersion( ) const;
 
 		void			SetLGFlags( uint8 nLGFlags ) { m_nLastLGFlags = nLGFlags; }
+		uint8			GetLGFlags( ) const { return m_nLastLGFlags; }
 
 	protected :
 		CRegMgr	m_regMgr;

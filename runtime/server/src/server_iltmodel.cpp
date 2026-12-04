@@ -154,6 +154,11 @@ LTRESULT CLTModelServer::SetPieceHideStatus(HOBJECT pObj, HMODELPIECE hPiece, bo
 
     // ILTModel does most of the work.
     dResult = ILTModel::SetPieceHideStatus(pObj, hPiece, bHidden);
+    if (dResult == LT_OK)
+    {
+        // The clients get the hidden pieces with the attachments.
+        SetObjectChangeFlags(pObj, CF_ATTACHMENTS);
+    }
     return dResult;
 }
 

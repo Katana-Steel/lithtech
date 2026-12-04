@@ -193,7 +193,8 @@ int CSoundButeMgr::GetSoundSetFromName(const char *szName) const
 	int i;
 	for (i = 0; i < m_nNumSoundButes; i++)
 	{
-		if (!strcmp(szName, m_pSoundFiles[i].m_szName))
+		// The Windows index table compares names without case. The data needs it, for example "CycleTurn" for [cycleturn].
+		if (!stricmp(szName, m_pSoundFiles[i].m_szName))
 		{
 			return i;
 		}
