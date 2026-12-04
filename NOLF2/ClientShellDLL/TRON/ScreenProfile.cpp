@@ -1,7 +1,7 @@
 // ScreenProfile.cpp: implementation of the CScreenProfile class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenProfile.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
@@ -9,7 +9,7 @@
 #include "NetDefs.h"
 
 #include "GameClientShell.h"
-#include "profileMgr.h"
+#include "ProfileMgr.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -25,25 +25,25 @@ namespace
 	{
 		CScreenProfile *pThisScreen = (CScreenProfile *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_PROFILE);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_DELETE);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_DELETE);
 	}
 	void CreateCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenProfile *pThisScreen = (CScreenProfile *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_PROFILE);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_CREATE);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_CREATE);
 	}
 	void LoadCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenProfile *pThisScreen = (CScreenProfile *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_PROFILE);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_LOAD);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_LOAD);
 	}
 	void EditCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenProfile *pThisScreen = (CScreenProfile *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_PROFILE);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_EDIT,(uint32)pData,0);
+			pThisScreen->SendCommand(CMD_EDIT,(uintptr_t)pData,0);
 	};
 
 	int kDlgHt = 240;
@@ -86,11 +86,20 @@ LTBOOL CScreenProfile::Build()
 
 
 
+	LTIntPt dlgSize = g_pLayoutMgr->GetScreenCustomPoint((eScreenID)m_nScreenID,"DialogSize");
+	if (dlgSize.x > 0 && dlgSize.y > 0)
+	{
+		kDlgWd = dlgSize.x;
+		kDlgHt = dlgSize.y;
+	}
+	else
+		g_pLTClient->CPrint("ScreenProfile: the layout has no DialogSize. The dialog is %dx%d.", kDlgWd, kDlgHt);
+
 	char szBack[128] = "";
 	g_pLayoutMgr->GetDialogFrame(szBack,sizeof(szBack));
 
 	m_pDlg = debug_new(CLTGUIWindow);
-	m_pDlg->Create(g_pInterfaceResMgr->GetTexture(szBack),kDlgHt,kDlgWd);
+	m_pDlg->Create(g_pInterfaceResMgr->GetTexture(szBack),kDlgWd,kDlgHt);
 
 	LTIntPt tmp(8,8);
 
@@ -100,9 +109,13 @@ LTBOOL CScreenProfile::Build()
 	tmp.y += 24;
 
 	
-	// Make a list controller
+	CLTGUITextCtrl *pCancel = CreateTextItem(IDS_CANCEL, CMD_CANCEL, LTNULL);
+	pCancel->SetScale(1.0f);
+	LTIntPt cancelPos((kDlgWd - pCancel->GetWidth()) / 2, (kDlgHt - pCancel->GetHeight()) - 8);
+
+	// The list must end above Cancel. If they overlap, the list takes the clicks on Cancel.
 	m_pListCtrl = debug_new(CLTGUIListCtrl);
-    if (m_pListCtrl->Create(kDlgHt-64))
+    if (m_pListCtrl->Create(cancelPos.y - 8 - tmp.y))
 	{
 		HTEXTURE hUp = g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\arrowup.dtx");
 		HTEXTURE hUpH = g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\arrowup_h.dtx");
@@ -116,18 +129,14 @@ LTBOOL CScreenProfile::Build()
 
 	}
 
-	pCtrl = CreateTextItem(IDS_CANCEL, CMD_CANCEL, LTNULL);
-	pCtrl->SetScale(1.0f);
-	tmp.x = (kDlgWd - pCtrl->GetWidth()) / 2;
-	tmp.y = (kDlgHt - pCtrl->GetHeight()) - 8;
-	m_pDlg->AddControl(pCtrl, tmp);
+	m_pDlg->AddControl(pCancel, cancelPos);
 
-	pos.x = 320 - m_pDlg->GetWidth() / 2;
-	pos.x = 240 - m_pDlg->GetHeight() / 2;
+	pos.x = 320 - m_pDlg->GetBaseWidth() / 2;
+	pos.y = 240 - m_pDlg->GetBaseHeight() / 2;
 
 
 	m_pDlg->SetBasePos(pos);
-	m_pDlg->SetScale(g_pInterfaceResMgr->GetXRatio());
+	m_pDlg->SetScale(g_pInterfaceResMgr->GetYRatio());
 	m_pDlg->Show(LTFALSE);
 
 	m_pDlg->SetSelection(1);
@@ -140,7 +149,7 @@ LTBOOL CScreenProfile::Build()
 	return CBaseScreen::Build();
 }
 
-uint32 CScreenProfile::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenProfile::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch (dwCommand)
 	{
@@ -366,7 +375,7 @@ void CScreenProfile::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 						MBCreate mb;
 						mb.eType = LTMB_YESNO;
 						mb.pFn = LoadCallBack,
-						mb.pData = (void *)nIndex;
+						mb.pData = (void *)(uintptr_t)nIndex;
 						g_pInterfaceMgr->ShowMessageBox(IDS_CONFIRM_NEWPROFILE,&mb);
 					}
 					else
@@ -381,7 +390,7 @@ void CScreenProfile::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 			MBCreate mb;
 			mb.eType = LTMB_YESNO;
 			mb.pFn = DeleteCallBack,
-			mb.pData = (void *)nIndex;
+			mb.pData = (void *)(uintptr_t)nIndex;
 			g_pInterfaceMgr->ShowMessageBox(IDS_CONFIRM_DELETE,&mb);
 		}
 		break;

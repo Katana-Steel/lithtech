@@ -18,6 +18,10 @@
 #include "SurfaceDefs.h"
 #include "../Shared/ButeListReader.h"
 #include "DebugNew.h"
+#ifdef _TRONBUILD
+#include <string>
+#include <vector>
+#endif
 
 // Defines
 
@@ -116,6 +120,11 @@ class CModelButeMgr : public CGameButeMgr
 		ModelId			GetModelId(const char *szName);
 		const char*		GetModelName(ModelId eModelId);
 		const char*		GetModelSoundTemplate(ModelId eModelId);
+#ifdef _TRONBUILD
+		const char*		GetModelRezInFX(ModelId eModelId);
+		// Hit points that the core dump of a dead character of this model gives.
+		float			GetModelHitpointsDropped(ModelId eModelId);
+#endif
 		const char*		GetModelAnimationMgr(ModelId eModelId);
 		const char*		GetModelAIName(ModelId eModelId);
 		ModelType		GetModelType(ModelId eModelId);
@@ -249,6 +258,20 @@ class CModelButeMgr : public CGameButeMgr
 
 		int				GetTeamDefaultModel(int nTeam);
 
+#ifdef _TRONBUILD
+		// The disc models of the Tron multiplayer games ([MultiplayerModels]).
+		enum { kNumTronMPColors = 8 };
+		struct TronMPModel
+		{
+			ModelId						eModel;
+			int							nNameId;
+			std::vector<std::string>	aSkins[kNumTronMPColors];
+		};
+		int					GetNumTronMPModels() const { return (int)m_aTronMPModels.size(); }
+		const TronMPModel*	GetTronMPModel(int nIndex) const;
+		int					GetTronMPColorNameId(int nColor) const;
+#endif
+
 
 	protected : // Protected inner classes
 
@@ -288,6 +311,13 @@ class CModelButeMgr : public CGameButeMgr
 		ModelId*		m_aTeamModels;
 
 		int				m_aTeamDefaults[2];
+
+#ifdef _TRONBUILD
+		void			ReadTronMPModels();
+
+		std::vector<TronMPModel>	m_aTronMPModels;
+		int							m_aTronMPColorNameIds[kNumTronMPColors];
+#endif
 
 };
 
@@ -554,6 +584,10 @@ class CModelButeMgr::CModel
 
 		char			m_szName[MAX_MODELBMGR_NAME_LEN];
 		char			m_szSoundTemplate[MAX_MODELBMGR_NAME_LEN];
+#ifdef _TRONBUILD
+		char			m_szRezInFX[MAX_MODELBMGR_NAME_LEN] = "";
+		float			m_fHitpointsDropped = 0.0f;
+#endif
 		ModelSkeleton	m_eModelSkeleton;
 		ModelType		m_eModelType;
         LTFLOAT         m_fModelMass;

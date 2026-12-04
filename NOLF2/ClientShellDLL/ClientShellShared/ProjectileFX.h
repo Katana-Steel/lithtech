@@ -15,6 +15,9 @@
 #include "WeaponMgr.h"
 #include "PolyLineFX.h"
 #include "ParticleTrailFX.h"
+#ifdef _TRONBUILD
+#include "ClientFXMgr.h"
+#endif
 
 struct PROJECTILECREATESTRUCT : public SFXCREATESTRUCT
 {
@@ -76,7 +79,16 @@ class CProjectileFX : public CSpecialFX
 
 		virtual uint32 GetSFXID() { return SFX_PROJECTILE_ID; }
 
+#ifdef _TRONBUILD
+		virtual LTBOOL OnServerMessage(ILTMessage_Read *pMsg);
+#endif
+
 	protected :
+
+#ifdef _TRONBUILD
+		void StartClientFX(char const *pszFXName);
+		CLIENTFX_LINK	m_linkClientFX;
+#endif
 
         void CreateFlare(const LTVector & vPos, const LTRotation & rRot);
         void CreateLight(const LTVector & vPos, const LTRotation & rRot);
@@ -111,5 +123,15 @@ class CProjectileFX : public CSpecialFX
         LTVector         m_vPath;
 
 };
+
+#ifdef _TRONBUILD
+// Retail CSHELL.DLL vtable 0x101e87e0: the projectile effect of the Prankster Bit.
+class CPranksterProjectileFX : public CProjectileFX
+{
+	public :
+
+		virtual uint32 GetSFXID() { return SFX_PRANKSTERPROJECTILE_ID; }
+};
+#endif
 
 #endif // __PROJECTILE_FX_H__

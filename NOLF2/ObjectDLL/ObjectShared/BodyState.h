@@ -326,6 +326,9 @@ class CBodyStateExplode : public CBodyState
 		HMODELANIM	m_hAniStart;
 		HMODELANIM	m_hAniLoop;
 		HMODELANIM	m_hAniStop;
+#ifdef _TRONBUILD
+		LTFLOAT		m_fFlyTime;
+#endif
 };
 
 class CBodyStateCarried : public CBodyState

@@ -353,10 +353,11 @@ void ObjectCPrint(const char *pName, const char *pMsg, ...)
 		msg);
 }
 
-static void ParseTriggerMsg(const char* szMsg, char* aszMsgs[256], uint32* pcMsgs)
+// The messages in aszMsgs point into sMsgCopy.
+static void ParseTriggerMsg(const char* szMsg, std::string& sMsgCopy, char* aszMsgs[256], uint32* pcMsgs)
 {
-	static char szMsgCopy[1024];
-	strcpy(szMsgCopy, szMsg);
+	sMsgCopy = szMsg;
+	char* szMsgCopy = &sMsgCopy[0];
 
 	// Start with no messages
 	*pcMsgs = 0;
@@ -406,7 +407,7 @@ static void ParseTriggerMsg(const char* szMsg, char* aszMsgs[256], uint32* pcMsg
 			// End the message if we're not in quotes or parentheses
 			case ';' :
 			{
-				if (bInQuote || nParenDepth)
+				if (bInQuote || nParenDepth || *pcMsgs >= 256)
 					break;
 				*pFinger = 0;
 				aszMsgs[(*pcMsgs)++] = pFinger + 1;
@@ -425,8 +426,9 @@ LTBOOL SendMixedTriggerMsgToObjects(LPBASECLASS pSender, HSTRING hName, HSTRING 
 {
 	uint32 cMsgs = 0;
 	char* aszMsgs[256];
+	std::string sMsgCopy;
 
-	ParseTriggerMsg(g_pLTServer->GetStringData(hMsg), aszMsgs, &cMsgs);
+	ParseTriggerMsg(g_pLTServer->GetStringData(hMsg), sMsgCopy, aszMsgs, &cMsgs);
 
 	LTBOOL bReturn = LTTRUE;
     for ( uint32 iMsg = 0 ; iMsg < cMsgs ; iMsg++ )
@@ -441,8 +443,9 @@ LTBOOL SendMixedTriggerMsgToObjects(LPBASECLASS pSender, const char* pName, cons
 {
 	uint32 cMsgs = 0;
 	char* aszMsgs[256];
+	std::string sMsgCopy;
 
-	ParseTriggerMsg(pMsg, aszMsgs, &cMsgs);
+	ParseTriggerMsg(pMsg, sMsgCopy, aszMsgs, &cMsgs);
 
 	LTBOOL bReturn = LTTRUE;
     for ( uint32 iMsg = 0 ; iMsg < cMsgs ; iMsg++ )
@@ -457,8 +460,9 @@ void SendMixedTriggerMsgToObject(LPBASECLASS pSender, HOBJECT hObj, HSTRING hMsg
 {
 	uint32 cMsgs = 0;
 	char* aszMsgs[256];
+	std::string sMsgCopy;
 
-	ParseTriggerMsg(g_pLTServer->GetStringData(hMsg), aszMsgs, &cMsgs);
+	ParseTriggerMsg(g_pLTServer->GetStringData(hMsg), sMsgCopy, aszMsgs, &cMsgs);
 
 	LTBOOL bReturn = LTTRUE;
     for ( uint32 iMsg = 0 ; iMsg < cMsgs ; iMsg++ )
@@ -471,8 +475,9 @@ void SendMixedTriggerMsgToObject(LPBASECLASS pSender, HOBJECT hObj, LTBOOL bBogu
 {
 	uint32 cMsgs = 0;
 	char* aszMsgs[256];
+	std::string sMsgCopy;
 
-	ParseTriggerMsg(pStr, aszMsgs, &cMsgs);
+	ParseTriggerMsg(pStr, sMsgCopy, aszMsgs, &cMsgs);
 
 	LTBOOL bReturn = LTTRUE;
     for ( uint32 iMsg = 0 ; iMsg < cMsgs ; iMsg++ )

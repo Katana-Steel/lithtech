@@ -57,8 +57,20 @@ LTBOOL CSkillCtrl::Create (eSkill skl, uint32 nCommandID, CUIFont *pFont, uint8 
 
 	if (!m_hChecked)
 	{
-		m_hChecked = g_pInterfaceResMgr->GetTexture("interface\\hud\\skill_full.dtx");
-		m_hUnchecked = g_pInterfaceResMgr->GetTexture("interface\\hud\\skill_empty.dtx");
+#ifdef _TRONBUILD
+		// Tron data has no skill_full.dtx or skill_empty.dtx.
+		const char *szChecked = "interface\\hud\\circle_full.dtx";
+		const char *szUnchecked = "interface\\hud\\circle_empty.dtx";
+#else
+		const char *szChecked = "interface\\hud\\skill_full.dtx";
+		const char *szUnchecked = "interface\\hud\\skill_empty.dtx";
+#endif
+		m_hChecked = g_pInterfaceResMgr->GetTexture(szChecked);
+		m_hUnchecked = g_pInterfaceResMgr->GetTexture(szUnchecked);
+		if (!m_hChecked)
+			g_pLTClient->CPrint("ERROR CSkillCtrl: cannot load %s", szChecked);
+		if (!m_hUnchecked)
+			g_pLTClient->CPrint("ERROR CSkillCtrl: cannot load %s", szUnchecked);
 	}
 
 	m_pCommandHandler	= pCommandHandler;

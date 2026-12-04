@@ -148,6 +148,10 @@ void CInterfaceResMgr::Term()
 		}
 		m_FontArray.clear();
 	}
+#ifdef _TRONBUILD
+	m_TronFontTables.clear();
+	m_TronFontMaps.clear();
+#endif
 
 	// Release any textures that the InterfaceResMgr has.
 	for (TextureSet::iterator iter = m_TextureSet.begin(); iter != m_TextureSet.end(); iter++)
@@ -306,7 +310,20 @@ LTBOOL CInterfaceResMgr::InitFonts()
 		uint8 nPtSize = g_pLayoutMgr->GetFontSize(i);
 		if (!nPtSize)
 			nPtSize = 24;
-		CUIFont *pFont = CreateFont( szFontName, szFontFace, nPtSize );
+		CUIFont *pFont = LTNULL;
+#ifdef _TRONBUILD
+		char szTronFont[_MAX_PATH];
+		g_pLayoutMgr->GetTronFontFile( i, szTronFont, sizeof( szTronFont ));
+		size_t nLen = strlen(szTronFont);
+		if (nLen > 4 && stricmp(szTronFont + nLen - 4, ".ffb") == 0)
+		{
+			pFont = CreateTronBitmapFont( szTronFont );
+			if (!pFont)
+				g_pLTClient->CPrint("ERROR: cannot read the bitmap font %s, using %s", szTronFont, szFontName);
+		}
+		if (!pFont)
+#endif
+		pFont = CreateFont( szFontName, szFontFace, nPtSize );
 		if (pFont)
 			m_FontArray.push_back(pFont);
 		else
@@ -606,8 +623,132 @@ HTEXTURE CInterfaceResMgr::GetTexture(const char *szTexName)
 		// Note valid textures which we will need to release during termination
 		if (hTex)
 			m_TextureSet.insert(hTex);
+		else if (szTexName && m_MissingTextures.insert(szTexName).second)
+			g_pLTClient->CPrint("ERROR CInterfaceResMgr::GetTexture: cannot load %s", szTexName);
 
 	}
 
 	return hTex;
 }
+
+#ifdef _TRONBUILD
+namespace
+{
+	// One glyph of a Triton .ffb font: its width and position in the first texture page.
+	struct FFBGlyph { uint16 w, x, y; };
+
+	// A glyph record is: uint16 page, uint8 unknown, uint16 width, uint16 x, uint16 y.
+	const uint32 kFFBRecordSize = 9;
+
+	bool ReadFFBChain(const std::vector<uint8> &data, uint32 nOffset, uint32 nCount, uint16 nTexW, uint16 nTexH,
+					  const FFBGlyph* pPrev, std::vector<FFBGlyph> &glyphs)
+	{
+		if (nOffset + nCount * kFFBRecordSize > data.size())
+			return false;
+		glyphs.clear();
+		for (uint32 i = 0; i < nCount; ++i)
+		{
+			const uint8* p = &data[nOffset + i * kFFBRecordSize];
+			uint16 nPage = (uint16)(p[0] | (p[1] << 8));
+			FFBGlyph g = { (uint16)(p[3] | (p[4] << 8)), (uint16)(p[5] | (p[6] << 8)), (uint16)(p[7] | (p[8] << 8)) };
+			// Only the first page is supported. The glyphs fill each row from left to right.
+			if (nPage != 1 || g.x + g.w > nTexW || g.y >= nTexH)
+				return false;
+			if (pPrev && !((g.y == pPrev->y && g.x >= pPrev->x + pPrev->w) || g.y > pPrev->y))
+				return false;
+			glyphs.push_back(g);
+			pPrev = &glyphs.back();
+		}
+		return true;
+	}
+}
+
+// Reads the glyph rectangles of a Triton .ffb font for the codes 0x20-0x7E and 0xA0-0xFF.
+// The format is not documented. This reader finds the two record chains and checks that
+// they tile the texture page, so a file with another layout gives no font.
+CUIFont* CInterfaceResMgr::CreateTronBitmapFont(char const* pszFontFile)
+{
+	ILTStream* pStream = LTNULL;
+	if (g_pLTClient->OpenFile(pszFontFile, &pStream) != LT_OK || !pStream)
+		return LTNULL;
+	std::vector<uint8> data(pStream->GetLen());
+	LTRESULT res = data.empty() ? LT_ERROR : pStream->Read(&data[0], (uint32)data.size());
+	pStream->Release();
+	if (res != LT_OK || data.size() < 16)
+		return LTNULL;
+
+	uint16 nTexW = (uint16)(data[4] | (data[5] << 8));
+	uint16 nTexH = (uint16)(data[6] | (data[7] << 8));
+	uint16 nCharH = (uint16)(data[10] | (data[11] << 8));
+	if (!nTexW || !nTexH || !nCharH || nCharH > 255)
+		return LTNULL;
+
+	const uint32 kNumAscii = 0x7F - 0x20;
+	const uint32 kNumLatin = 0x100 - 0xA0;
+	std::vector<FFBGlyph> ascii, latin;
+	bool bFound = false;
+	for (uint32 nOffset = 0; nOffset + kNumAscii * kFFBRecordSize <= data.size() && !bFound; ++nOffset)
+	{
+		const uint8* p = &data[nOffset];
+		// The space is the first glyph of the first row: page 1, width 0, x 1.
+		if (p[0] != 1 || p[1] != 0 || p[3] != 0 || p[4] != 0 || p[5] != 1 || p[6] != 0)
+			continue;
+		if (!ReadFFBChain(data, nOffset, kNumAscii, nTexW, nTexH, LTNULL, ascii))
+			continue;
+		uint32 nEnd = nOffset + kNumAscii * kFFBRecordSize;
+		for (uint32 nLatin = nEnd; nLatin < nEnd + 0x200 && !bFound; ++nLatin)
+			bFound = ReadFFBChain(data, nLatin, kNumLatin, nTexW, nTexH, &ascii.back(), latin);
+	}
+	if (!bFound)
+		return LTNULL;
+
+	std::string sTexture(pszFontFile, strlen(pszFontFile) - 4);
+	sTexture += "_000.dtx";
+	HTEXTURE hTex = GetTexture(sTexture.c_str());
+	if (!hTex)
+		return LTNULL;
+
+	std::vector<uint16> table(256 * 3, 0);
+	std::vector<uint8> map(256);
+	for (uint32 c = 0; c < 256; ++c)
+		map[c] = (uint8)c;
+	// The page has no glyphs for 0x80-0x9F. The retail strings use code page 1252
+	// punctuation there, so draw it with the nearest ASCII glyph.
+	static const struct { uint8 nCode; char cGlyph; } s_aSubstitutes[] =
+	{
+		{ 0x85, '.' }, { 0x91, '\'' }, { 0x92, '\'' }, { 0x93, '"' }, { 0x94, '"' },
+		{ 0x95, '-' }, { 0x96, '-' }, { 0x97, '-' },
+	};
+	for (const auto& sub : s_aSubstitutes)
+		map[sub.nCode] = (uint8)sub.cGlyph;
+	// A record width excludes the last column of the glyph.
+	for (uint32 i = 0; i < kNumAscii; ++i)
+	{
+		table[(0x20 + i) * 3 + 0] = ascii[i].w ? ascii[i].w + 1 : 0;
+		table[(0x20 + i) * 3 + 1] = ascii[i].x;
+		table[(0x20 + i) * 3 + 2] = ascii[i].y;
+	}
+	for (uint32 i = 0; i < kNumLatin; ++i)
+	{
+		table[(0xA0 + i) * 3 + 0] = latin[i].w ? latin[i].w + 1 : 0;
+		table[(0xA0 + i) * 3 + 1] = latin[i].x;
+		table[(0xA0 + i) * 3 + 2] = latin[i].y;
+	}
+	// The engine reads the width of a space from the first entry. Use the width of 'n'.
+	table[0] = table['n' * 3];
+
+	m_TronFontTables.push_back(table);
+	m_TronFontMaps.push_back(map);
+	CUIFont* pFont = g_pFontManager->CreateFont(hTex, &m_TronFontTables.back()[0], (uint8)nCharH, &m_TronFontMaps.back()[0]);
+	if (!pFont)
+	{
+		m_TronFontTables.pop_back();
+		m_TronFontMaps.pop_back();
+		return LTNULL;
+	}
+	pFont->SetDefColor(argbBlack);
+	pFont->SetDefSpacingH(1);
+	g_pLTClient->CPrint("Created font <%s> from the bitmap %s (%ux%u, height %u). Codes 0x20-0x7E and 0xA0-0xFF have glyphs; 0x85 and 0x91-0x97 use ASCII glyphs; other codes draw nothing.", pszFontFile, sTexture.c_str(), nTexW, nTexH, nCharH);
+	return pFont;
+}
+#endif

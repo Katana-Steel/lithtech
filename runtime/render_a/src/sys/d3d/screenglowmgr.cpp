@@ -276,13 +276,23 @@ bool CScreenGlowMgr::UpdateShader()
 		FileRef ref;
 		ref.m_FileType 	= FILE_ANYFILE;
 		ref.m_pFilename = "ps\\screenglow.psh";
+		bool bCompileShader = true;
 
 		// Try to load it.
 		ILTStream *pStream = g_pIClientFileMgr->OpenFile(&ref);
+		if (NULL == pStream)
+		{
+			// Retail Tron ships only the assembled shader in the LTPS format.
+			ref.m_pFilename = "ps\\screenglow.ps";
+			bCompileShader = false;
+			pStream = g_pIClientFileMgr->OpenFile(&ref);
+			if (NULL != pStream)
+				dsi_ConsolePrint("ScreenGlow: ps\\screenglow.psh is missing, using the assembled ps\\screenglow.ps");
+		}
 		if (NULL != pStream)
 		{
 			if (LTPixelShaderMgr::GetSingleton().AddPixelShader(pStream, ref.m_pFilename,
-																LTPixelShader::PIXELSHADER_SCREENGLOW, true))
+																LTPixelShader::PIXELSHADER_SCREENGLOW, bCompileShader))
 			{
 				pPixelShader = LTPixelShaderMgr::GetSingleton().GetPixelShader(LTPixelShader::PIXELSHADER_SCREENGLOW);
 			}
@@ -299,6 +309,7 @@ bool CScreenGlowMgr::UpdateShader()
 	}
 
 	// The shader is no good.
+	dsi_ConsolePrint("ScreenGlow: cannot load the glow pixel shader, using the fixed function blur");
 	m_bFailedLoadingShader = true;
 	return false;
 }
@@ -520,11 +531,12 @@ bool CScreenGlowMgr::RenderBlendedTextureDirectionPS(float fUVScale, float fUWei
 
 	// Get the constants.
 	float *pConstants = pPixelShader->GetConstants();
-	float *pCurrConstant = pConstants;
 
 	//pixel shader constants
 	for(uint32 nCurrElement = 0; nCurrElement < m_nFilterSize; nCurrElement += 4)
 	{
+		// Each pass uses c0..c3 for the weights of its four taps.
+		float *pCurrConstant = pConstants;
 		//first we need to generate our UV sets and render it to the texture
 		for(uint32 nCurrStage = 0; nCurrStage < 4; nCurrStage++)
 		{

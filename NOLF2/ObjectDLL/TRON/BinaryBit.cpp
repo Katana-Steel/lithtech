@@ -11,7 +11,7 @@
 ****************************************************************************/
 
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "BinaryBit.h"
 #include "CommonUtilities.h"
 #include "ObjectMsgs.h"
@@ -19,6 +19,9 @@
 #include "MsgIDs.h"
 #include "PlayerObj.h"
 #include "ServerSoundMgr.h"
+#include "CharacterMgr.h"
+#include "TronPlayerObj.h"
+#include "VersionMgr.h"
 
 #define ENERGY_UNITS_XFER_PER_SECOND 100.0f
 #define BB_MODEL		"Props/Models/BinaryBit.ltb"
@@ -26,6 +29,9 @@
 #define BB_RS_YES		"props\\rs\\BinaryBit_Yes.ltb"
 #define BB_RS_NO		"props\\rs\\BinaryBit_No.ltb"
 #define	KEY_BUTE_SOUND	"BUTE_SOUND_KEY"
+
+// Retail sends this activate type state before power up. The client shows no text for it.
+static const ACTIVATETYPE::State kActivateTypePoweredDown = ACTIVATETYPE::eMaxStates;
 
 BEGIN_CLASS(BinaryBit)
 	// Hide the model & skin since we're doing this ourselves
@@ -40,6 +46,9 @@ BEGIN_CLASS(BinaryBit)
 		ADD_STRINGPROP_FLAG(PowerUpCommand, "", PF_GROUP(2) | PF_NOTIFYCHANGE)
 		ADD_STRINGPROP_FLAG(TurnOnCommand, "", PF_GROUP(2) | PF_NOTIFYCHANGE)
 		ADD_STRINGPROP_FLAG(TurnOffCommand, "", PF_GROUP(2) | PF_NOTIFYCHANGE)
+		ADD_STRINGPROP_FLAG(InvalidPSetCommand, "", PF_GROUP(2) | PF_NOTIFYCHANGE)
+	ADD_LONGINTPROP(StringOverrideID, 0)
+	ADD_STRINGPROP_FLAG(ActivateType, "<none>", PF_STATICLIST)
 END_CLASS_DEFAULT_FLAGS_PLUGIN(BinaryBit, GameBase, NULL, NULL, 0, CBinaryBitPlugin)
 
 CMDMGR_BEGIN_REGISTER_CLASS(BinaryBit)
@@ -56,13 +65,15 @@ LTRESULT CBinaryBitPlugin::PreHook_PropChanged( const	char		*szObjName,
 											    const	char		*szPropName,
 											    const	int			nPropType,
 											    const	GenericProp	&gpPropValue,
-											    ILTPreInterface	*pInterface )
+											    ILTPreInterface	*pInterface,
+											    const	char		*szModifiers )
 {
 	if( LT_OK == m_CommandMgrPlugin.PreHook_PropChanged( szObjName,
 														 szPropName,
 														 nPropType, 
 														 gpPropValue,
-														 pInterface ))
+														 pInterface,
+														 szModifiers ))
 	{
 		return LT_OK;
 	}
@@ -90,6 +101,9 @@ BinaryBit::BinaryBit() : GameBase(OT_MODEL)
 	m_byPSets = 0;
 	m_bPlayingTransitionAnim = LTFALSE;
 	m_hFX = NULL;
+	m_nStringOverrideID = 0;
+	m_bCanActivate = true;
+	m_ActivateType.Init(this);
 }
 
 
@@ -107,10 +121,9 @@ BinaryBit::~BinaryBit()
 	TERMSTRING(m_hstrTurnOnCommand);
 	TERMSTRING(m_hstrTurnOffCommand);
 
-	// Note: We don't remove the FX here because that's done explicitly
-	// before this object is removed. The only other way for this object
-	// to be removed is by the engine when it removes ALL objects
-	// so we don't need to remove our FX in that case.
+	// A bit removed on its way to the socket must not leave its trail behind.
+	if (m_hFX)
+		g_pLTServer->RemoveObject(m_hFX);
 }
 
 // ----------------------------------------------------------------------- //
@@ -141,8 +154,8 @@ uint32 BinaryBit::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 
 		case MID_INITIALUPDATE:
 		{
-			// Let our function determine whether or not we call the base class
-			if(InitialUpdate())
+			// As retail, a restored object keeps the state and the flags of its save.
+			if(fData != INITIALUPDATE_SAVEGAME && InitialUpdate())
 				return LT_OK;
 
 			return(GameBase::EngineMessageFn(messageID, pData, fData));
@@ -192,9 +205,10 @@ uint32 BinaryBit::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 				g_pLTServer->SetModelLooping(m_hObject, LTTRUE);
 
 				m_bPlayingTransitionAnim = LTFALSE;
-				
-				// We can now activate this object
-				g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
+
+				if (!m_bLocked)
+					g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
+				m_bCanActivate = true;
 
 				SetNextUpdate(0.0f);
 			}
@@ -277,9 +291,9 @@ LTBOOL BinaryBit::ReadProp(ObjectCreateStruct *pData)
 
 	// Model/skin/renderstyle
 	SAFE_STRCPY(pData->m_Filename, BB_MODEL);
-	strncpy(pData->m_RenderStyleNames[0], BB_RS_IDLE, 256);
-	strncpy(pData->m_RenderStyleNames[1], BB_RS_YES, 256);
-	strncpy(pData->m_RenderStyleNames[2], BB_RS_NO, 256);
+	LTStrCpy(pData->m_RenderStyleNames[0], BB_RS_IDLE, sizeof(pData->m_RenderStyleNames[0]));
+	LTStrCpy(pData->m_RenderStyleNames[1], BB_RS_YES, sizeof(pData->m_RenderStyleNames[1]));
+	LTStrCpy(pData->m_RenderStyleNames[2], BB_RS_NO, sizeof(pData->m_RenderStyleNames[2]));
 
 	if(g_pLTServer->GetPropGeneric("PowerUpCommand", &genProp) == LT_OK)
 	{
@@ -305,7 +319,25 @@ LTBOOL BinaryBit::ReadProp(ObjectCreateStruct *pData)
 		}
 	}
 
-	// Make sure we get some flags mang'
+	if(g_pLTServer->GetPropGeneric("ActivateType", &genProp) == LT_OK && genProp.m_String[0])
+	{
+		m_ActivateType.SetActivateType(genProp.m_String);
+	}
+
+	if(g_pLTServer->GetPropGeneric("StringOverrideID", &genProp) == LT_OK)
+	{
+		m_nStringOverrideID = (uint32)genProp.m_Long;
+	}
+
+	if(g_pLTServer->GetPropGeneric("InvalidPSetCommand", &genProp) == LT_OK && genProp.m_String[0])
+	{
+		if(g_pCmdMgr->IsValidCmd(genProp.m_String))
+			m_sInvalidPSetCmd = genProp.m_String;
+		else
+			g_pLTServer->CPrint("BinaryBit %s: invalid InvalidPSetCommand '%s', ignored.", GetObjectName(m_hObject), genProp.m_String);
+	}
+
+	// The client target ray only hits models that have FLAG_RAYHIT.
 	pData->m_Flags |= FLAG_MODELKEYS | FLAG_RAYHIT;
 
 	return LTTRUE;
@@ -335,6 +367,11 @@ void BinaryBit::Save(ILTMessage_Write *pMsg, uint32 dwSaveFlags)
 	SAVE_BYTE(m_byPSets);
 
 	SAVE_HOBJECT(m_hFX);
+
+	m_ActivateType.Save(pMsg);
+	pMsg->WriteString(m_sInvalidPSetCmd.c_str());
+	SAVE_DWORD(m_nStringOverrideID);
+	SAVE_BOOL(m_bCanActivate);
 }
 
 // ----------------------------------------------------------------------- //
@@ -351,7 +388,7 @@ void BinaryBit::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	// Load the important stuff
 	LOAD_BOOL(m_bLocked);
 	LOAD_BOOL(m_bStartOnInSocket);
-	LOAD_BYTE_CAST(m_eState);
+	LOAD_BYTE_CAST(m_eState, BinaryBitState);
 	LOAD_DWORD(m_nOriginalEnergyRequired);
 	LOAD_DWORD(m_nCurrentEnergyRequired);
 	LOAD_BOOL(m_bPlayingTransitionAnim);
@@ -361,6 +398,67 @@ void BinaryBit::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
     LOAD_BYTE(m_byPSets);
 
 	LOAD_HOBJECT(m_hFX);
+	// Saves from before the FLAG_RAYHIT fix have a bit that the client target ray cannot hit.
+	g_pCommonLT->SetObjectFlags(m_hObject, OFT_Flags, FLAG_RAYHIT, FLAG_RAYHIT);
+
+	if (g_pVersionMgr->GetCurrentSaveVersion() < CVersionMgr::kSaveVersion__TronBinaryBit)
+	{
+		g_pLTServer->CPrint("BinaryBit %s: the save is older than the retail bit fields. The bit has no activate type, InvalidPSetCommand or string override.",
+			GetObjectName(m_hObject));
+		m_bCanActivate = (m_eState == BBState_On || m_eState == BBState_Off) && !m_bPlayingTransitionAnim;
+		return;
+	}
+
+	m_ActivateType.Load(pMsg);
+	char szCmd[1024];
+	pMsg->ReadString(szCmd, sizeof(szCmd));
+	m_sInvalidPSetCmd = szCmd;
+	LOAD_DWORD(m_nStringOverrideID);
+	LOAD_BOOL(m_bCanActivate);
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	BinaryBit::OnTrigger
+//
+// ----------------------------------------------------------------------- //
+
+bool BinaryBit::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
+{
+	static CParsedMsg::CToken s_cTok_Activate("ACTIVATE");
+	static CParsedMsg::CToken s_cTok_Lock("LOCK");
+	static CParsedMsg::CToken s_cTok_Unlock("UNLOCK");
+	static CParsedMsg::CToken s_cTok_AtSocket("ATSOCKET");
+	static CParsedMsg::CToken s_cTok_InfoString("INFOSTRING");
+
+	const CParsedMsg::CToken &cCommand = cMsg.GetArg(0);
+	if (cCommand == s_cTok_Activate)
+	{
+		HandleActivateMessage(hSender);
+		return true;
+	}
+	if (cCommand == s_cTok_Lock || cCommand == s_cTok_Unlock)
+	{
+		SetLocked(cCommand == s_cTok_Lock);
+		return true;
+	}
+	if (cCommand == s_cTok_AtSocket)
+	{
+		// Retail goes on to the socket also after this error.
+		if (m_eState != BBState_GoingToSocket)
+		{
+			g_pLTServer->CPrint("BinaryBit::MID_TRIGGER - ERROR - Binary Bit tried to arrive at socket from state: %d\n",m_eState);
+		}
+		HandleArriveAtSocket();
+		return true;
+	}
+	if (cCommand == s_cTok_InfoString && cMsg.GetArgCount() > 1)
+	{
+		SetStringOverrideID((uint32)atoi(cMsg.GetArg(1)));
+		return true;
+	}
+
+	return GameBase::OnTrigger(hSender, cMsg);
 }
 
 // ----------------------------------------------------------------------- //
@@ -376,114 +474,101 @@ uint32 BinaryBit::ObjectMessageFn(HOBJECT hSender, ILTMessage_Read *pMsg)
 	uint32 messageID = pMsg->Readuint32();
 	switch (messageID)
 	{
-		case MID_TRIGGER:
-		{
-			const char* szMsg = (const char*)pMsg->Readuint32();
-
-			// ConParse does not destroy szMsg, so this is safe
-			ConParse parse;
-			parse.Init((char*)szMsg);
-
-            while (g_pCommonLT->Parse(&parse) == LT_OK)
-			{
-				if (parse.m_nArgs > 0 && parse.m_Args[0])
-				{
-					if(stricmp(parse.m_Args[0], "ACTIVATE") == 0)
-					{
-						// We've just received an activate message
-						HandleActivateMessage(hSender);
-					}
-					else if(stricmp(parse.m_Args[0], "LOCK") == 0)
-					{
-						m_bLocked = LTTRUE;
-					}
-					else if(stricmp(parse.m_Args[0], "UNLOCK") == 0)
-					{
-						m_bLocked = LTFALSE;
-					}
-					else if(stricmp(parse.m_Args[0], "ATSOCKET") == 0)
-					{
-						// Check to see if we were going to the socket
-						if(m_eState != BBState_GoingToSocket)
-						{
-							g_pLTServer->CPrint("BinaryBit::MID_TRIGGER - ERROR - Binary Bit tried to arrive at socket from state: %d\n",m_eState);
-							ASSERT(FALSE);
-						}
-
-						HandleArriveAtSocket();
-					}
-				}
-			}
-
-			return LT_OK;
-		}
 		case MID_STOP_ENERGY_TRANSFER:
 		{
-			// If we want to do any special handling here, we can.
+			// The player released the key or had too little energy. The bit stays powered down.
 			return LT_OK;
 		}
 		case MID_ENERGY_TRANSFER_COMPLETE:
 		{
-			// Let's power up!
-			if(m_eState == BBState_PoweredDown)
-				DoPowerUp();
-
+			HandleTransferComplete(hSender);
 			return LT_OK;
 		}
 		case MID_QUERY_TARGET_PROPERTIES:
 		{
-			uint8 nNumProps = pMsg->ReadByte();
-			uint8 nNumPropsProcessed = 0;
-
-			// See what we need to send down
-			if(nNumProps > 0)
-			{
-				// Start the message
-				CAutoMessage cTempMsg;
-
-				// Loop through the props
-				uint8 iProp;
-				for(int i=0;i<nNumProps;i++)
-				{
-					// Get the prop
-					iProp = pMsg->ReadByte();
-					switch(iProp)
-					{
-						case TARGET_PROP_ENERGY_REQUIRED:
-						{
-							// Write the ID, the value, and inc the number of props processed
-							cTempMsg.WriteByte(iProp);
-							cTempMsg.WriteDWord(m_nCurrentEnergyRequired);
-							nNumPropsProcessed++;
-
-							break;
-						}
-						default:
-							break;
-					}
-				}
-
-				// Build the actual message to send back down to the client
-				if(nNumPropsProcessed > 0)
-				{
-					// Get the player
-					CPlayerObj* pPlayer = (CPlayerObj*)g_pLTServer->HandleToObject(hSender);
-					if(pPlayer)
-					{
-						CAutoMessage cPropMsg;
-						cPropMsg.WriteObject(m_hObject);
-						cPropMsg.WriteByte(nNumPropsProcessed);
-						cPropMsg.WriteMessage(cTempMsg);
-						g_pLTServer->SendToClient(cPropMsg, MID_QUERY_TARGET_PROPERTIES, pPlayer->GetClient(), MESSAGE_GUARANTEED);
-					}
-				}
-			}
-			
+			HandleQueryTargetProperties(hSender, pMsg);
 			return LT_OK;
 		}
 	}
 
 	return GameBase::ObjectMessageFn(hSender, pMsg);
+}
+
+// The client counts the transfer; the server takes the energy from the player.
+// Retail sends the amount in a separate player message to CPlayerObj; here the bit takes it, as ArchiveBin does.
+void BinaryBit::HandleTransferComplete(HOBJECT hSender)
+{
+	if(m_eState != BBState_PoweredDown)
+		return;
+
+	CPlayerObj* pPlayer = IsPlayer(hSender) ? (CPlayerObj*)g_pLTServer->HandleToObject(hSender) : g_pCharacterMgr->FindPlayer();
+	if(!pPlayer)
+	{
+		g_pLTServer->CPrint("BinaryBit %s: energy transfer complete, but no player. The bit powers up without a cost.", GetObjectName(m_hObject));
+	}
+	else
+	{
+		CDestructible* pDamage = pPlayer->GetDestructible();
+		float fEnergy = pDamage->GetEnergy() - (float)m_nCurrentEnergyRequired;
+		pDamage->SetEnergy(fEnergy > 0.0f ? fEnergy : 0.0f);
+	}
+
+	DoPowerUp();
+}
+
+void BinaryBit::HandleQueryTargetProperties(HOBJECT hSender, ILTMessage_Read *pMsg)
+{
+	uint8 nNumProps = pMsg->Readuint8();
+	uint8 nNumPropsProcessed = 0;
+	CAutoMessage cTempMsg;
+
+	for(int i = 0; i < nNumProps; i++)
+	{
+		uint8 iProp = pMsg->Readuint8();
+		if(iProp == TARGET_PROP_ENERGY_REQUIRED)
+		{
+			cTempMsg.Writeuint8(iProp);
+			cTempMsg.Writeuint32(m_nCurrentEnergyRequired);
+			nNumPropsProcessed++;
+		}
+		else if(iProp == TARGET_PROP_STRING_OVERRIDE && m_nStringOverrideID > 0)
+		{
+			cTempMsg.Writeuint8(iProp);
+			cTempMsg.Writeuint32(m_nStringOverrideID);
+			nNumPropsProcessed++;
+		}
+	}
+
+	CPlayerObj* pPlayer = IsPlayer(hSender) ? (CPlayerObj*)g_pLTServer->HandleToObject(hSender) : LTNULL;
+	if(!nNumPropsProcessed || !pPlayer)
+		return;
+
+	CAutoMessage cPropMsg;
+	cPropMsg.Writeuint8(MID_QUERY_TARGET_PROPERTIES);
+	cPropMsg.WriteObject(m_hObject);
+	cPropMsg.Writeuint8(nNumPropsProcessed);
+	cPropMsg.WriteMessage(cTempMsg.Read());
+	g_pLTServer->SendToClient(cPropMsg.Read(), pPlayer->GetClient(), MESSAGE_GUARANTEED);
+}
+
+void BinaryBit::SetLocked(bool bLocked)
+{
+	m_bLocked = bLocked;
+	if(bLocked)
+	{
+		g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, 0, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY);
+	}
+	else if(m_bCanActivate)
+	{
+		// As retail, UNLOCK does not give back USRFLG_REQUIRES_ENERGY.
+		g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
+	}
+}
+
+void BinaryBit::SetStringOverrideID(uint32 nID)
+{
+	m_nStringOverrideID = nID;
+	g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, nID > 0 ? USRFLG_INFO_STRING : 0, USRFLG_INFO_STRING);
 }
 
 // ----------------------------------------------------------------------- //
@@ -495,18 +580,33 @@ uint32 BinaryBit::ObjectMessageFn(HOBJECT hSender, ILTMessage_Read *pMsg)
 // ----------------------------------------------------------------------- //
 LTBOOL BinaryBit::InitialUpdate()
 {
-	// Make sure we can activate the object
-	g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY);
-	g_pCommonLT->SetObjectFlags(m_hObject, OFT_Flags, FLAG_VISIBLE, FLAG_VISIBLE);
+	if(m_bLocked)
+		m_bCanActivate = false;
+	else
+		g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY);
+	g_pCommonLT->SetObjectFlags(m_hObject, OFT_Flags, FLAG_VISIBLE | FLAG_RAYHIT, FLAG_VISIBLE | FLAG_RAYHIT);
 
-	// Set the permission sets
 	SET_OBJECT_PSETS_USER_FLAGS(m_hObject,m_byPSets)
 
-	// Set the starting anim
 	HMODELANIM hAni;
 	hAni = g_pLTServer->GetAnimIndex(m_hObject, "PoweredDown");
 	g_pLTServer->SetModelAnimation(m_hObject, hAni);
 	g_pLTServer->SetModelLooping(m_hObject, LTFALSE);
+
+	if(m_nOriginalEnergyRequired == 0)
+	{
+		// A bit that needs no energy starts in its socket, with no trail and no PowerUpCommand.
+		m_eState = BBState_GoingToSocket;
+		HandleArriveAtSocket();
+	}
+	else
+	{
+		// No activate type text until the bit has power.
+		m_ActivateType.SetState(kActivateTypePoweredDown, false);
+	}
+
+	SetStringOverrideID(m_nStringOverrideID);
+	m_ActivateType.CreateActivateTypeMsg();
 
 	return LTFALSE;
 }
@@ -564,6 +664,8 @@ LTBOOL BinaryBit::ChangeState(BinaryBitState eNewState)
 				
 				// Temporarily turn off activation for the object
 				g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, 0, USRFLG_CAN_ACTIVATE);
+				m_bCanActivate = false;
+				m_ActivateType.SetState(ACTIVATETYPE::eOn);
 
 				SetNextUpdate(0.001f);
 			}
@@ -595,6 +697,8 @@ LTBOOL BinaryBit::ChangeState(BinaryBitState eNewState)
 
 				// Temporarily turn off activation for the object
 				g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, 0, USRFLG_CAN_ACTIVATE);
+				m_bCanActivate = false;
+				m_ActivateType.SetState(ACTIVATETYPE::eOff);
 
 				SetNextUpdate(0.001f);
 			}
@@ -684,6 +788,7 @@ void BinaryBit::HandleGoingToSocket()
 {
 	// Turn off activation for the object
 	g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, 0, USRFLG_CAN_ACTIVATE | USRFLG_REQUIRES_ENERGY);
+	m_bCanActivate = false;
 
 	// And start the trailFX
 
@@ -716,14 +821,12 @@ void BinaryBit::HandleGoingToSocket()
 		}
 		else
 		{
-			// Couldn't create the object
-			ASSERT(FALSE);
+			g_pLTServer->CPrint("BinaryBit %s: cannot create the BinaryBit_Trail effect.", GetObjectName(m_hObject));
 		}
 	}
 	else
 	{
-		// Couldn't find the class
-		ASSERT(FALSE);
+		g_pLTServer->CPrint("BinaryBit %s: no SpecialFX class for the trail effect.", GetObjectName(m_hObject));
 	}
 }
 
@@ -736,23 +839,24 @@ void BinaryBit::HandleGoingToSocket()
 // ----------------------------------------------------------------------- //
 void BinaryBit::HandleArriveAtSocket()
 {
-	// Don't need updates anymore
+	g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, 0, USRFLG_REQUIRES_ENERGY);
 	SetNextUpdate(0.0f);
 
-	// We're at the socket.
 	if(m_bStartOnInSocket)
 	{
 		ChangeState(BBState_On);
+		m_ActivateType.SetState(ACTIVATETYPE::eOn);
 	}
 	else
 	{
 		ChangeState(BBState_Off);
+		m_ActivateType.SetState(ACTIVATETYPE::eOff);
 	}
 
-	// We can now activate this object
-	g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
-	
-	// And kill our trailFX
+	if(!m_bLocked)
+		g_pCommonLT->SetObjectFlags(m_hObject, OFT_User, USRFLG_CAN_ACTIVATE, USRFLG_CAN_ACTIVATE);
+	m_bCanActivate = true;
+
 	if(m_hFX)
 	{
 		g_pLTServer->RemoveObject(m_hFX);
@@ -769,54 +873,52 @@ void BinaryBit::HandleArriveAtSocket()
 // ----------------------------------------------------------------------- //
 void BinaryBit::HandleActivateMessage(HOBJECT hSender)
 {
-	// See what state we're in
+	if(m_bLocked)
+		return;
+
+	CTronPlayerObj* pPlayer = IsPlayer(hSender) ? (CTronPlayerObj*)g_pLTServer->HandleToObject(hSender) : LTNULL;
+	if(pPlayer && (pPlayer->GetPSets() & m_byPSets) != m_byPSets)
+	{
+		g_pLTServer->CPrint("BinaryBit %s: the player has permission sets 0x%02x, the bit needs 0x%02x. Use is refused.",
+			GetObjectName(m_hObject), pPlayer->GetPSets(), m_byPSets);
+		if(!m_sInvalidPSetCmd.empty())
+			g_pCmdMgr->Process(m_sInvalidPSetCmd.c_str(), m_hObject, hSender);
+		g_pServerSoundMgr->PlaySoundFromObject(m_hObject, "BinaryBitInvalidPSet");
+		return;
+	}
+
 	switch(m_eState)
 	{
 		case BBState_PoweredDown:
 		{
-			// See if we have energy to transfer
-			if(m_nCurrentEnergyRequired > 0)
+			if(m_nCurrentEnergyRequired <= 0)
 			{
-				// Get the client ID from the player (sender)
-				ASSERT(IsPlayer(hSender));
-				CPlayerObj *pPlayer = (CPlayerObj*)g_pLTServer->HandleToObject(hSender);
-				if(!pPlayer)
-				{
-					// This came from the console
-					DoPowerUp();
-				}
-				else
-				{
-					// Send down the energy requirement to the client
-					CAutoMessage cMsg;
-					cMsg.Writeuint8(MID_START_ENERGY_TRANSFER);
-					cMsg.Writeuint32(m_nCurrentEnergyRequired);
-					g_pLTServer->SendToClient(cMsg.Read(), pPlayer->GetClient(), MESSAGE_GUARANTEED);
-				}
+				g_pLTServer->CPrint("BinaryBit::HandleActivateMessage - ERROR - Binary Bit was in a powered down state but had no energy requirements.\n");
+			}
+			else if(!pPlayer)
+			{
+				// A command, not the player: no transfer.
+				DoPowerUp();
 			}
 			else
 			{
-				// No energy required, just turn us on
-				DoPowerUp();
+				CAutoMessage cMsg;
+				cMsg.Writeuint8(MID_START_ENERGY_TRANSFER);
+				cMsg.Writeuint8(0);	// Transfer type: binary bit
+				cMsg.WriteObject(m_hObject);
+				cMsg.WriteObject(m_hObject);
+				cMsg.Writeuint32(m_nCurrentEnergyRequired);
+				g_pLTServer->SendToClient(cMsg.Read(), pPlayer->GetClient(), MESSAGE_GUARANTEED);
 			}
-			
 			break;
 		}
 		case BBState_Off:
 		{
-			// We're off, need to turn on
-			if(m_bLocked)
-				return;
-
 			ChangeState(BBState_On);
 			break;
 		}
 		case BBState_On:
 		{
-			// We're on, need to turn off
-			if(m_bLocked)
-				return;
-
 			ChangeState(BBState_Off);
 			break;
 		}
@@ -857,6 +959,8 @@ void BinaryBit::DoPowerUp()
 	hAni = g_pLTServer->GetAnimIndex(m_hObject, "Idle");
 	g_pLTServer->SetModelAnimation(m_hObject, hAni);
 	g_pLTServer->SetModelLooping(m_hObject, LTTRUE);
+
+	m_ActivateType.SetDisabled(false);
 }
 
 // ----------------------------------------------------------------------- //

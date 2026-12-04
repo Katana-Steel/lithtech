@@ -100,6 +100,10 @@ class ActiveWorldModel : public WorldModel
 		ActiveWorldModel( );
 		virtual ~ActiveWorldModel( );
 
+#ifdef _TRONBUILD
+		uint8	GetPermissionSets( ) const { return m_byPSets; }
+#endif
+
 
 	protected: // Members...
 
@@ -173,6 +177,10 @@ class ActiveWorldModel : public WorldModel
 		HSTRING		m_hstrPowerOnCmd;	// Command to send when AWM starts PowerOn
 		HSTRING		m_hstrPowerOffCmd;	// Command to send when AWM starts PowerOff
 		HSTRING		m_hstrLockedCmd;	// Command to send when a locked AWM is activated
+
+#ifdef _TRONBUILD
+		uint8		m_byPSets;			// Permission sets that a character needs to activate the AWM
+#endif
 
 		
 	protected: // Methods...

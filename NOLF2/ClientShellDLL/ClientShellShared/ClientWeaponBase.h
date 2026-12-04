@@ -76,6 +76,11 @@ public:
 	// main update function
 	virtual WeaponState   Update( bool bFire, FireType eFireType = FT_NORMAL_FIRE ) { return W_IDLE; }
 
+#ifdef _TRONBUILD
+	// Retail slot 8: the player state becomes dead (CSHELL 0x1012b4f0).
+	virtual void          OnPlayerStateDead() {}
+#endif
+
 	// external interfaces to change the ammo
 	virtual void          ChangeAmmoWithReload( uint8 nNewAmmoId, bool bForce= false ) {}
 	virtual void          ChangeAmmoImmediate( uint8 nNewAmmoId, int nAmmoAmount = -1, bool bForce= false ) {}

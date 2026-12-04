@@ -45,6 +45,7 @@ class Camera : public GameBase
 		static LTBOOL IsActive() { return (sm_nActiveCamera != 0); }
 
 		LTBOOL IsOn() const { return m_bOn; }
+		LTBOOL CanSkip() const { return m_bCanSkip; }
 
 	protected :
 

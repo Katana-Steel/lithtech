@@ -13,9 +13,8 @@
 
 #include "HUDItem.h"
 
-//******************************************************************************************
-//** HUD Ratings display
-//******************************************************************************************
+// The retail meter to the right of the crosshair: a background and a foreground
+// that fills as a fan from straight down to 24 degrees above the horizontal.
 class CHUDEnergyTransfer : public CHUDItem
 {
 public:
@@ -30,19 +29,20 @@ public:
     void        UpdateLayout();
 
 private:
-	LTIntPt		GetPoint(float fAngle, float fRadius);
-	void		BuildPoly(LT_POLYF4 * pPoly, float theta1, float theta2, float r1, float r2);
+	enum { kMaxSlices = 3 };
 
-	float		m_fScale;
+	void		SetEdgeVertex(LT_VERTFT& vert, float fDegrees) const;
 
+	HTEXTURE	m_hBack;
+	HTEXTURE	m_hFront;
+	LT_POLYFT4	m_Back;
+	LT_POLYFT3	m_Slices[kMaxSlices];
+	int			m_nSlices;
+
+	float		m_fCenterX;
+	float		m_fCenterY;
+	float		m_fLayoutWidth;
 	bool		m_bShow;
-
-	LT_POLYF4	m_Connector;
-	LT_POLYF4	m_EmptyArc[20];
-	LT_POLYF4	m_FullArc[20];
-
-//	LT_POLYF4	m_Base;
-//	LT_POLYF4	m_Progress;
 };
 
 #endif

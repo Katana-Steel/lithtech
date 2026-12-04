@@ -1,21 +1,10 @@
-// ----------------------------------------------------------------------- //
-//
-// MODULE  : HUDPermissions.h
-//
-// PURPOSE : HUDItem to display permission sets
-//
-// (c) 2001 Monolith Productions, Inc.  All Rights Reserved
-//
-// ----------------------------------------------------------------------- //
+// HUD item that shows the permission sets of the player (retail CHUDPermissions).
 
 #ifndef __HUD_PERMISSIONS_H
 #define __HUD_PERMISSIONS_H
 
 #include "HUDItem.h"
 
-//******************************************************************************************
-//** HUD Ratings display
-//******************************************************************************************
 class CHUDPermissions : public CHUDItem
 {
 public:
@@ -30,16 +19,19 @@ public:
     void        UpdateLayout();
 
 private:
+	enum { kNumPSets = 8 };
+
 	float		m_fScale;
 	uint8		m_nPermissions;
-	uint8		m_nRequiredPermissions;
+	// The sets that the player got last. They flash until m_nFlashCount is 0.
+	uint8		m_nFlashing;
+	uint8		m_nFlashCount;
+	float		m_fFlashTime;
 
-	LT_POLYFT4	m_Base[8];
-	LT_POLYFT4	m_Have[8];
-	LT_POLYFT4	m_Need[8];
+	LT_POLYFT4	m_Base;
+	LT_POLYFT4	m_Have[kNumPSets];
 	HTEXTURE	m_hBaseTex;
-	HTEXTURE	m_hHaveTex[8];
-	HTEXTURE	m_hNeedTex[8];
+	HTEXTURE	m_hHaveTex[kNumPSets];
 };
 
 #endif

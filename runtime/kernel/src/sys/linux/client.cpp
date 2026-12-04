@@ -11,6 +11,23 @@
 #include <iostream>
 #include <vector>
 #include <SDL_syswm.h>
+#include <csignal>
+#include <dlfcn.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <algorithm>
+#include "web_al.h"
+#include "web_input.h"
+#include "consolecommands.h"
+#endif
+#ifndef __EMSCRIPTEN__
+#include <execinfo.h>
+#ifdef __APPLE__
+#include <sys/ucontext.h>
+#else
+#include <ucontext.h>
+#endif
+#endif
 
 //holder for command line argument mgr interface.
 #include "icommandlineargs.h"
@@ -67,6 +84,15 @@ static bool StartClient(ClientGlob *pGlob)
     resTree.push_back("game2.rez");
     resTree.push_back("sound.rez");
 
+    // The file manager searches the last tree first, so a "-rez" archive overrides the default archives.
+    for (uint32 i = 0; i + 1 < command_line_args->Argc() && resTree.size() < MAX_RESTREES; i++)
+    {
+        if (strcasecmp(command_line_args->Argv(i), "-rez") == 0)
+        {
+            resTree.push_back(command_line_args->Argv(++i));
+        }
+    }
+
     if (command_line_args->FindArgDash("noinput"))
     {
         pGlob->m_bInputEnabled = false;
@@ -101,6 +127,128 @@ static bool StartClient(ClientGlob *pGlob)
 
     return true;
 }
+
+// Runs one iteration of the main loop. Returns false when the client must stop.
+static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
+{
+    if (g_pClientMgr->Update() != LT_OK)
+        return false;
+
+    // Give our process high priority?
+    if (g_CV_HighPriority != bPrevHighPriority) {
+        if (g_CV_HighPriority) {
+            dsi_PrintToConsole("Setting process to high priority");
+            setpriority(PRIO_PROCESS, 0, -10);
+        }
+        else {
+            dsi_PrintToConsole("Setting process to normal priority");
+            setpriority(PRIO_PROCESS, 0, 0);
+        }
+    }
+
+    if (g_bShowRunningTime) {
+        dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
+    }
+
+#ifndef __EMSCRIPTEN__
+    // A VNC client sends absolute positions. A warp to the window center
+    // makes each move count from the center, and XInput2 relative mode
+    // gets no motion from XTEST. So use the plain motion deltas.
+    static const bool bAbsoluteMouse = getenv("LT_MOUSE_ABSOLUTE") != nullptr;
+    SDL_Rect wndRect;
+    if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus && !bAbsoluteMouse) {
+        SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
+        SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
+        SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+    else
+    {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+    }
+#endif
+    return true;
+}
+
+static int EndClientApp(ClientGlob *pGlob, bool bOutOfMemory)
+{
+    if (pGlob->m_ExitMessage[0]) {
+        r_TermRender(2, true);
+        std::cout << pGlob->m_ExitMessage << '\n';
+    }
+    pGlob->m_bProcessWindowMessages = LTFALSE;
+
+    g_pClientMgr->Term();
+    delete g_pClientMgr;
+    g_pClientMgr = nullptr;
+
+    if(pGlob->m_window) {
+        SDL_DestroyWindow(pGlob->m_window);
+    }
+
+    if (bOutOfMemory) {
+        std::cout << "Error: Out Of Memory\n";
+    }
+
+    return 0;
+}
+
+#ifdef __EMSCRIPTEN__
+static void WebFrame()
+{
+    static bool s_bPrevHighPriority = false;
+    static uint32 s_nFrames = 0;
+    static uint32 s_nFramesAtReport = 0;
+    static uint32 s_ReportMS = timeGetTime();
+    static std::vector<double> s_WorkMS, s_GapMS;
+    static double s_PrevStart = 0;
+
+    const double start = emscripten_get_now();
+    if (s_PrevStart > 0)
+        s_GapMS.push_back(start - s_PrevStart);
+    s_PrevStart = start;
+    web_input_pump(g_Render.m_Width, g_Render.m_Height, g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus);
+    for (std::string command; web_take_console_command(command);)
+    {
+        printf("web: console command from the test hook: %s\n", command.c_str());
+        c_CommandHandler(command.c_str());
+    }
+    const bool bRunning = RunFrame(&g_ClientGlob, s_bPrevHighPriority);
+    web_al_flush();
+    if (bRunning)
+    {
+        s_WorkMS.push_back(emscripten_get_now() - start);
+        ++s_nFrames;
+        uint32 nowMS = timeGetTime();
+        if (nowMS - s_ReportMS >= 10000)
+        {
+            printf("frame loop: %u frames, %.1f fps over the last %.1f s, %.1f s since start\n", s_nFrames,
+                (s_nFrames - s_nFramesAtReport) * 1000.0f / (nowMS - s_ReportMS), (nowMS - s_ReportMS) / 1000.0f,
+                (nowMS - g_EngineStartMS) / 1000.0f);
+            // Work is the CPU time of one frame in the Worker. Gap is the time from one frame start to the next.
+            auto pct = [](std::vector<double> &v, double p) {
+                if (v.empty())
+                    return 0.0;
+                std::sort(v.begin(), v.end());
+                return v[std::min(v.size() - 1, (size_t)(p * v.size()))];
+            };
+            printf("frame time: work median %.2f ms p95 %.2f ms max %.2f ms, gap median %.2f ms p95 %.2f ms max %.2f ms\n",
+                pct(s_WorkMS, 0.5), pct(s_WorkMS, 0.95), pct(s_WorkMS, 1.0), pct(s_GapMS, 0.5), pct(s_GapMS, 0.95),
+                pct(s_GapMS, 1.0));
+            s_WorkMS.clear();
+            s_GapMS.clear();
+            s_nFramesAtReport = s_nFrames;
+            s_ReportMS = nowMS;
+        }
+        return;
+    }
+
+    emscripten_cancel_main_loop();
+    EndClientApp(&g_ClientGlob, false);
+    SDL_Quit();
+    emscripten_force_exit(0);
+}
+#endif
 
 int RunClientApp()
 {
@@ -145,6 +293,10 @@ int RunClientApp()
 
     pGlob->m_bBreakOnError = command_line_args->FindArgDash("breakonerror") != NULL;
 
+#ifdef __EMSCRIPTEN__
+    // No SDL window in the browser build: the renderer gets its surface from the page.
+    pGlob->m_window = nullptr;
+#else
     SDL_Rect screenRect;
     SDL_GetDisplayBounds(0, &screenRect);
 
@@ -163,73 +315,26 @@ int RunClientApp()
 	SDL_SysWMinfo info;
 	SDL_VERSION(&info.version);
 	SDL_GetWindowWMInfo(pGlob->m_window, &info);
-
-	bool bOutOfMemory = false;
-    bool bPrevHighPriority = false;
-    SDL_Rect wndRect;
-    if(StartClient(pGlob)) {
-        pGlob->m_bProcessWindowMessages = true;
-        // MainLoop
-        LTRESULT dResult = LT_OK;
-        for(;;)
-        {
-            dResult = g_pClientMgr->Update();
-            if(dResult != LT_OK)
-                break;
-
-            // Give our process high priority?
-            if (g_CV_HighPriority != bPrevHighPriority) {
-                if (g_CV_HighPriority) {
-                    dsi_PrintToConsole("Setting process to high priority");
-                    setpriority(PRIO_PROCESS, 0, -10);
-                }
-                else {
-                    dsi_PrintToConsole("Setting process to normal priority");
-                    setpriority(PRIO_PROCESS, 0, 0);
-                }
-            }
-
-            if (g_bShowRunningTime) {
-                dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
-            }
-
-            if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus) {
-                SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
-                SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
-#if 0
-                SDL_WarpMouseGlobal((screenRect.x - screenRect.w) / 2, (screenRect.h - screenRect.y) / 2);
-#else
-                SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
 #endif
-                SDL_SetRelativeMouseMode(SDL_TRUE);
-            }
-			else
-			{
-				SDL_SetRelativeMouseMode(SDL_FALSE);
-			}
 
+    if(StartClient(pGlob)) {
+        if (getenv("LT_MOUSE_ABSOLUTE")) {
+            dsi_PrintToConsole("LT_MOUSE_ABSOLUTE: no relative mouse mode and no cursor warp");
         }
+        pGlob->m_bProcessWindowMessages = true;
+#ifdef __EMSCRIPTEN__
+        // The browser presents a frame only when control returns to the event loop.
+        // simulate_infinite_loop unwinds the stack here: RunClientApp does not return.
+        emscripten_set_main_loop(WebFrame, 0, true);
+#else
+        bool bPrevHighPriority = false;
+        while (RunFrame(pGlob, bPrevHighPriority))
+        {
+        }
+#endif
     }
 
-    if (pGlob->m_ExitMessage[0]) {
-        r_TermRender(2, true);
-        std::cout << pGlob->m_ExitMessage << '\n';
-    }
-    pGlob->m_bProcessWindowMessages = LTFALSE;
-
-    g_pClientMgr->Term();
-    delete g_pClientMgr;
-    g_pClientMgr = nullptr;
-
-    if(pGlob->m_window) {
-        SDL_DestroyWindow(pGlob->m_window);
-    }
-
-    if (bOutOfMemory) {
-        std::cout << "Error: Out Of Memory\n";
-    }
-
-    return 0;
+    return EndClientApp(pGlob, false);
 }
 
 bool SetupArgs(int argc, char *argv[])
@@ -239,9 +344,88 @@ bool SetupArgs(int argc, char *argv[])
     return true;
 }
 
+#ifndef __EMSCRIPTEN__
+// Raises sig with the default action. Under Rosetta the raised signal can get lost,
+// so abort() then writes the core.
+static void EndAfterCrash(int sig)
+{
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigaddset(&set, SIGABRT);
+    signal(sig, SIG_DFL);
+    signal(SIGABRT, SIG_DFL);
+    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    abort();
+}
+
+// LT_DEBUG_CRASH=1 prints the faulting address and the stack of a fatal signal once.
+static void PrintCrash(int sig, siginfo_t *info, void *context)
+{
+    static volatile sig_atomic_t s_bCrashed = 0;
+    if (s_bCrashed)
+        _exit(128 + sig);
+    s_bCrashed = 1;
+
+    void *pc = nullptr;
+#if defined(__APPLE__) && defined(__aarch64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext->__ss.__pc);
+#elif defined(__x86_64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.gregs[REG_RIP]);
+#elif defined(__aarch64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.pc);
+#endif
+    Dl_info where = {};
+    dladdr(pc, &where);
+    fprintf(stderr, "LTCRASH signal=%d addr=%p pc=%s+%#lx\n", sig, info->si_addr,
+            where.dli_fname ? where.dli_fname : "?",
+            static_cast<unsigned long>(static_cast<char *>(pc) - static_cast<char *>(where.dli_fbase)));
+    void *frames[64];
+    backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
+
+    // After a real fault, return with the default action set. The instruction faults again,
+    // and the core then holds the faulting stack. A sent signal does not repeat, so raise it.
+    if (info->si_code > 0 && sig != SIGABRT)
+    {
+        signal(sig, SIG_DFL);
+        return;
+    }
+    EndAfterCrash(sig);
+}
+
+#endif
+
+static void InstallCrashHandler()
+{
+#ifndef __EMSCRIPTEN__
+    if (!getenv("LT_DEBUG_CRASH"))
+        return;
+    struct sigaction action = {};
+    action.sa_sigaction = PrintCrash;
+    action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT})
+        sigaction(sig, &action, nullptr);
+#endif
+}
+
+#if defined(LT_D3D9_GLES) && !defined(__EMSCRIPTEN__)
+extern "C" void d3dgl_ConfigureSDL();
+#endif
+
 int main(int p1, char *p2[])
 {
+#ifdef __EMSCRIPTEN__
+    // The engine runs in Node or in a Worker, without a DOM. SDL video, audio and joystick need one.
+    SDL_Init(SDL_INIT_TIMER | SDL_INIT_EVENTS);
+    web_input_init();
+#else
 	SDL_Init(SDL_INIT_EVERYTHING);
+#ifdef LT_D3D9_GLES
+	d3dgl_ConfigureSDL();
+#endif
+#endif
+    InstallCrashHandler();
     LTMemInit();
 
     g_EngineStartMS = timeGetTime();

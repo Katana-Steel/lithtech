@@ -2,6 +2,9 @@
 
 #include "Stdafx.h"
 #include "AIMovement.h"
+#ifdef _TRONBUILD
+#include "VersionMgr.h"
+#endif
 #include "AIHuman.h"
 #include "AIVolumeMgr.h"
 #include "AnimationMovement.h"
@@ -30,6 +33,9 @@ CAIMovement::CAIMovement()
 	m_bClimbing = LTFALSE;
 	m_bFaceDest = LTTRUE;
 	m_bIgnoreVolumes = LTFALSE;
+#ifdef _TRONBUILD
+	m_bIgnoreVolumesLocked = false;
+#endif
 	m_eLastMovementType = kAM_None;
 	m_fAnimRate = 1.f;
 	m_bMovementLocked = LTFALSE;
@@ -1017,6 +1023,13 @@ void CAIMovement::Load(ILTMessage_Read *pMsg)
 	LOAD_FLOAT(m_fParabola_a);
 	LOAD_BOOL(m_bParabolaPeaked);
 
+#ifdef _TRONBUILD
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronPowerArmor )
+	{
+		LOAD_bool(m_bIgnoreVolumesLocked);
+	}
+#endif
+
 	// If we're loading from a transition, then our positional information is invalid.
 	if( g_pGameServerShell->GetLGFlags( ) == LOAD_TRANSITION )
 	{
@@ -1076,6 +1089,9 @@ void CAIMovement::Save(ILTMessage_Write *pMsg)
 	SAVE_FLOAT(m_fParabolaPeakHeight);
 	SAVE_FLOAT(m_fParabola_a);
 	SAVE_BOOL(m_bParabolaPeaked);
+#ifdef _TRONBUILD
+	SAVE_bool(m_bIgnoreVolumesLocked);
+#endif
 }
 
 // ----------------------------------------------------------------------- //

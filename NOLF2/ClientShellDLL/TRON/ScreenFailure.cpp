@@ -8,15 +8,16 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenFailure.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
-#include "TRONInterfaceMgr.h"
+#include "TronInterfaceMgr.h"
 #include "SaveLoadMgr.h"
 #include "GameClientShell.h"
 #include "ClientSaveLoadMgr.h"
 #include "MissionMgr.h"
+#include "RetailStrings.h"
 
 
 namespace
@@ -48,7 +49,7 @@ CScreenFailure::~CScreenFailure()
 // Build the screen
 LTBOOL CScreenFailure::Build()
 {
-	CreateTitle(NULL);
+	CreateTitle(nullptr);
 
 	if (g_pLayoutMgr->HasCustomValue(SCREEN_ID_FAILURE,"FailStringRect"))
 	{
@@ -71,7 +72,7 @@ LTBOOL CScreenFailure::Build()
 	LTIntPt stringPos;
 	stringPos.x = (stringRect.left + stringRect.right) / 2;
 	stringPos.y = stringRect.top;
-	m_pString = AddTextItem("failed",NULL,NULL,stringPos,LTTRUE);
+	m_pString = AddTextItem("failed",0,0,stringPos,LTTRUE);
 	if (m_pString)
 	{
 		m_pString->SetFont(NULL,stringSize);
@@ -88,7 +89,7 @@ LTBOOL CScreenFailure::Build()
 		g_fDelay = g_pLayoutMgr->GetScreenCustomFloat(SCREEN_ID_FAILURE,"Delay");
 	}
 
-	CLTGUITextCtrl *pString = AddTextItem(IDS_HELP_FAILURE,NULL,NULL,helpPos,LTTRUE);
+	CLTGUITextCtrl *pString = AddTextItem(IDS_HELP_FAILURE,0,0,helpPos,LTTRUE);
 	if (pString)
 	{
 		pString->SetFont(NULL,helpSize);
@@ -111,9 +112,10 @@ void CScreenFailure::OnFocus(LTBOOL bFocus)
 		g_fDuration = 0.0f;
 		if (m_pString)
 		{
+			// The fail IDs (deaths, light cycles, level MISSIONFAILED commands) are retail CRES strings.
 			CUIFormattedPolyString *pStr = m_pString->GetString();
 			if (pStr)
-				pStr->SetText(LoadTempString(g_pInterfaceMgr->GetFailStringID()));
+				pStr->SetText(RetailString(g_pInterfaceMgr->GetFailStringID()).c_str());
 		}
 	}
 	else
@@ -145,7 +147,7 @@ void CScreenFailure::Escape()
 
 LTBOOL CScreenFailure::HandleKeyDown(int key, int rep)
 {
-	if (key == VK_F9)
+	if (key == SDLK_F9)
 	{
 		g_pMissionMgr->StartGameFromQuickSave();
 		return LTTRUE;

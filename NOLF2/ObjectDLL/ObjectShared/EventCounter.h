@@ -80,6 +80,9 @@ class EventCounter : public GameBase
 
         LTBOOL      m_bLocked;
 		int			m_nCurVal;
+#ifdef _TRONBUILD
+		int			m_nStartVal;	// RESET puts the counter back to this value
+#endif
 
 		EventData	m_EventData[EC_MAX_NUMBER_OF_EVENTS];
 

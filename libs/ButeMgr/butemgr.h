@@ -525,6 +525,8 @@ private:
 
 	// Finds a pre-existing TableOfItems in a TableOfTags.
 	TableOfItems* FindTableOfItems( TableOfTags& tableOfTags, char const* pszTagName );
+	// Moves the items added since the parse into the parsed tables, after a save wrote them to the file.
+	void MoveAddedItemsToParsedTables();
 
 	// Creates a new CSymTabItem and adds it to a TableOfItems.
 	CSymTabItem* CreateSymTabItem( TableOfItems& tableOfItems, char const* pszAttName );

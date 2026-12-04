@@ -83,3 +83,21 @@ ADD_AIDATA_TYPE(HoverMaxSpeed)			// kAIData_HoverMaxSpeed
 ADD_AIDATA_TYPE(HoverMinSpeed)			// kAIData_HoverMinSpeed
 ADD_AIDATA_TYPE(HoverAccelerationRate)	// kAIData_HoverAccelerationRate
 ADD_AIDATA_TYPE(HoverResetSpeedTime)	// kAIData_HoverResetSpeedTime
+#ifdef _TRONBUILD
+// The retail Tron names. Only the attack sides are used.
+ADD_AIDATA_TYPE(UseCachedAttackAnims)
+ADD_AIDATA_TYPE(DisappearedMovingAnimRate)
+ADD_AIDATA_TYPE(DashMaxDist)
+ADD_AIDATA_TYPE(DashMinDist)
+ADD_AIDATA_TYPE(BlowupDist)
+ADD_AIDATA_TYPE(BlowupTime)
+ADD_AIDATA_TYPE(ChanceToTransform)
+ADD_AIDATA_TYPE(AttackRightMaxDist)
+ADD_AIDATA_TYPE(AttackLeftMaxDist)
+ADD_AIDATA_TYPE(AttackCenterMaxDist)
+ADD_AIDATA_TYPE(AttackFromCoverBaseSearchScalar)
+ADD_AIDATA_TYPE(AttackFromCoverBonusSearchScalar)
+ADD_AIDATA_TYPE(SelectWeaponBasedOnVisibility)
+ADD_AIDATA_TYPE(CanGhost)
+ADD_AIDATA_TYPE(RangeAttackIsRecessive)
+#endif

@@ -1,0 +1,8 @@
+prefix=@MPG123_PREFIX@
+includedir=${prefix}/include
+libdir=${prefix}/lib
+Name: libmpg123
+Description: mpg123 1.33.7 built with Emscripten (generic C decoder)
+Version: 1.33.7
+Libs: -L${libdir} -lmpg123
+Cflags: -I${includedir}

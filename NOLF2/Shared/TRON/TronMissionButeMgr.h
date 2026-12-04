@@ -20,9 +20,11 @@
 struct TRONMISSION : public MISSION
 {
 	TRONMISSION();
-	virtual LTBOOL   Init(CButeMgr & buteMgr, char* aTagName);
+	virtual LTBOOL   Init(CButeMgr & buteMgr, const char* aTagName);
 
 	char	szSystemMemory[MAX_SYSTEM_MEMORY_SLOTS+1];
+	int		nSystemNameId;		// string id of the system name on the subroutines screen
+	int		aBuildNotes[MMGR_MAX_MISSION_LEVELS];	// BuildNotes<level>: the build notes that the level holds
 };
 
 class CTronMissionButeMgr : public CMissionButeMgr

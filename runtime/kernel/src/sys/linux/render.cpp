@@ -69,6 +69,11 @@ LTRESULT r_InitRender(RMode *pMode, const char *window_name)
 	window = SDL_CreateWindow(window_name, SDL_WINDOWPOS_UNDEFINED,
 		SDL_WINDOWPOS_UNDEFINED, pMode->m_Width, pMode->m_Height, SDL_WINDOW_OPENGL);
 	g_ClientGlob.m_window = window;
+#ifdef __APPLE__
+	// A game started from a terminal opens behind the terminal. LT_NO_RAISE=1 keeps it behind, for test runs.
+	if (window && !getenv("LT_NO_RAISE"))
+		SDL_RaiseWindow(window);
+#endif
 
 	// not really needed... as we will dynamically link OpenGL and Vulkan
 	// and let SDL2 handle the setup.

@@ -137,7 +137,11 @@ LTRESULT CPropPlugin::PreHook_PropChanged( const char *szObjName,
 #define DEFAULT_ATTACH_MAX_VEL	256.0f
 #define DEFAULT_ATTACH_MIN_YADD	128.0f
 #define DEFAULT_ATTACH_MAX_YADD	256.0f
+#ifdef _TRONBUILD
+#define DEFAULT_ATTACH_FADE_DELAY	0.0f
+#else
 #define DEFAULT_ATTACH_FADE_DELAY	5.0f
+#endif
 #define DEFAULT_ATTACH_FADE_DURATION 1.0f	
 
 static CVarTrack	s_vtAttachmentMinVel;
