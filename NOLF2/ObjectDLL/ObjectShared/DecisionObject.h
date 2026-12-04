@@ -76,6 +76,11 @@ class DecisionObject : public GameBase
 		bool		m_bRemoveAfterChoice;
 		float		m_fRadius;
 		bool		m_bLock;
+#ifdef _TRONBUILD
+		bool		m_bEscapable;
+		uint8		m_nWindowStyle;
+		bool		m_bShowAfterLoad;
+#endif
 
 		void	ReadProp(ObjectCreateStruct *pData);
 		void	InitialUpdate();

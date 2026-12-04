@@ -10,10 +10,11 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TronGameClientShell.h"
+#include "LightCycleGame.h"
 
-#include "msgids.h"
+#include "MsgIDs.h"
 
 #include "ClientMultiplayerMgr.h"
 #include "IServerDir.h"
@@ -57,6 +58,14 @@ CTronGameClientShell::~CTronGameClientShell()
 uint32 CTronGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 {
 	uint32 nResult = CGameClientShell::OnEngineInitialized(pMode, pAppGuid);
+
+	g_pLTClient->CPrint("Tron client: commit %s, save version %u", CTronVersionMgr::GetBuildCommit(), m_VersionMgr.GetSaveVersion());
+
+	// Tron levels light characters with narrow DirLights that only the
+	// renderer of that time applied to models without the spot cone.
+	g_pLTClient->RunConsoleString("ModelLightIgnoreSpotFOV 1");
+	g_pLTClient->CPrint("Tron: ModelLightIgnoreSpotFOV 1, static spot lights light models as point lights");
+
 	return nResult;
 }
 
@@ -101,6 +110,15 @@ void CTronGameClientShell::OnMessage(ILTMessage_Read *pMsg)
 	uint16 nPort;
 	g_pLTClient->GetServerIPAddress(aAddrBuffer, &nPort);
 	g_pClientMultiplayerMgr->SetCurMessageSource(aAddrBuffer, nPort);
+
+	// The end of a light cycle game shows the light cycle screens, not the end of the campaign.
+	pMsg->SeekTo(0);
+	uint8 nMessageID = pMsg->Readuint8();
+	pMsg->SeekTo(0);
+	if (nMessageID == MID_END_GAME && CLightCycleGame::Instance().OnEndGame())
+	{
+		return;
+	}
 
 	CGameClientShell::OnMessage(pMsg);
 }

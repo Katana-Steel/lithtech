@@ -1,4 +1,5 @@
 before_script:
+  - apt-get update && apt-get install -y --no-install-recommends nodejs
   - lsb_release -a
   - cmake --version
 

@@ -214,6 +214,11 @@ void CAIGoalAbstract::DeactivateGoal()
 	{
 		m_fCurImportance = 0.f;
 	}
+
+#ifdef _TRONBUILD
+	// Retail Tron (0x101de609): select the weapon again, for example the weapon of the attack side.
+	m_pAI->SetCurrentWeapon( m_pAI->GetCurrentWeaponType() );
+#endif
 }
 
 // ----------------------------------------------------------------------- //

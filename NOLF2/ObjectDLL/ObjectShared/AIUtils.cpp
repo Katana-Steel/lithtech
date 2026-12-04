@@ -14,6 +14,22 @@
 
 int g_cIntersectSegmentCalls = 0;
 CVarTrack g_vtAIConsoleVar;
+
+bool AITraceEnvOn( const char* szVar )
+{
+	static const char* s_pszList = getenv( "LT_DEBUG_AI" );
+	if( !s_pszList )
+		return false;
+	const size_t nLen = strlen( szVar );
+	for( const char* p = strstr( s_pszList, szVar ); p; p = strstr( p + 1, szVar ) )
+	{
+		const bool bStart = ( p == s_pszList || p[-1] == ',' );
+		const bool bEnd = ( p[nLen] == '\0' || p[nLen] == ',' );
+		if( bStart && bEnd )
+			return true;
+	}
+	return false;
+}
 CVarTrack g_vtMuteAIAssertsVar;
 CVarTrack g_vtDifficultyFactorEasy;
 CVarTrack g_vtDifficultyFactorNormal;

@@ -46,7 +46,7 @@ void CMenuIntel::Term()
 	m_PopupText.Term();
 }
 
-uint32 CMenuIntel::OnCommand(uint32 nCommand, uint32 nParam1, uint32 nParam2)
+uint32 CMenuIntel::OnCommand(uint32 nCommand, uintptr_t nParam1, uint32 nParam2)
 {
 	if (m_PopupText.IsVisible())
 	{

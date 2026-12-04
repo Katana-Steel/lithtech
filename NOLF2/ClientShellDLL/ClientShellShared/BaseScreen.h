@@ -261,6 +261,14 @@ protected:
 
     static  LTBOOL      s_bReadLayout;
     static  LTRect      s_HelpRect;
+#ifdef _TRONBUILD
+	// A Tron screen can have its own HelpRect. Retail puts the one of
+	// ScreenSubroutines off the screen.
+	LTRect				m_HelpRect;
+	const LTRect&		HelpRect() const { return m_HelpRect; }
+#else
+	const LTRect&		HelpRect() const { return s_HelpRect; }
+#endif
     static  uint8		s_HelpSize;
     static  uint16		s_HelpWidth;
     static  LTIntPt     s_BackPos;

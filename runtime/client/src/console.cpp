@@ -11,6 +11,8 @@
 // ------------------------------------------------------------------ //
 
 #include "bdefs.h"
+#include <cstdio>
+#include <cstdlib>
 
 #include "sysconsole_impl.h"
 #include "ltpvalue.h"
@@ -67,14 +69,31 @@ void con_DrawSmall(int nLines)
 		GETCONSOLE()->DrawSmall( nLines );
 }
 
+static bool ConsoleToStderr()
+{
+	static const bool s_bConsoleStderr = getenv("LT_CONSOLE_STDERR") != nullptr;
+	return s_bConsoleStderr;
+}
+
 void con_PrintString(CONCOLOR theColor, int filterLevel, const char *pMsg)
 {
+	if (ConsoleToStderr())
+		fprintf(stderr, "CONSOLE %s\n", pMsg);
 	GETCONSOLE()->PrintString( theColor, filterLevel, pMsg );
 }
 
 void con_Printf(CONCOLOR theColor, int filterLevel, const char *pMsg, ...)
 {
 	va_list	marker;
+	if (ConsoleToStderr())
+	{
+		va_list copy;
+		va_start(copy, pMsg);
+		fputs("CONSOLE ", stderr);
+		vfprintf(stderr, pMsg, copy);
+		fputc('\n', stderr);
+		va_end(copy);
+	}
 	va_start( marker, pMsg );
 	GETCONSOLE()->vPrintf( theColor, filterLevel, pMsg, marker );
 	va_end( marker );

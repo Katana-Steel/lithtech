@@ -43,6 +43,10 @@
 #include "PlayerViewAttachmentMgr.h"
 #include "LTEulerAngles.h"
 #include "DoomsdayPieceFX.h"
+#ifdef _TRONBUILD
+#include "../TRON/LightCycleClientMgr.h"
+#include "../TRON/TRONPlayerStats.h"
+#endif
 
 CPlayerMgr* g_pPlayerMgr = NULL;
 
@@ -209,6 +213,11 @@ CPlayerMgr::CPlayerMgr()
 	m_bZooming              = LTFALSE;
 	m_bZoomingIn            = LTFALSE;
 	m_fSaveLODScale			= DEFAULT_LOD_OFFSET;
+#ifdef _TRONBUILD
+	m_bZoomLOL				= false;
+	m_bZoomTriangulate		= false;
+	m_bZoomTriangulateCorrupt = false;
+#endif
 
 	m_eCurContainerCode		= CC_NO_CONTAINER;
 	m_nSoundFilterId		= 0;
@@ -358,8 +367,16 @@ LTBOOL CPlayerMgr::Init()
 
 	g_CV_CSendRate.Init(g_pLTClient, "CSendRate", NULL, DEFAULT_CSENDRATE);
 	g_vtPlayerRotate.Init(g_pLTClient, "PlayerRotate", NULL, 1.0f);
+#ifdef _TRONBUILD
+	g_vtCamZoom1MaxDist.Init(g_pLTClient, "CamZoom1MaxDist", NULL, 100.0f);
+#else
 	g_vtCamZoom1MaxDist.Init(g_pLTClient, "CamZoom1MaxDist", NULL, 600.0f);
+#endif
+#ifdef _TRONBUILD
+	g_vtCamZoom2MaxDist.Init(g_pLTClient, "CamZoom2MaxDist", NULL, 700.0f);
+#else
 	g_vtCamZoom2MaxDist.Init(g_pLTClient, "CamZoom2MaxDist", NULL, 1000.0f);
+#endif
 	g_vtFOVXNormal.Init(g_pLTClient, "FovX", NULL, 90.0f);
 	g_vtFOVYNormal.Init(g_pLTClient, "FovY", NULL, 78.0f);
 	g_vtFOVYMaxUW.Init(g_pLTClient, "FOVYUWMax", NULL, 78.0f);
@@ -373,7 +390,11 @@ LTBOOL CPlayerMgr::Init()
 	g_vtMaxCamRecoilYaw.Init(g_pLTClient, "CamRecoilMaxYaw", NULL, 35.0f);
 	g_vtCamRotInterpTime.Init(g_pLTClient, "CamRotInterpTime", NULL, 0.15f);
 	g_vtRespawnWaitTime.Init(g_pLTClient, "RespawnWaitTime", NULL, 1.0f);
+#ifdef _TRONBUILD
+	g_vtMultiplayerRespawnWaitTime.Init(g_pLTClient, "RespawnMultiWaitTime", NULL, 1.0f);
+#else
 	g_vtMultiplayerRespawnWaitTime.Init(g_pLTClient, "RespawnMultiWaitTime", NULL, 30.0f);
+#endif
 	g_vtDoomsdayRespawnWaitTime.Init(g_pLTClient, "RespawnDoomsdayWaitTime", NULL, 15.0f);
 	g_vtScreenFadeInTime.Init(g_pLTClient, "ScreenFadeInTime", NULL, 3.0f);
 	g_vtScreenFadeOutTime.Init(g_pLTClient, "ScreenFadeOutTime", NULL, 5.0f);
@@ -408,7 +429,11 @@ LTBOOL CPlayerMgr::Init()
     g_vtCamDamageFXOffsetY.Init(g_pLTClient, "CamDamageFXOffsetX", NULL, 5.0f);
     g_vtCamDamageFXOffsetZ.Init(g_pLTClient, "CamDamageFXOffsetX", NULL, 5.0f);
 	g_vtAlwaysHUD.Init(g_pLTClient, "AlwaysHUD", NULL, 0.0f);
+#ifdef _TRONBUILD
+	g_vtDamageFadeRate.Init(g_pLTClient, "DamageFadeRate", NULL, 0.25f);
+#else
 	g_vtDamageFadeRate.Init(g_pLTClient, "DamageFadeRate", NULL, 0.5f);
+#endif
 	g_vtAdaptiveMouse.Init(g_pLTClient, "AdaptiveMouse", NULL, 0.0f);
 	g_vtAdaptiveMouseMaxOffset.Init(g_pLTClient, "AdaptiveMouseMaxOffset", NULL, 0.1f);
 	g_vtShowSoundFilterInfo.Init(g_pLTClient, "SoundFilterInfo", NULL, 0.0f);
@@ -487,6 +512,9 @@ void CPlayerMgr::Term()
 	m_pPVAttachmentMgr->Term();
 
 	g_pPlayerMgr = NULL;
+#ifdef _TRONBUILD
+	StopDeathFX();
+#endif
 
 	if (m_hCamera)
 	{
@@ -702,6 +730,9 @@ void CPlayerMgr::OnEnterWorld()
 void CPlayerMgr::OnExitWorld()
 {
 	m_bStartedPlaying = LTFALSE;
+#ifdef _TRONBUILD
+	StopDeathFX();
+#endif
 
 	ClearPlayerModes();
 
@@ -855,6 +886,9 @@ void CPlayerMgr::Update()
 
 	UpdateDamage();
 
+#ifdef _TRONBUILD
+	UpdateDead();
+#else
 	if (IsPlayerDead())
 	{
 		if (!IsMultiplayerGame() && !g_pGameClientShell->IsGamePaused())
@@ -879,6 +913,7 @@ void CPlayerMgr::Update()
 			}
 		}
 	}
+#endif
 
 
 	if (g_pLTClient->IsCommandOn(COMMAND_ID_ACTIVATE))
@@ -1380,6 +1415,12 @@ void CPlayerMgr::HandleMsgPlayerDamage (ILTMessage_Read *pMsg)
 	// Do some camera FX for taking armor and taking health...
 	// Tie this into the DamageSector at some point??
 
+#ifdef _TRONBUILD
+	// Retail starts a DamageFX only from the instant damage flags of the character (CCharacterFX::UpdateDamageFX).
+	// This message does not start one: after a hit that a block cancels, the server sends it again
+	// with the type and the direction of the last real hit.
+#else
+	// The taking health and taking armor FX are TO2 only: the Tron DamageFX.txt says so, and retail Tron does not read them.
 	DamageFlags dmgFlag = DamageTypeToFlag( eType );
 
 	if( bTookHealth )
@@ -1418,6 +1459,7 @@ void CPlayerMgr::HandleMsgPlayerDamage (ILTMessage_Read *pMsg)
 			pDamageFX = g_pDamageFXMgr->GetNextDamageFX();
 		}
 	}
+#endif
 
 	// Tilt the camera based on the direction the damage came from...
 
@@ -1673,6 +1715,10 @@ void CPlayerMgr::UpdateCamera()
 		// Update any camera displacement.
 		UpdateCameraDisplacement();
 
+#ifdef _TRONBUILD
+		CLightCycleClientMgr::Instance().UpdateCamera(m_hCamera);
+#endif
+
 		// Make sure the player gets updated
 
  		if (IsMultiplayerGame() || g_pInterfaceMgr->AllowCameraMovement())
@@ -1803,6 +1849,12 @@ void CPlayerMgr::UpdateCameraSway()
     float swayAmount = g_pGameClientShell->GetFrameTime() / 1000.0f;
 
     float tm  = g_pLTClient->GetTime()/10.0f;
+#ifdef _TRONBUILD
+	float fSwayAmount = 1.0f, fSwaySpeed = 1.0f;
+	GetCameraSwayScales(fSwayAmount, fSwaySpeed);
+	swayAmount *= fSwayAmount;
+	tm *= fSwaySpeed;
+#endif
 
 	// Adjust if ducking...
 	float fMult = (m_dwPlayerFlags & BC_CFLG_DUCK) ? g_vtCameraSwayDuckMult.GetFloat() : 1.0f;
@@ -2384,10 +2436,26 @@ void CPlayerMgr::ChangeWeapon(uint8 nWeaponId,
 							  uint8 nAmmoId,/*= WMGR_INVALID_ID*/
 							  int dwAmmo/*= -1*/)
 {
+#ifdef _TRONBUILD
+	// Retail CTronPlayerMgr 0x100a7210.
+	if (!g_pTronPlayerStats->IsWeaponSelectable(nWeaponId))
+	{
+		const WEAPON* pWeapon = g_pWeaponMgr->GetWeapon(nWeaponId);
+		g_pLTClient->CPrint("ChangeWeapon: %s is not selectable (primitive, subroutine or energy)", pWeapon ? pWeapon->szName : "?");
+		return;
+	}
+#endif
      if (m_pClientWeaponMgr->ChangeWeapon( nWeaponId, nAmmoId, dwAmmo ))
 	 {
 		 
 	 }
+#ifdef _TRONBUILD
+	 else if (!m_pClientWeaponMgr->CanChangeToWeapon(nWeaponId))
+	 {
+		 const WEAPON* pRefused = g_pWeaponMgr->GetWeapon(nWeaponId);
+		 g_pLTClient->CPrint("ChangeWeapon: the weapon manager refuses %s", pRefused ? pRefused->szName : "?");
+	 }
+#endif
 }
 
 
@@ -2479,6 +2547,10 @@ void CPlayerMgr::ChangeWeapon(ILTMessage_Read *pMsg)
 
 
     LTBOOL bChange = (bAuto && GetConsoleBool("AutoWeaponSwitch",LTTRUE));
+#ifdef _TRONBUILD
+	if (bAuto && !bChange)
+		g_pLTClient->CPrint("ChangeWeapon: the server asks for %s, but AutoWeaponSwitch is 0", pWeapon->szName);
+#endif
 
 	// See what ammo the weapon should start with...
 
@@ -2621,10 +2693,30 @@ void CPlayerMgr::EndZoom()
 {
 	g_pInterfaceMgr->EndScope();
 	m_bCamera = LTFALSE;
+#ifdef _TRONBUILD
+	// Retail CTronPlayerMgr::EndZoom 0x100a4be0.
+	g_pInterfaceMgr->RemoveOverlay(OVM_LOL_LOOP);
+	g_pInterfaceMgr->RemoveOverlay(OVM_TRIANGULATE_LOOP);
+	g_pInterfaceMgr->RemoveOverlay(OVM_TRIANGULATE_CORRUPT_LOOP);
+	m_bZoomLOL = false;
+	m_bZoomTriangulate = false;
+	m_bZoomTriangulateCorrupt = false;
+#endif
 
 	// show the weapon
 	m_pClientWeaponMgr->ShowWeapons();
 }
+
+#ifdef _TRONBUILD
+// Retail 0x100a47b4: the loop overlays after a zoom step.
+void CPlayerMgr::StartZoomLoopOverlays()
+{
+	if (m_bZoomTriangulate)
+		g_pInterfaceMgr->CreateOverlay(m_bZoomTriangulateCorrupt ? OVM_TRIANGULATE_CORRUPT_LOOP : OVM_TRIANGULATE_LOOP);
+	if (m_bZoomLOL)
+		g_pInterfaceMgr->CreateOverlay(OVM_LOL_LOOP);
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -2725,6 +2817,32 @@ void CPlayerMgr::UpdateCameraZoom()
 
     float fFovXZoomed, fZoomDist;
 
+#ifdef _TRONBUILD
+	// Retail 0x100a4554: the first level is FOVZoomLOL with the LOL in the hand, else FOVZoomTriangulate1.
+	// A zoom-in step goes from the last level (retail 0x100a45c3), not from the normal FOV.
+	float const fZoomFirst = m_bZoomLOL ? g_pLayoutMgr->GetFloat( "HUDLayout0", "FOVZoomLOL" ) : g_pLayoutMgr->GetFloat( "HUDLayout0", "FOVZoomTriangulate1", FOVX_ZOOMED );
+	if (m_bZoomingIn && m_nZoomView == 1)
+	{
+		fFovXZoomed	= DEG2RAD(fZoomFirst);
+		fZoomDist	= DEG2RAD(g_vtFOVXNormal.GetFloat()) - fFovXZoomed;
+	}
+	else if (m_bZoomingIn && m_nZoomView == 2)
+	{
+		fFovXZoomed	= DEG2RAD(FOVX_ZOOMED1);
+		fZoomDist	= DEG2RAD(fZoomFirst) - fFovXZoomed;
+	}
+	else if (m_bZoomingIn && m_nZoomView == 3)
+	{
+		fFovXZoomed	= DEG2RAD(FOVX_ZOOMED2);
+		fZoomDist	= DEG2RAD(FOVX_ZOOMED1) - fFovXZoomed;
+	}
+	else if (!m_bZoomingIn && m_nZoomView == 0)
+	{
+		fFovXZoomed	= DEG2RAD(g_vtFOVXNormal.GetFloat());
+		fZoomDist	= fFovXZoomed - DEG2RAD(fZoomFirst);
+	}
+	else
+#endif
 	if (m_bZoomingIn)
 	{
 		if (m_nZoomView == 1)
@@ -2789,6 +2907,9 @@ void CPlayerMgr::UpdateCameraZoom()
 			fovX = fFovXZoomed;
             m_bZooming = LTFALSE;
 			g_pInterfaceMgr->EndZoom();
+#ifdef _TRONBUILD
+			StartZoomLoopOverlays();
+#endif
 		}
 	}
 	else  // Zoom camera out...
@@ -2809,6 +2930,12 @@ void CPlayerMgr::UpdateCameraZoom()
 			{
 				EndZoom();
 			}
+#ifdef _TRONBUILD
+			else
+			{
+				StartZoomLoopOverlays();
+			}
+#endif
 		}
 	}
 
@@ -2908,6 +3035,13 @@ LTBOOL CPlayerMgr::OnCommandOn(int command)
 					m_pMoveMgr->GetVehicleMgr()->SetPhysicsModel(PPM_NORMAL);
 					return LTTRUE;
 				}
+#ifdef _TRONBUILD
+				else if (getenv("LT_DEBUG_TARGET") && !GetTargetMgr()->IsTargetInRange())
+				{
+					g_pLTClient->CPrint("LTACTIVATE refused: target=%p dist=%.1f", (void*)GetTargetMgr()->GetTargetObject(),
+						GetTargetMgr()->GetTargetRange());
+				}
+#endif
 				else if (GetTargetMgr()->IsTargetInRange())
 				{
 					DamageType eDT = GetTargetMgr()->RequiredGadgetDamageType();
@@ -2924,6 +3058,10 @@ LTBOOL CPlayerMgr::OnCommandOn(int command)
 						//jrg 1/23/03 - if you're not allowed weapons, you can't activate stuff either
 						if (g_pDamageFXMgr->AllowWeapons( ))
 							DoActivate();
+#ifdef _TRONBUILD
+						else
+							g_pLTClient->CPrint("Activate refused: a damage effect does not allow weapons now.");
+#endif
 					}
 				}
 				else 
@@ -3247,11 +3385,16 @@ void CPlayerMgr::HandleMsgPlayerStateChange (ILTMessage_Read *pMsg)
 
 			g_pInterfaceMgr->AddToClearScreenCount();
 
+#ifdef _TRONBUILD
+			// Retail 0x10127662: no message and no fade. The death effect covers the view.
+			StartDeathFX();
+#else
 			if (!IsMultiplayerGame( ))
 			{
 				g_pGameClientShell->CSPrint(LoadTempString(IDS_YOUWEREKILLED));
 				g_pInterfaceMgr->StartScreenFadeOut(g_vtScreenFadeOutTime.GetFloat());
 			}
+#endif
 			
 		}
 		break;
@@ -3308,6 +3451,13 @@ void CPlayerMgr::HandleMsgPlayerStateChange (ILTMessage_Read *pMsg)
 			g_pDamageFXMgr->Clear();					// Remove all the damage sfx
 			ClearDamageSectors();
 			s_fDeadTimer = 0.0f;
+#ifdef _TRONBUILD
+			// Retail 0x101672d0.
+			if ( IClientWeaponBase *pWeapon = m_pClientWeaponMgr->GetCurrentClientWeapon() )
+			{
+				pWeapon->OnPlayerStateDead();
+			}
+#endif
 		}
 		break;
 
@@ -3344,6 +3494,9 @@ void CPlayerMgr::HandleRespawn()
 {
 	if (!IsPlayerDead()) return;
 
+#ifdef _TRONBUILD
+	StopDeathFX();
+#endif
 
 	// if we're in multiplayer send the respawn command...
 
@@ -3358,6 +3511,64 @@ void CPlayerMgr::HandleRespawn()
 		g_pInterfaceMgr->SwitchToScreen(SCREEN_ID_LOAD);
 	}
 }
+
+#ifdef _TRONBUILD
+// Retail 0x10127662 (the PS_DYING case).
+void CPlayerMgr::StartDeathFX()
+{
+	char szFX[128] = "";
+	g_pClientButeMgr->GetPlayerAttributeString(IsMultiplayerGame() ? "MultiDeathFX" : "DeathFX", szFX, sizeof(szFX));
+	if (!szFX[0])
+	{
+		g_pLTClient->CPrint("PlayerMgr: ClientButes.txt [Player] has no death FX");
+		return;
+	}
+
+	StopDeathFX();
+	CLIENTFX_CREATESTRUCT fxInit(szFX, FXFLAG_REALLYCLOSE, LTVector(0.0f, 0.0f, 0.0f));
+	if (!g_pClientFXMgr->CreateClientFX(&m_DeathFXLink, fxInit, LTTRUE))
+	{
+		g_pLTClient->CPrint("PlayerMgr: cannot create the death FX %s", szFX);
+	}
+}
+
+void CPlayerMgr::StopDeathFX()
+{
+	if (m_DeathFXLink.IsValid() && g_pClientFXMgr)
+	{
+		g_pClientFXMgr->ShutdownClientFX(&m_DeathFXLink);
+	}
+}
+
+// Retail 0x10124470: the death lasts until the death FX ends and the respawn time is over.
+void CPlayerMgr::UpdateDead()
+{
+	if (!IsPlayerDead())
+	{
+		StopDeathFX();
+		return;
+	}
+
+	if (g_pGameClientShell->IsGamePaused()) return;
+
+	if (m_DeathFXLink.IsValid())
+	{
+		if (!m_DeathFXLink.GetInstance()->IsDone()) return;
+		StopDeathFX();
+	}
+
+	if (g_pLTClient->GetTime() <= m_fEarliestRespawnTime) return;
+
+	if (IsMultiplayerGame())
+	{
+		HandleRespawn();
+	}
+	else
+	{
+		g_pMissionMgr->HandleMissionFailed();
+	}
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -5208,7 +5419,7 @@ void CPlayerMgr::UpdatePlayer()
 
     uint32 dwPlayerFlags;
 	g_pCommonLT->GetObjectFlags(hPlayerObj, OFT_Flags, dwPlayerFlags);
-	if (m_pPlayerCamera->IsFirstPerson())
+	if (IsPlayerModelHidden())
 	{
 		if (dwPlayerFlags & FLAG_VISIBLE)
 		{
@@ -5238,6 +5449,18 @@ void CPlayerMgr::UpdatePlayer()
 //
 // ----------------------------------------------------------------------- //
 
+bool CPlayerMgr::IsPlayerModelHidden()
+{
+#ifdef _TRONBUILD
+	// The chase camera of the light cycle shows the cycle model. The rider is inside it.
+	if (m_pMoveMgr->GetVehicleMgr()->GetPhysicsModel() == PPM_LIGHTCYCLE)
+	{
+		return true;
+	}
+#endif
+	return m_pPlayerCamera->IsFirstPerson() != LTFALSE;
+}
+
 void CPlayerMgr::HideShowAttachments(HOBJECT hObj)
 {
 	if (!hObj) return;
@@ -5256,7 +5479,7 @@ void CPlayerMgr::HideShowAttachments(HOBJECT hObj)
 
         if (dwUsrFlags & USRFLG_ATTACH_HIDE1SHOW3)
 		{
-			if (m_pPlayerCamera->IsFirstPerson())
+			if (IsPlayerModelHidden())
 			{
 				g_pCommonLT->SetObjectFlags(attachList[i], OFT_Flags, 0, FLAG_VISIBLE);
 			}

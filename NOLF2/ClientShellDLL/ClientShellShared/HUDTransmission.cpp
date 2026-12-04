@@ -71,21 +71,37 @@ void CHUDTransmission::Show(const char *pszString)
 void CHUDTransmission::UpdateLayout()
 {
 	const char *pTag = "Transmission";
-	m_BasePos = g_pLayoutMgr->GetPoint(pTag,"BasePos");
+#ifdef _TRONBUILD
+	// Retail Tron reads the "DiscMP" keys in the game types 5 and 6 (the disc games of
+	// the multiplayer patch). The port has no such game type yet.
+	const int nGameType = (int)g_pGameClientShell->GetGameType();
+	const bool bDiscMP = (nGameType == 5 || nGameType == 6);
+	char szKey[32];
+	auto LayoutKey = [&](const char *pszName) -> const char*
+	{
+		if (!bDiscMP)
+			return pszName;
+		LTSNPrintF(szKey, sizeof(szKey), "DiscMP%s", pszName);
+		return szKey;
+	};
+#else
+	auto LayoutKey = [](const char *pszName) { return pszName; };
+#endif
+	m_BasePos = g_pLayoutMgr->GetPoint(pTag,LayoutKey("BasePos"));
 
-	uint8 nFont = (uint8)g_pLayoutMgr->GetInt(pTag,"Font");
+	uint8 nFont = (uint8)g_pLayoutMgr->GetInt(pTag,LayoutKey("Font"));
 
 	m_MsgFormat.pFont = g_pInterfaceResMgr->GetFont(nFont);
-	m_MsgFormat.nFontSize = (uint8)g_pLayoutMgr->GetInt(pTag,"FontSize");
+	m_MsgFormat.nFontSize = (uint8)g_pLayoutMgr->GetInt(pTag,LayoutKey("FontSize"));
 
-	LTVector vCol = g_pLayoutMgr->GetVector(pTag,"TextColor");
+	LTVector vCol = g_pLayoutMgr->GetVector(pTag,LayoutKey("TextColor"));
 	uint8 nR = (uint8)vCol.x;
 	uint8 nG = (uint8)vCol.y;
 	uint8 nB = (uint8)vCol.z;
 	m_MsgFormat.nTextColor =  SET_ARGB(0xFF,nR,nG,nB);
-	m_MsgFormat.fDuration = g_pLayoutMgr->GetFloat(pTag,"Time");
-	m_MsgFormat.fFadeDur  = g_pLayoutMgr->GetFloat(pTag,"FadeTime");
-	m_MsgFormat.nWidth  = (uint16) g_pLayoutMgr->GetInt(pTag,"Width");
+	m_MsgFormat.fDuration = g_pLayoutMgr->GetFloat(pTag,LayoutKey("Time"));
+	m_MsgFormat.fFadeDur  = g_pLayoutMgr->GetFloat(pTag,LayoutKey("FadeTime"));
+	m_MsgFormat.nWidth  = (uint16) g_pLayoutMgr->GetInt(pTag,LayoutKey("Width"));
 	m_MsgFormat.eJustify = kMsgCenter;
 
 }

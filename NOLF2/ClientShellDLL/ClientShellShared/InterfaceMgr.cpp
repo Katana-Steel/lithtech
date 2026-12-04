@@ -32,6 +32,9 @@
 #include "ScreenPostload.h"
 #include "Timer.h"
 #include "WaveFn.h"
+#ifdef _TRONBUILD
+#include "../TRON/TRONPlayerStats.h"
+#endif
 
 CInterfaceMgr*  g_pInterfaceMgr = LTNULL;
 
@@ -58,6 +61,10 @@ static enum MovieOrderEnum
 //hack to track whether we are trying to host/join a LAN only or an internet game
 bool g_bLAN = false;
 
+#ifdef _TRONBUILD
+#include "../TRON/SubroutineMgr.h"
+#endif
+
 static MovieOrderEnum gMovieOrder[] =
 {
 	eSierra, eFox, eMonolith, eLithTech
@@ -72,6 +79,9 @@ LTVector     g_vOverlaySpriteScale(0.02f, 0.02f, 1.0f);
 LTVector     g_vOverlayModelScale(1.0f, 1.0f, 1.0f);
 LTFLOAT      g_fOverlaySpriteDist = 1.0f;
 LTFLOAT      g_fOverlayModelDist = 0.25f;
+#ifdef _TRONBUILD
+const LTFLOAT kfTronOverlayModelDist = 5.01f;
+#endif
 
 LTVector     g_vBaseBackScale(0.8f, 0.6f, 1.0f);
 LTFLOAT      g_fBackDist = 200.0f;
@@ -475,8 +485,16 @@ LTBOOL CInterfaceMgr::Init()
 
 	g_vtPauseTintAlpha.Init(g_pLTClient, "PauseTintAlpha", NULL, 0.65f);
 
+#ifdef _TRONBUILD
+	g_vtSplashScreenFadeIn.Init(g_pLTClient, "SplashScreenFadeInTime", NULL, 3.0f);
+#else
 	g_vtSplashScreenFadeIn.Init(g_pLTClient, "SplashScreenFadeInTime", NULL, 2.5f);
+#endif
+#ifdef _TRONBUILD
+	g_vtSplashScreenFadeOut.Init(g_pLTClient, "SplashScreenFadeOutTime", NULL, 5.0f);
+#else
 	g_vtSplashScreenFadeOut.Init(g_pLTClient, "SplashScreenFadeOutTime", NULL, 2.5f);
+#endif
 	g_vtSplashScreenTime.Init(g_pLTClient, "SplashScreenTime", NULL, 3.0f);
 	g_vtMainScreenFadeIn.Init(g_pLTClient, "MainScreenFadeInTime", NULL, 3.0f);
 	
@@ -604,6 +622,9 @@ LTBOOL CInterfaceMgr::Init()
 	m_InterfaceFXMgr.SetCamera(m_hInterfaceCamera);
 
 	m_szMouseFXName[0] = 0;
+#ifdef _TRONBUILD
+	m_bMouseFXAlwaysShown = false;
+#endif
 	m_szSelectFXName[0] = 0;
 
 	// Consider ourselves initialized.
@@ -996,6 +1017,16 @@ void CInterfaceMgr::UpdateScreenState()
 
 		g_pLTClient->StartOptimized2D();
 		m_InterfaceResMgr.DrawScreen();
+#ifdef _TRONBUILD
+		// The Credits item of the retail main menu shows the credits over the menu.
+		if (m_Credits.IsInited())
+		{
+			if (m_Credits.IsDone())
+				m_Credits.Term();
+			else
+				m_Credits.Update();
+		}
+#endif
 		UpdateScreenFade();
 		g_pLTClient->EndOptimized2D();
 		g_pLTClient->End3D(END3D_CANDRAWCONSOLE);
@@ -1077,7 +1108,21 @@ void CInterfaceMgr::UpdateExitingLevelState()
 	// Check if screen is done fading out or is fading in at all.
 	if( ScreenFadedOut( ) || FadingScreenIn( ))
 	{
-		if (g_pMissionMgr->IsExitingMission())
+		bool bShowEndMissionScreen = g_pMissionMgr->IsExitingMission();
+#ifdef _TRONBUILD
+		// Retail single player shows no end mission screen (CSHELL 0x100c83a5): it goes to the main screen
+		// at the game end, else to the preload screen as at a level exit.
+		if (bShowEndMissionScreen && g_pGameClientShell->GetGameType() == eGameTypeSingle)
+		{
+			if (g_pMissionMgr->IsGameOver())
+			{
+				SwitchToScreen(SCREEN_ID_MAIN);
+				return;
+			}
+			bShowEndMissionScreen = false;
+		}
+#endif
+		if (bShowEndMissionScreen)
 		{
 			switch( g_pGameClientShell->GetGameType( ))
 			{
@@ -1145,6 +1190,16 @@ void CInterfaceMgr::UpdateLoadingLevelState()
 		g_pGameClientShell->PostLevelLoadFirstUpdate();
 		// Turn off the loading screen
 		m_LoadingScreen.Hide();
+
+#ifdef _TRONBUILD
+		// Retail CSHELL 1009dd60: in single player, compile after each level load,
+		// before the client tells the server that it is loaded. The server then sets the
+		// health and energy maxima from the ratings before the start command of the level.
+		if (!IsMultiplayerGame())
+		{
+			g_pSubroutineMgr->Compile();
+		}
+#endif
 
 
 		if (IsTeamGameType() && !g_pClientMultiplayerMgr->HasSelectedTeam())
@@ -2497,6 +2552,11 @@ void CInterfaceMgr::UpdatePlayerStats(uint8 nThing, uint8 nType1,
 
 		case IC_RESET_INVENTORY_ID :
 		{
+#ifdef _TRONBUILD
+			// Retail 0x1009ce5e.
+			if (nType2 && g_pSubroutineMgr)
+				g_pSubroutineMgr->ResetPrimitives();
+#endif
 			GetPlayerStats( )->DropInventory((LTBOOL)nType1);
 		}
 		break;
@@ -2848,6 +2908,13 @@ LTBOOL CInterfaceMgr::OnKeyDown(int key, int rep)
 	{
 		case GS_SCREEN :
 		{
+			// Retail: while the credits of the main menu run, Escape stops them and the screen gets no key.
+			if (MenuCreditsActive())
+			{
+				if (key == SDLK_ESCAPE)
+					m_Credits.Term();
+				return LTTRUE;
+			}
 			GetScreenMgr( )->HandleKeyDown(key,rep);
             return LTTRUE;
 		}
@@ -2962,6 +3029,10 @@ LTBOOL CInterfaceMgr::OnKeyDown(int key, int rep)
 
 					if (g_pDecision->IsVisible())
 					{
+#ifdef _TRONBUILD
+						// Retail keeps a window that is not Escapable open, and still uses the key.
+						if (g_pDecision->IsEscapable())
+#endif
 						g_pDecision->Choose(MAX_DECISION_CHOICES);
 						bHandled = true;
 					}
@@ -3029,7 +3100,8 @@ LTBOOL CInterfaceMgr::OnKeyUp(int key)
 	{
 	case GS_SCREEN:
 		{
-			GetScreenMgr( )->HandleKeyUp(key);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->HandleKeyUp(key);
 			return LTTRUE;
 		}
 		break;
@@ -3091,7 +3163,8 @@ void CInterfaceMgr::OnChar(unsigned char c)
 	}
 	if (m_eGameState == GS_SCREEN)
 	{
-		GetScreenMgr( )->HandleChar(c);
+		if (!MenuCreditsActive())
+				GetScreenMgr( )->HandleChar(c);
 	}
 
 }
@@ -3202,6 +3275,17 @@ LTBOOL CInterfaceMgr::Draw()
 	{
 		m_PopupText.Draw();
 	}
+
+#ifdef _TRONBUILD
+	if (IsGameDialogOpen())
+	{
+		g_pLTClient->Start3D();
+		g_pLTClient->StartOptimized2D();
+		DrawGameDialog();
+		g_pLTClient->EndOptimized2D();
+		g_pLTClient->End3D(END3D_CANDRAWCONSOLE);
+	}
+#endif
 
 	//this should be last so it is always on top.
 	if (m_MessageBox.IsVisible())
@@ -4375,7 +4459,8 @@ void CInterfaceMgr::OnLButtonUp(int x, int y)
 		} break;
 	case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnLButtonUp(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnLButtonUp(x,y);
 		} break;
 	case GS_MENU:
 		{
@@ -4404,11 +4489,19 @@ void CInterfaceMgr::OnLButtonDown(int x, int y)
 		m_MessageBox.OnLButtonDown(x,y);
 		return;
 	}
+#ifdef _TRONBUILD
+	if (IsGameDialogOpen())
+	{
+		OnGameDialogMouse(x, y, true);
+		return;
+	}
+#endif
 	switch (m_eGameState)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnLButtonDown(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnLButtonDown(x,y);
 		}	
 		break;
 
@@ -4458,7 +4551,8 @@ void CInterfaceMgr::OnLButtonDblClick(int x, int y)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnLButtonDblClick(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnLButtonDblClick(x,y);
 		} 
 		break;
 
@@ -4482,7 +4576,8 @@ void CInterfaceMgr::OnRButtonUp(int x, int y)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnRButtonUp(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnRButtonUp(x,y);
 		} 
 		break;
 	
@@ -4519,7 +4614,8 @@ void CInterfaceMgr::OnRButtonDown(int x, int y)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnRButtonDown(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnRButtonDown(x,y);
 		}	
 		break;
 		
@@ -4568,7 +4664,8 @@ void CInterfaceMgr::OnRButtonDblClick(int x, int y)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnRButtonDblClick(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnRButtonDblClick(x,y);
 		} 
 		break;
 		
@@ -4603,12 +4700,20 @@ void CInterfaceMgr::OnMouseMove(int x, int y)
 		m_MessageBox.OnMouseMove(x,y);
 		return;
 	}
+#ifdef _TRONBUILD
+	if (IsGameDialogOpen())
+	{
+		OnGameDialogMouse(x, y, false);
+		return;
+	}
+#endif
 
 	switch (m_eGameState)
 	{
 		case GS_SCREEN:
 		{
-			GetScreenMgr( )->OnMouseMove(x,y);
+			if (!MenuCreditsActive())
+				GetScreenMgr( )->OnMouseMove(x,y);
 		}
 		break;
 		
@@ -4752,9 +4857,15 @@ void CInterfaceMgr::CreateOverlay(eOverlayMask eMask)
 	}
 	else
 	{
+#ifdef _TRONBUILD
+		// Retail 0x100cc380: the model is drawn relative to the camera, OverlayModelDist (5.01) ahead.
+		vPos.Init(0.0f, 0.0f, kfTronOverlayModelDist);
+		createStruct.m_Flags = FLAG_VISIBLE | FLAG_REALLYCLOSE | FLAG_NOLIGHT;
+#else
 		VEC_MULSCALAR(vTemp, vF, g_fOverlayModelDist);
 		VEC_ADD(vPos, vPos, vTemp);
 		createStruct.m_Flags = FLAG_VISIBLE | FLAG_NOLIGHT;
+#endif
 		VEC_COPY(createStruct.m_Pos, vPos);
 		createStruct.m_Rotation = rRot;
 
@@ -4769,7 +4880,31 @@ void CInterfaceMgr::CreateOverlay(eOverlayMask eMask)
 		{
 			SAFE_STRCPY(createStruct.m_Filename, modName);
 			SAFE_STRCPY(createStruct.m_SkinName, skinName);
+#ifdef _TRONBUILD
+			// Retail 0x100cc4f0 also reads the render style, the animation and the alpha of a model.
+			char animName[128] = "";
+			g_pLayoutMgr->GetMaskRenderStyle(eMask, createStruct.m_RenderStyleNames[0], sizeof(createStruct.m_RenderStyleNames[0]));
+			g_pLayoutMgr->GetMaskAnim(eMask, animName, sizeof(animName));
 			m_hOverlays[eMask] = g_pLTClient->CreateObject(&createStruct);
+			if (!m_hOverlays[eMask])
+			{
+				g_pLTClient->CPrint("ERROR CreateOverlay %d: cannot create the model %s", (int)eMask, modName);
+				return;
+			}
+			LTFLOAT r, g, b, a;
+			g_pLTClient->GetObjectColor(m_hOverlays[eMask], &r, &g, &b, &a);
+			g_pLTClient->SetObjectColor(m_hOverlays[eMask], r, g, b, g_pLayoutMgr->GetMaskAlpha(eMask));
+			if (animName[0])
+			{
+				HMODELANIM hAnim = g_pLTClient->GetAnimIndex(m_hOverlays[eMask], animName);
+				if (hAnim == INVALID_MODEL_ANIM)
+					g_pLTClient->CPrint("ERROR CreateOverlay %d: %s has no animation %s", (int)eMask, modName, animName);
+				else
+					g_pLTClient->SetModelAnimation(m_hOverlays[eMask], hAnim);
+			}
+#else
+			m_hOverlays[eMask] = g_pLTClient->CreateObject(&createStruct);
+#endif
 /*
 		    LTVector vColor;
 			LTFLOAT a;
@@ -4832,8 +4967,37 @@ void CInterfaceMgr::EndZoom()
 {
 	RemoveOverlay(OVM_ZOOM_IN);
 	RemoveOverlay(OVM_ZOOM_OUT);
+#ifdef _TRONBUILD
+	// Retail 0x100ccba0.
+	RemoveOverlay(OVM_TRIANGULATE_IN);
+	RemoveOverlay(OVM_TRIANGULATE_OUT);
+	RemoveOverlay(OVM_TRIANGULATE_CORRUPT_IN);
+	RemoveOverlay(OVM_TRIANGULATE_CORRUPT_OUT);
+#endif
 }
 
+
+#ifdef _TRONBUILD
+// Retail (CSHELL.DLL 0x100cfd60) keeps an active fade-out.
+// So the exit fade does not start again from a clear screen after a scripted fade to black.
+// During a fade-in, only a level exit starts the fade-out.
+void CInterfaceMgr::StartScreenFadeOut(LTFLOAT fFadeTime)
+{
+	if (m_bScreenFade)
+	{
+		if (!m_bFadeIn)
+			return;
+		if (!g_pMissionMgr || !g_pMissionMgr->IsExitingLevel())
+			return;
+	}
+
+	m_bFadeInitialized = LTFALSE;
+	m_bScreenFade = LTTRUE;
+	m_fTotalFadeTime = fFadeTime;
+	m_bFadeIn = LTFALSE;
+}
+
+#endif
 
 // --------------------------------------------------------------------------- //
 //
@@ -5504,7 +5668,11 @@ void CInterfaceMgr::UpdateInterfaceSFX()
 
 	static LTIntPt s_oldPos = m_CursorPos;
 	int dist = abs(s_oldPos.x - m_CursorPos.x) + abs(s_oldPos.y - m_CursorPos.y);
+#ifdef _TRONBUILD
+	if (dist > 1 || m_bMouseFXAlwaysShown)
+#else
 	if (dist > 1)
+#endif
 		ShowMouseFX();
 	else
 	{
@@ -5738,6 +5906,25 @@ const char* CInterfaceMgr::GetCurrentMovie()
 {
 	const char* pMovie = LTNULL;
 
+#ifdef _TRONBUILD
+	// Retail 100ce360: three movies.
+	switch (m_nCurMovie)
+	{
+		case 0 :
+			pMovie = "Movies\\DisnLogo.bik";
+		break;
+
+		case 1 :
+			pMovie = "Movies\\lithLogo.bik";
+		break;
+
+		case 2 :
+			pMovie = "Movies\\nvidia.bik";
+		break;
+
+		default : break;
+	}
+#else
 	switch (m_nCurMovie)
 	{
 		case eSierra :
@@ -5758,6 +5945,7 @@ const char* CInterfaceMgr::GetCurrentMovie()
 
 		default : break;
 	}
+#endif
 
 	return pMovie;
 }
@@ -6021,11 +6209,24 @@ LTVector CInterfaceMgr::GetScreenFromWorldPos(LTVector vPos, HOBJECT hCamera)
 }
 
 
+#ifdef _TRONBUILD
+void CInterfaceMgr::SetMouseFX(char* pFXName, bool bAlwaysShown)
+{
+	m_bMouseFXAlwaysShown = bAlwaysShown;
+#else
 void CInterfaceMgr::SetMouseFX(char* pFXName)
 {
+#endif
 	SAFE_STRCPY(m_szMouseFXName,pFXName);
 	if (m_MouseFX.IsValid())
 	{
+#ifdef _TRONBUILD
+		// Retail Tron hides the old cursor FX before the shutdown. The port also
+		// removes it at once: a smooth shutdown moves its looping model back to
+		// the point where the FX started, and the model never ends there.
+		m_MouseFX.GetInstance()->Hide();
+		m_MouseFX.GetInstance()->m_bSmoothShutdown = false;
+#endif
 		m_InterfaceFXMgr.ShutdownClientFX(&m_MouseFX);
 	}
 }
@@ -6117,6 +6318,10 @@ void CInterfaceMgr::NextWeapon(int nCommand)
 		return;
 		
 	}
+#ifdef _TRONBUILD
+	// Retail 0x100cf260 gives 0 to 6 and the chooser adds one: NextWeapon_1 is class 2, the discs.
+	nClass++;
+#endif
 
 	if (m_AmmoChooser.IsOpen())
 	{
@@ -6270,6 +6475,9 @@ bool CInterfaceMgr::StartingNewGame( )
 {
 	GetClientInfoMgr()->RemoveAllClients();
 	SkipPreLoad( false );
+#ifdef _TRONBUILD
+	g_pTronPlayerStats->ClearInventory();
+#endif
 
 	return true;
 }

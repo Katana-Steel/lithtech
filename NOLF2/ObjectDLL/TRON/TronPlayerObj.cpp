@@ -10,14 +10,26 @@
 ;
 ****************************************************************************/
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TronPlayerObj.h"
+#include "Projectile.h"
+#include "IONode.h"
+#include "ConsoleVarRamp.h"
+#include "CamFX.h"
 #include "WeaponFireInfo.h"
 #include "Attachments.h"
 #include "ParsedMsg.h"
 #include "Weapon.h"
+#include "Weapons.h"
+#include "ServerButeMgr.h"
 #include "FXButeMgr.h"
 #include "LightCycleMgr.h"
+#include "VersionMgr.h"
+#include "GameServerShell.h"
+#include "MissionButeMgr.h"
+#include "ServerMissionMgr.h"
+#include <string>
+#include <vector>
 
 BEGIN_CLASS(CTronPlayerObj)
 END_CLASS_DEFAULT_FLAGS(CTronPlayerObj, CPlayerObj, NULL, NULL, CF_HIDDEN)
@@ -27,16 +39,94 @@ END_CLASS_DEFAULT_FLAGS(CTronPlayerObj, CPlayerObj, NULL, NULL, CF_HIDDEN)
 #define TRIGGER_ACQUIRE_PROCEDURAL				"ACQUIREPROC"
 #define TRIGGER_ACQUIRE_PRIMITIVE				"ACQUIREPRIM"
 #define TRIGGER_ADD_BUILD_POINTS				"ADDBUILDPOINTS"
-#define TRIGGER_START_LIGHTCYCLE				"STARTLIGHTCYCLE"
-#define TRIGGER_END_LIGHTCYCLE					"ENDLIGHTCYCLE"
+#define TRIGGER_ACQUIRE_PSET					"ACQUIREPSET"
+#define TRIGGER_ACQUIRE_BUILD_POINTS			"ACQUIREBUILDPOINTS"
+#define TRIGGER_ACQUIRE_NOTE					"ACQUIRENOTE"
+
+namespace
+{
+	// The retail Attributes\Inventory.txt lists the notes that "acquirenote" names.
+	// Type 0 is an email, type 1 is a build note and 2 or more is a help file.
+	// A build note gives its Points to the player.
+	class CTronNoteTable : public CGameButeMgr
+	{
+	public:
+		struct Note { int nType; int nPoints; };
+
+		Note const* Find(char const* pszName)
+		{
+			if (!m_bLoaded)
+			{
+				m_bLoaded = true;
+				Init("Attributes\\Inventory.txt");
+			}
+			for (size_t i = 0; i < m_aNames.size(); ++i)
+			{
+				if (stricmp(m_aNames[i].c_str(), pszName) == 0)
+					return &m_aNotes[i];
+			}
+			return LTNULL;
+		}
+
+		LTBOOL Init(const char* szAttributeFile) override
+		{
+			if (!Parse(szAttributeFile))
+			{
+				g_pLTServer->CPrint("ACQUIRENOTE: cannot read %s. Notes are ignored.", szAttributeFile);
+				return LTFALSE;
+			}
+			char szTag[32];
+			char szName[128];
+			for (int i = 0; ; ++i)
+			{
+				sprintf(szTag, "Note%d", i);
+				if (!m_buteMgr.Exist(szTag)) break;
+				szName[0] = '\0';
+				m_buteMgr.GetString(szTag, "Name", "", szName, sizeof(szName));
+				m_aNames.push_back(szName);
+				m_aNotes.push_back(Note{ m_buteMgr.GetInt(szTag, "Type", 2), m_buteMgr.GetInt(szTag, "Points", 0) });
+			}
+			m_buteMgr.Term();
+			return LTTRUE;
+		}
+
+	private:
+		bool m_bLoaded = false;
+		std::vector<std::string> m_aNames;
+		std::vector<Note> m_aNotes;
+	};
+
+	CTronNoteTable s_NoteTable;
+}
 
 CMDMGR_BEGIN_REGISTER_CLASS( CTronPlayerObj )
 	CMDMGR_ADD_MSG( ACQUIRESUB,		-1,		NULL,			"ACQUIRESUB <Subroutine Name> [state] [condition]")
 	CMDMGR_ADD_MSG( ACQUIREADD,		-1,		NULL,			"ACQUIREADD <Additive Name>")
 	CMDMGR_ADD_MSG( ACQUIREPROC,	-1,		NULL,			"ACQUIREPROC <Procedural Name>")
 	CMDMGR_ADD_MSG( ACQUIREPRIM,	-1,		NULL,			"ACQUIREPRIM <Primitive Name>")
-	CMDMGR_ADD_MSG( ACQUIREPRIM,	-1,		NULL,			"STARTLIGHTCYCLE")
-	CMDMGR_ADD_MSG( ACQUIREPRIM,	-1,		NULL,			"ENDLIGHTCYCLE")
+	CMDMGR_ADD_MSG( STARTLIGHTCYCLE,	1,	NULL,			"STARTLIGHTCYCLE")
+	CMDMGR_ADD_MSG( ENDLIGHTCYCLE,	1,		NULL,			"ENDLIGHTCYCLE")
+	CMDMGR_ADD_MSG( STARTSUPERCYCLE,	1,	NULL,			"STARTSUPERCYCLE")
+	CMDMGR_ADD_MSG( RACETRIGGER,	2,		NULL,			"RACETRIGGER <trigger>")
+	CMDMGR_ADD_MSG( RACETRIGGERNO,	-1,		NULL,			"RACETRIGGERNO [trigger]")
+	CMDMGR_ADD_MSG( ACQUIREPSET,	2,		NULL,			"ACQUIREPSET <1-8>")
+	CMDMGR_ADD_MSG( SETHITPOINTS,	2,		NULL,			"SETHITPOINTS <hit points>")
+	CMDMGR_ADD_MSG( SETENERGY,		2,		NULL,			"SETENERGY <energy>")
+	CMDMGR_ADD_MSG( FULLENERGY,		1,		NULL,			"FULLENERGY")
+	CMDMGR_ADD_MSG( LOCKWEAPON,		1,		NULL,			"LOCKWEAPON")
+	CMDMGR_ADD_MSG( UNLOCKWEAPON,	1,		NULL,			"UNLOCKWEAPON")
+	CMDMGR_ADD_MSG( DESTROYPROJECTILE,	1,	NULL,			"DESTROYPROJECTILE")
+	CMDMGR_ADD_MSG( MANAGESUBS,		1,		NULL,			"MANAGESUBS")
+	CMDMGR_ADD_MSG( SETSUBHELP,		2,		NULL,			"SETSUBHELP <note>")
+	CMDMGR_ADD_MSG_ARG_RANGE( ANNOUNCEMENT,	2,	3,	NULL,	"ANNOUNCEMENT <string id> [build points]")
+	CMDMGR_ADD_MSG( ANNOUNCEMENTFINALVERSIONNUMBER,	1,	NULL,	"ANNOUNCEMENTFINALVERSIONNUMBER")
+	CMDMGR_ADD_MSG( WAVECOMPLETE,	1,		NULL,			"WAVECOMPLETE")
+	CMDMGR_ADD_MSG( SPAWNAICYCLES,	1,		NULL,			"SPAWNAICYCLES")
+	CMDMGR_ADD_MSG( KILLALLAILC,	1,		NULL,			"KILLALLAILC")
+	CMDMGR_ADD_MSG( MAXZOOM,		2,		NULL,			"MAXZOOM <zoom>")
+	CMDMGR_ADD_MSG( 3PCAM,			1,		NULL,			"3PCAM")
+	CMDMGR_ADD_MSG( 1PCAM,			1,		NULL,			"1PCAM")
+	CMDMGR_ADD_MSG( ENABLELCDIALOG,	-1,		NULL,			"ENABLELCDIALOG [0|1]")
 CMDMGR_END_REGISTER_CLASS( CTronPlayerObj, CPlayerObj )
 
 // Subroutine states
@@ -48,12 +138,12 @@ char *g_SubStates[] =
 };
 int g_nNumSubStates = (sizeof(g_SubStates) / sizeof(char *));
 
-// Subroutine conditions (subject to change)
+// The retail conditions. The archive bins and the levels send "Foreign".
 char *g_SubConditions[] =
 {
 	"NORMAL",
 	"INFECTED",
-	"NONCOMPATIBLE"
+	"FOREIGN"
 };
 int g_nNumSubConditions = (sizeof(g_SubConditions) / sizeof(char *));
 
@@ -61,7 +151,6 @@ int g_nNumSubConditions = (sizeof(g_SubConditions) / sizeof(char *));
 namespace
 {
 	int8 const TRONPLAYEROBJ_NO_DEFEND = -1;
-	float const TRONPLAYEROBJ_CLIENT_CAMERA_TIME_OLD_THRESHOLD = 1.0f;
 }
 
 
@@ -80,14 +169,25 @@ CTronPlayerObj::CTronPlayerObj()
 	, m_nDefendDuration( 0 )
 	, m_cDefendType( TRONPLAYEROBJ_NO_DEFEND )
 	, m_cDefendAmmoId( WMGR_INVALID_ID )
+	, m_cDefendWeaponId( WMGR_INVALID_ID )
+	, m_pSwatWeapons( LTNULL )
+	, m_bSwatWeaponMissing( false )
 {
 	// Default sheeyot
 	memset(m_iPerformanceRatings,0,NUM_RATINGS*sizeof(uint8));
-	m_byPSets = 0;
+	// Retail Ratings.txt MaxValue. The client sends the maxima with each compile.
+	memset(m_iPerformanceRatingMax,20,NUM_RATINGS*sizeof(uint8));
+	m_iPermissionSet = 0;
 	m_byOldPSets = 0;
 	m_nArmorPercentage = 0;
 	m_nBuildPoints = 100; // Start the player off with 100 of these, so sayeth Andy.
 	m_nOldBuildPoints = 100;
+	m_bSendPings = false;
+	m_bSendPSets = false;
+	m_bShieldPrismActive = false;
+	m_nShieldPrismVersion = 0;
+	m_bShieldPrismCorrupt = false;
+	m_LightCyclePlayer.Init(this);
 }
 
 
@@ -101,6 +201,11 @@ CTronPlayerObj::CTronPlayerObj()
 
 CTronPlayerObj::~CTronPlayerObj()
 {
+	if ( m_pSwatWeapons )
+	{
+		debug_delete( m_pSwatWeapons );
+		m_pSwatWeapons = LTNULL;
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -119,6 +224,18 @@ uint32 CTronPlayerObj::ObjectMessageFn( HOBJECT hSender,
 
 	switch ( messageID )
 	{
+		case MID_UTILITY_SUBROUTINE:
+		{
+			m_UtilitySubroutines.Read( pMsg );
+			return 1;
+		}
+
+		case MID_CONTINUOUS_FIRE_RELEASE:
+		{
+			HandleContinuousFireRelease( (DamageType)pMsg->Readuint8() );
+			return 1;
+		}
+
 		case MID_PROJECTILE:
 		{
 			bool bMessageHandled;
@@ -133,6 +250,30 @@ uint32 CTronPlayerObj::ObjectMessageFn( HOBJECT hSender,
 	}
 
 	return CPlayerObj::ObjectMessageFn(hSender, pMsg);
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::HandleContinuousFireRelease()
+//
+//	PURPOSE:	Retail CContinuousFireHelper (OBJECT.LTO 0x101606d0) sends the
+//				release to each AI that its fire damaged. The port fires from
+//				the client, so the AIs are the ones that take the progressive
+//				damage of this player.
+//
+// ----------------------------------------------------------------------- //
+
+void CTronPlayerObj::HandleContinuousFireRelease( DamageType eDamageType )
+{
+	CTList<CCharacter*>* pAIs = g_pCharacterMgr->GetCharacterList( CCharacterMgr::kList_AIs );
+	for ( CCharacter** ppChar = pAIs->GetItem( TLIT_FIRST ); ppChar; ppChar = pAIs->GetItem( TLIT_NEXT ) )
+	{
+		CDestructible* pDamage = (*ppChar)->GetDestructible();
+		if ( pDamage && pDamage->IsTakingProgressiveDamageFrom( eDamageType, m_hObject ) )
+		{
+			SendTriggerMsgToObject( this, (*ppChar)->m_hObject, LTFALSE, "GOAL_SpecialDamage CONTINUOUSFIRERELEASE=0" );
+		}
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -159,131 +300,74 @@ bool CTronPlayerObj::HandleMessageProjectile( HOBJECT hSender,
 
 
 		case MPROJ_START_SWAT_BLOCK:
-		case MPROJ_START_HOLD_BLOCK:
-		case MPROJ_START_ARM_BLOCK:
 		{
-			// get the rest of the info
+			// Retail: the swat block gives no defence (only the hold block does).
+			return true;
+		}
 
-			// get the weapon id
+		case MPROJ_BLOCKED:
+		{
+			// Retail 0x10062892: the disc gives the impact type of the block, and the client plays its view effect.
+			uint8 nImpactType = pMsg->Readuint8();
+			CAutoMessage cMsg;
+			cMsg.Writeuint8( MID_PROJECTILE );
+			cMsg.Writeuint8( MPROJ_BLOCKED );
+			cMsg.Writeuint8( nImpactType );
+			g_pLTServer->SendToClient( cMsg.Read(), m_hClient, MESSAGE_GUARANTEED );
+			return true;
+		}
+
+		case MPROJ_START_HOLD_BLOCK:
+		case MPROJ_END_HOLD_BLOCK:
+		{
+			// The client writes the ammo id, then its time and the animation length in ms.
 			uint8 cAmmoId = pMsg->Readuint8();
+			int32 nClientTime = static_cast< int32 >( pMsg->Readuint32() );
+			int32 nDuration = static_cast< int32 >( pMsg->Readuint32() );
 
-			// get the timestamp
-			uint32 nDefendTimestamp = pMsg->Readuint8();
-
-			// get the animation length
-			uint32 nDefendDuration = pMsg->Readuint8();
-
-			// make sure the current weapon is the weapon
-			// being blocked with
-			CWeapon* pWeapon = m_pPlayerAttachments->GetWeapon();
-			if ( pWeapon->GetAmmoId() != cAmmoId )
+			CWeapon* pWeapon = m_pPlayerAttachments ? m_pPlayerAttachments->GetWeapon() : NULL;
+			if ( !pWeapon || pWeapon->GetAmmoId() != cAmmoId )
 			{
-				// Tut tut, no cheating!
-				//
-				// The weapon the user is trying to block with is
-				// different from the current weapon.
-				ASSERT( 0 );
-
+				g_pLTServer->CPrint( "TronPlayerObj: block message %d refused, ammo %d is not the current ammo", (int)nProjectileMessageSubType, (int)cAmmoId );
 				return true;
 			}
 
-			if ( TRONPLAYEROBJ_NO_DEFEND != m_cDefendType )
+			if ( MPROJ_START_HOLD_BLOCK == nProjectileMessageSubType )
 			{
-				// we are already handling a block, check
-				// if the new one is valid
-				if ( ( m_nDefendClientTimeStarted + m_nDefendDuration ) >
-					 static_cast< int >( nDefendTimestamp ) )
+				if ( ( TRONPLAYEROBJ_NO_DEFEND != m_cDefendType ) &&
+				     ( ( m_nDefendClientTimeStarted + m_nDefendDuration ) > nClientTime ) )
 				{
-					// Tut, tut, no cheating!
-					//
-					// The timestamp passed by the client is faster
-					// than is allowed.  If this assert is hit check,
-					// to make sure a defensive animation isn't getting
-					// nixed prematurely.
-					ASSERT( 0 );
-
+					g_pLTServer->CPrint( "TronPlayerObj: hold block refused, it starts before the end of the previous block animation" );
 					return true;
 				}
 			}
+			else if ( MPROJ_START_HOLD_BLOCK != m_cDefendType )
+			{
+				g_pLTServer->CPrint( "TronPlayerObj: end of hold block refused, no hold block started" );
+				return true;
+			}
 
-			// we're ok with the new block, setup the info
+			if ( MPROJ_START_HOLD_BLOCK == nProjectileMessageSubType )
+			{
+				m_bShieldPrismActive = ( pMsg->Readuint8() != 0 );
+				m_nShieldPrismVersion = pMsg->Readuint8();
+				m_bShieldPrismCorrupt = ( pMsg->Readuint8() != 0 );
+			}
+
 			m_cDefendType = nProjectileMessageSubType;
-			m_nDefendClientTimeStarted = nDefendTimestamp;
-			m_nDefendServerTimeStarted =
-				static_cast< int >(
-					g_pLTServer->GetTime() * 1000.0f
-				);
-			m_nDefendDuration = nDefendDuration;
+			m_nDefendClientTimeStarted = nClientTime;
+			m_nDefendServerTimeStarted = static_cast< int >( g_pLTServer->GetTime() * 1000.0f );
+			m_nDefendDuration = nDuration;
 			m_cDefendAmmoId = cAmmoId;
+			m_cDefendWeaponId = static_cast< uint8 >( pWeapon->GetId() );
 
+			if ( getenv( "LT_DEBUG_DAMAGE" ) )
+			{
+				g_pLTServer->CPrint( "LTBLOCK %s weapon=%d duration=%dms prism=%d version=%d corrupt=%d", ( MPROJ_START_HOLD_BLOCK == m_cDefendType ) ? "start" : "end", (int)m_cDefendWeaponId, (int)nDuration,
+					(int)m_bShieldPrismActive, (int)m_nShieldPrismVersion, (int)m_bShieldPrismCorrupt );
+			}
 			return true;
 		}
-		break;
-
-		case MPROJ_END_HOLD_BLOCK:
-		{
-			// get the rest of the info
-
-			// get the weapon id
-			uint8 cAmmoId = pMsg->Readuint8();
-
-			// get the timestamp
-			uint32 nDefendTimestamp = pMsg->Readuint8();
-
-			// get the animation length
-			uint32 nDefendDuration = pMsg->Readuint8();
-
-			// make sure the current weapon is the weapon
-			// being blocked with
-			CWeapon* pWeapon = m_pPlayerAttachments->GetWeapon();
-			if ( pWeapon->GetAmmoId() != cAmmoId )
-			{
-				// Tut tut, no cheating!
-				//
-				// The weapon the user is trying to block with is
-				// different from the current weapon.
-				ASSERT( 0 );
-
-				return true;
-			}
-
-			if ( MPROJ_START_HOLD_BLOCK != m_cDefendType )
-			{
-				// Woa!  We can't end the hold block until
-				// after it starts!  Something is out of
-				// order, or there's some cheating going on!
-				ASSERT( 0 );
-
-				return true;
-			}
-
-			if ( ( m_nDefendClientTimeStarted + m_nDefendDuration ) >
-				 static_cast< int >( nDefendTimestamp ) )
-			{
-				// Tut, tut, no cheating!
-				//
-				// The timestamp passed by the client is faster
-				// than is allowed.  If this assert is hit check,
-				// to make sure a defensive animation isn't getting
-				// nixed prematurely.
-				ASSERT( 0 );
-
-				return true;
-			}
-
-			// we're ok with the new block, setup the info
-			m_cDefendType = nProjectileMessageSubType;
-			m_nDefendClientTimeStarted = nDefendTimestamp;
-			m_nDefendServerTimeStarted =
-				static_cast< int >(
-					g_pLTServer->GetTime() * 1000.0f
-				);
-			m_nDefendDuration = nDefendDuration;
-			m_cDefendAmmoId = cAmmoId;
-
-			return true;
-		}
-		break;
 
 		default:
 		{
@@ -316,13 +400,26 @@ void CTronPlayerObj::Save(ILTMessage_Write *pMsg, uint32 dwSaveFlags)
 	{
 		SAVE_BYTE(m_iPerformanceRatings[i]);
 	}
-	SAVE_BYTE(m_byPSets);
+	SAVE_BYTE(m_iPermissionSet);
 	SAVE_BYTE(m_byOldPSets);
 	SAVE_BYTE(m_nArmorPercentage);
 	SAVE_WORD(m_nBuildPoints);
 	SAVE_WORD(m_nOldBuildPoints);
 
 	CPlayerObj::Save(pMsg, dwSaveFlags);
+
+	m_LightCyclePlayer.Save(pMsg);
+
+	for(int i=0;i<NUM_RATINGS;i++)
+	{
+		SAVE_BYTE(m_iPerformanceRatingMax[i]);
+	}
+
+	SAVE_BYTE((uint8)m_aPings.size());
+	for (size_t i = 0; i < m_aPings.size(); ++i)
+	{
+		SAVE_CHARSTRING(m_aPings[i].c_str());
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -338,13 +435,63 @@ void CTronPlayerObj::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	{
 		LOAD_BYTE(m_iPerformanceRatings[i]);
 	}
-	LOAD_BYTE(m_byPSets);
+	LOAD_BYTE(m_iPermissionSet);
 	LOAD_BYTE(m_byOldPSets);
+	// A loaded game starts the client with no sets, and a level change keeps the sets of the last level.
+	// Send the sets again, also if Respawn does not change them.
+	m_bSendPSets = true;
 	LOAD_BYTE(m_nArmorPercentage);
+	// Before save version 8 this byte held a part of a float, not a percentage.
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) < CVersionMgr::kSaveVersion__TronCharacterItems )
+	{
+		g_pLTServer->CPrint("CTronPlayerObj: older save, the armor percentage %d is reset to 0 until the next compile.", (int)m_nArmorPercentage);
+		m_nArmorPercentage = 0;
+	}
 	LOAD_WORD(m_nBuildPoints);
 	LOAD_WORD(m_nOldBuildPoints);
+	// The client starts a loaded game at version 1.0.0. Send the build points again.
+	m_nOldBuildPoints = (uint16)~m_nBuildPoints;
 
 	CPlayerObj::Load(pMsg, dwLoadFlags);
+
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronLightCycle )
+	{
+		m_LightCyclePlayer.Load(pMsg, dwLoadFlags);
+	}
+
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronRatings )
+	{
+		for(int i=0;i<NUM_RATINGS;i++)
+		{
+			LOAD_BYTE(m_iPerformanceRatingMax[i]);
+		}
+	}
+	else
+	{
+		// Older saves hold ratings of the 2002 scale (0 to 100).
+		g_pLTServer->CPrint("CTronPlayerObj: older save, the performance ratings are reset to 0 of 20 until the next compile.");
+		memset(m_iPerformanceRatings,0,NUM_RATINGS*sizeof(uint8));
+		memset(m_iPerformanceRatingMax,20,NUM_RATINGS*sizeof(uint8));
+	}
+
+	m_aPings.clear();
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronPlayerPings )
+	{
+		uint8 nPings = 0;
+		LOAD_BYTE(nPings);
+		char szName[128];
+		for (uint8 i = 0; i < nPings; ++i)
+		{
+			LOAD_CHARSTRING(szName, sizeof(szName));
+			m_aPings.push_back(szName);
+		}
+	}
+	else
+	{
+		g_pLTServer->CPrint("CTronPlayerObj: older save, no ping list. The character pings stay off until the next ADDPING.");
+	}
+	// Retail 10062d60: a load sends each ping to the client again, with no sound.
+	m_bSendPings = !m_aPings.empty();
 }
 
 // ----------------------------------------------------------------------- //
@@ -355,6 +502,20 @@ void CTronPlayerObj::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 //
 // ----------------------------------------------------------------------- //
 
+// Retail 0x10062e00: the client option "Disc auto aims at enemies". In multiplayer, retail replaces a set
+// option with the auto aim setting of the host game. The port host screen does not send that setting.
+static bool ReadDiscAutoAim( ILTMessage_Read *pMsg )
+{
+	bool bAutoAim = pMsg->Readbool();
+	static bool s_bLogged = false;
+	if ( bAutoAim && IsMultiplayerGame() && !s_bLogged )
+	{
+		s_bLogged = true;
+		g_pLTServer->CPrint( "Disc auto aim: the host game has no auto aim setting in the port. The client option is used." );
+	}
+	return bAutoAim;
+}
+
 void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 											  ILTMessage_Read *pMsg,
                                               WeaponFireInfo *pInfo )
@@ -362,7 +523,16 @@ void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 	// 
 	ASSERT( 0 != pInfo );
 
-	LTRESULT ltResult;
+	// CClientWeapon::SendFireMessage writes the subroutine values first.
+	pInfo->fDamageMultiplier = pMsg->Readfloat();
+	pInfo->nVectorsPerRound = pMsg->Readuint8();
+	pInfo->nSubroutineVersion = pMsg->Readuint8();
+	pInfo->bSubroutineCorrupt = pMsg->Readbool();
+	pInfo->fRange = pMsg->Readfloat();
+	if ( !( pInfo->fDamageMultiplier >= 0.0f ) )
+	{
+		pInfo->fDamageMultiplier = 1.0f;
+	}
 
 	switch ( nWeaponType )
 	{
@@ -380,6 +550,8 @@ void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 
 			// get the disc tracking type
 			pInfo->nDiscTrackingType = pMsg->Readuint8();
+
+			pInfo->bDiscAutoAim = ReadDiscAutoAim( pMsg );
 
 			switch ( pInfo->nDiscTrackingType )
 			{
@@ -424,9 +596,7 @@ void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 			};
 
 			// is there extra cluster information?
-			uint8 nIsCluster;
-			ltResult = pMsg->ReadByteFL( nIsCluster );
-			ASSERT( LT_OK == ltResult );
+			uint8 nIsCluster = pMsg->Readuint8();
 
 			if ( nIsCluster )
 			{
@@ -435,28 +605,41 @@ void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 				//
 
 				// get the horizontal spread
-				uint16 nTmp;
-				ltResult = pMsg->ReadWordFL( nTmp );
-				ASSERT( LT_OK == ltResult );
+				uint16 nTmp = pMsg->Readuint16();
 				UncompressAngleFromShort( nTmp, &pInfo->fHorizontalSpread );
 
 				// get the horizontal perturb
-				uint8 nHorizontalPerturb;
-				ltResult = pMsg->ReadByteFL( nHorizontalPerturb );
-				ASSERT( LT_OK == ltResult );
+				uint8 nHorizontalPerturb = pMsg->Readuint8();
 				UncompressAngleFromByte( nHorizontalPerturb, &pInfo->fHorizontalPerturb );
 
 				// get the vertical spread
-				uint8 nVerticalSpread;
-				ltResult = pMsg->ReadByteFL( nVerticalSpread );
-				ASSERT( LT_OK == ltResult );
+				uint8 nVerticalSpread = pMsg->Readuint8();
 				UncompressAngleFromByte( nVerticalSpread, &pInfo->fVerticalSpread );
 
 				// get the number of shards
-				ltResult = pMsg->ReadByteFL( pInfo->nNumberOfShards );
-				ASSERT( LT_OK == ltResult );
+				pInfo->nNumberOfShards = pMsg->Readuint8();
 			}
 
+		}
+		break;
+
+		case MWEAPFIRE_SUFFUSION:
+		{
+			// Retail 0x10062f27.
+			pInfo->fChargeDamageMultiplier = pMsg->Readfloat() + 1.0f;
+			pInfo->nVectorsPerRound = pMsg->Readuint8();
+		}
+		break;
+
+		case MWEAPFIRE_BALL:
+		{
+			// Retail 0x10062f00. The client sends 0 when the ammo has no ball class data.
+			float fThrowVelocity = pMsg->Readfloat();
+			if ( fThrowVelocity > 0.0f )
+			{
+				pInfo->bOverrideVelocity = LTTRUE;
+				pInfo->fOverrideVelocity = fThrowVelocity;
+			}
 		}
 		break;
 
@@ -470,8 +653,51 @@ void CTronPlayerObj::GetExtraFireMessageInfo( uint8 nWeaponType,
 		}
 		break;
 	};
+
+	// Retail 0x100822e7: the subroutine part comes after the weapon part.
+	pInfo->subroutineFire.Read( pMsg );
+	if ( getenv( "LT_DEBUG_DAMAGE" ) )
+	{
+		const SubroutineFireData &rData = pInfo->subroutineFire;
+		char szFlags[kNumSubroutineFireSlots * 2 + 1];
+		for ( int i = 0; i < kNumSubroutineFireSlots; ++i )
+		{
+			szFlags[i * 2] = rData.abActive[i] ? '1' : '0';
+			szFlags[i * 2 + 1] = rData.abCorrupt[i] ? '1' : '0';
+		}
+		szFlags[kNumSubroutineFireSlots * 2] = '\0';
+		g_pLTServer->CPrint( "LTFIRE subroutines=%s megahurtz=%.2f corrode=%.2f/%.2f primcharge=%.2f",
+			szFlags, rData.fMegaHurtzDamageMultiplier, rData.fCorrodeAmount, rData.fCorrodeDuration,
+			rData.fPrimitiveChargeDamageMultiplier );
+	}
 }
 
+
+// Retail 10066fb0 and 10067180: the player keeps the names of the pings that are on.
+void CTronPlayerObj::SetPing(const char* pszName, bool bOn)
+{
+	for (std::vector<std::string>::iterator it = m_aPings.begin(); it != m_aPings.end(); ++it)
+	{
+		if (stricmp(it->c_str(), pszName) == 0)
+		{
+			if (!bOn)
+				m_aPings.erase(it);
+			return;
+		}
+	}
+	if (bOn)
+		m_aPings.push_back(pszName);
+}
+
+// Retail 10066fb0: the client shows or removes the portrait of the ping.
+void CTronPlayerObj::SendPing(const char* pszName, bool bOn)
+{
+	CAutoMessage cPingMsg;
+	cPingMsg.Writeuint8(MID_PING);
+	cPingMsg.WriteString(pszName);
+	cPingMsg.Writeuint8(bOn ? 1 : 0);
+	g_pLTServer->SendToClient(cPingMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+}
 
 // ----------------------------------------------------------------------- //
 //
@@ -485,17 +711,28 @@ void CTronPlayerObj::UpdateInterface( bool bForceUpdate )
 	if ( !m_pPlayerAttachments ) return;
 	if (!m_hClient || !g_pWeaponMgr) return;
 
-	// See if the psets have changed...
-	if(m_byPSets != m_byOldPSets)
+	if (m_bSendPings)
 	{
-		m_byOldPSets = m_byPSets;
+		m_bSendPings = false;
+		for (size_t i = 0; i < m_aPings.size(); ++i)
+			SendPing(m_aPings[i].c_str(), true);
+		g_pLTServer->CPrint("CTronPlayerObj: %d ping(s) sent to the client again after the load.", (int)m_aPings.size());
+	}
+
+	// See if the psets have changed...
+	if(m_iPermissionSet != m_byOldPSets || m_bSendPSets)
+	{
+		m_byOldPSets = m_iPermissionSet;
+		m_bSendPSets = false;
 
 		CAutoMessage cMsg;
 		cMsg.Writeuint8(MID_PLAYER_INFOCHANGE);
 		cMsg.Writeuint8(IC_PSETS_ID);
+		// Retail clients read the sets from the first byte. The native-macos
+		// client reads them from the amount, so write them in both.
+		cMsg.Writeuint8(m_iPermissionSet);
 		cMsg.Writeuint8(0);
-		cMsg.Writeuint8(0);
-		cMsg.Writefloat(m_byPSets);
+		cMsg.Writefloat((LTFLOAT)m_iPermissionSet);
 		g_pLTServer->SendToClient(cMsg.Read(), m_hClient, MESSAGE_GUARANTEED);
 	}
 
@@ -526,8 +763,9 @@ void CTronPlayerObj::UpdateInterface( bool bForceUpdate )
 // ----------------------------------------------------------------------- //
 LTBOOL CTronPlayerObj::Update()
 {
-	// Call down to the base class
-	return(CPlayerObj::Update());
+	LTBOOL bRet = CPlayerObj::Update();
+	m_LightCyclePlayer.Update();
+	return bRet;
 }
 
 // ----------------------------------------------------------------------- //
@@ -539,15 +777,281 @@ LTBOOL CTronPlayerObj::Update()
 // ----------------------------------------------------------------------- //
 void CTronPlayerObj::HandleCompile(ILTMessage_Read *pMsg)
 {
-	// First read in the armor percentage
-	m_nArmorPercentage = pMsg->Readuint8();
+	// The client sends the armor, virus and energy scalar fractions (CTronPlayerStats::Compile).
+	float fArmor = LTCLAMP(pMsg->Readfloat(), 0.0f, 1.0f);
+	pMsg->Readfloat();
+	pMsg->Readfloat();
+	m_nArmorPercentage = (uint8)(fArmor * 100.0f + 0.5f);
 
-	// Read in the performance ratings
 	for (int i = 0; i < NUM_RATINGS; i++)
 	{
 		m_iPerformanceRatings[i] = pMsg->Readuint8();
+		m_iPerformanceRatingMax[i] = pMsg->Readuint8();
+	}
+
+	ApplyRatingMaxima();
+
+	if( getenv("LT_DEBUG_DAMAGE") )
+	{
+		g_pLTServer->CPrint("LTCOMPILE armor=%d%% ratings=%d %d %d %d %d of %d max health=%.0f/%.0f energy=%.0f/%.0f", (int)m_nArmorPercentage,
+			m_iPerformanceRatings[0], m_iPerformanceRatings[1], m_iPerformanceRatings[2], m_iPerformanceRatings[3], m_iPerformanceRatings[4],
+			m_iPerformanceRatingMax[0], m_damage.GetHitPoints(), m_damage.GetMaxHitPoints(), m_damage.GetEnergy(), m_damage.GetMaxEnergy());
 	}
 }
+
+// Retail OBJECT.LTO 10063560: the health rating sets the maximum health and the energy
+// rating the maximum energy, from 100 at rating 0 to 200 at the top. A surge gives 300.
+// The current value keeps its fraction of the maximum.
+static float RatingMaximum(uint8 nRating, uint8 nMax)
+{
+	const float fFraction = nMax ? (float)nRating / (float)nMax : 1.0f;
+	return fFraction >= 1.0f ? 300.0f : 100.0f + 100.0f * fFraction;
+}
+
+void CTronPlayerObj::ApplyRatingMaxima()
+{
+	const float fOldMaxHealth = m_damage.GetMaxHitPoints();
+	const float fNewMaxHealth = RatingMaximum(m_iPerformanceRatings[Rating_Health], m_iPerformanceRatingMax[Rating_Health]);
+	m_damage.SetMaxHitPoints(fNewMaxHealth);
+	if (fOldMaxHealth > 0.0f)
+		m_damage.SetHitPoints(m_damage.GetHitPoints() * fNewMaxHealth / fOldMaxHealth);
+
+	const float fOldMaxEnergy = m_damage.GetMaxEnergy();
+	const float fNewMaxEnergy = RatingMaximum(m_iPerformanceRatings[Rating_Energy], m_iPerformanceRatingMax[Rating_Energy]);
+	m_damage.SetMaxEnergy(fNewMaxEnergy);
+	if (fOldMaxEnergy > 0.0f)
+		m_damage.SetEnergy(m_damage.GetEnergy() * fNewMaxEnergy / fOldMaxEnergy);
+
+	if (!GetClient())
+		return;
+
+	const uint8 aIds[] = { IC_MAX_HEALTH_ID, IC_MAX_ENERGY_ID };
+	const float aValues[] = { fNewMaxHealth, fNewMaxEnergy };
+	for (int i = 0; i < 2; i++)
+	{
+		CAutoMessage cMsg;
+		cMsg.Writeuint8(MID_PLAYER_INFOCHANGE);
+		cMsg.Writeuint8(aIds[i]);
+		cMsg.Writeuint8(0);
+		cMsg.Writeuint8(0);
+		cMsg.Writefloat(aValues[i]);
+		g_pLTServer->SendToClient(cMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+	}
+	m_bForceUpdateInterface = true;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::HandleEnergyAndWeaponCommand
+//
+//	PURPOSE:	The retail player commands SETHITPOINTS, SETENERGY, FULLENERGY
+//				(OBJECT.LTO 0x10079250, 0x1007934b, 0x10078596), LOCKWEAPON
+//				and UNLOCKWEAPON (0x100655d0, 0x100656a0)
+//
+// ----------------------------------------------------------------------- //
+
+bool CTronPlayerObj::HandleEnergyAndWeaponCommand(const CParsedMsg &cMsg)
+{
+	static CParsedMsg::CToken s_cTok_SetHitPoints("SETHITPOINTS");
+	static CParsedMsg::CToken s_cTok_SetEnergy("SETENERGY");
+	static CParsedMsg::CToken s_cTok_FullEnergy("FULLENERGY");
+	static CParsedMsg::CToken s_cTok_LockWeapon("LOCKWEAPON");
+	static CParsedMsg::CToken s_cTok_UnlockWeapon("UNLOCKWEAPON");
+	static CParsedMsg::CToken s_cTok_DestroyProjectile("DESTROYPROJECTILE");
+
+	const CParsedMsg::CToken &cCommand = cMsg.GetArg(0);
+	if (cCommand == s_cTok_SetHitPoints || cCommand == s_cTok_SetEnergy)
+	{
+		if (cMsg.GetArgCount() < 2)
+		{
+			g_pLTServer->CPrint("%s: no value. Ignoring the command.", cCommand.c_str());
+			return true;
+		}
+		float fValue = (float)atof(cMsg.GetArg(1));
+		if (cCommand == s_cTok_SetHitPoints)
+		{
+			if (fValue < 1.0f)
+			{
+				g_pLTServer->CPrint("Warning: Cannot set hit points to %.1f, minimal acceptable value is 1.0", fValue);
+				g_pLTServer->CPrint("         Ignoring trigger \"SetHitPoints\"");
+				return true;
+			}
+			m_damage.SetHitPoints(LTMIN(fValue, m_damage.GetMaxHitPoints()));
+		}
+		else
+		{
+			// Retail clamps the energy to the maximum hit points. The maximum energy is the limit that makes sense.
+			m_damage.SetEnergy(LTCLAMP(fValue, 0.0f, m_damage.GetMaxEnergy()));
+		}
+		return true;
+	}
+	if (cCommand == s_cTok_FullEnergy)
+	{
+		m_damage.SetEnergy(m_damage.GetMaxEnergy());
+		return true;
+	}
+	// Retail 0x100793fb.
+	if (cCommand == s_cTok_DestroyProjectile)
+	{
+		DestroyProjectiles();
+		return true;
+	}
+	if (cCommand == s_cTok_LockWeapon || cCommand == s_cTok_UnlockWeapon)
+	{
+		if (m_hClient)
+		{
+			CAutoMessage cLockMsg;
+			cLockMsg.Writeuint8(MID_WEAPON_LOCK);
+			cLockMsg.Writeuint8(cCommand == s_cTok_LockWeapon ? 1 : 0);
+			g_pLTServer->SendToClient(cLockMsg.Read(), m_hClient, MESSAGE_GUARANTEED);
+		}
+		return true;
+	}
+	return false;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::HandleAnnouncementCommand
+//
+//	PURPOSE:	The retail player commands ANNOUNCEMENT (OBJECT.LTO 0x10067c60)
+//				and ANNOUNCEMENTFINALVERSIONNUMBER (0x1006526c)
+//
+// ----------------------------------------------------------------------- //
+
+bool CTronPlayerObj::HandleAnnouncementCommand(const CParsedMsg &cMsg)
+{
+	static CParsedMsg::CToken s_cTok_Announcement("ANNOUNCEMENT");
+	static CParsedMsg::CToken s_cTok_AnnouncementFinalVersion("ANNOUNCEMENTFINALVERSIONNUMBER");
+
+	const CParsedMsg::CToken &cCommand = cMsg.GetArg(0);
+	CAutoMessage cAnnounceMsg;
+	if (cCommand == s_cTok_Announcement)
+	{
+		if (cMsg.GetArgCount() < 2)
+		{
+			g_pLTServer->CPrint("ANNOUNCEMENT: no string id. Ignoring the command.");
+			return true;
+		}
+		cAnnounceMsg.Writeuint8(MID_ANNOUNCEMENT);
+		cAnnounceMsg.Writeuint32((uint32)atoi(cMsg.GetArg(1)));
+		cAnnounceMsg.Writeuint32(cMsg.GetArgCount() > 2 ? (uint32)atoi(cMsg.GetArg(2)) : 0);
+	}
+	else if (cCommand == s_cTok_AnnouncementFinalVersion)
+	{
+		cAnnounceMsg.Writeuint8(MID_ANNOUNCEMENT_FINAL_VERSION);
+	}
+	else
+	{
+		return false;
+	}
+
+	if (m_hClient)
+	{
+		g_pLTServer->SendToClient(cAnnounceMsg.Read(), m_hClient, MESSAGE_GUARANTEED);
+	}
+	return true;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::UseEnergy
+//
+//	PURPOSE:	Take the energy of a weapon shot from the player
+//
+// ----------------------------------------------------------------------- //
+
+void CTronPlayerObj::UseEnergy(float fAmount)
+{
+	// A negative amount gives energy: the Energy Claw takes it from its target.
+	if ( fAmount == 0.0f || fAmount != fAmount )
+	{
+		return;
+	}
+
+	const float fBefore = m_damage.GetEnergy();
+	m_damage.SetEnergy( LTCLAMP( fBefore - fAmount, 0.0f, LTMAX( fBefore, m_damage.GetMaxEnergy() ) ) );
+
+	if( getenv("LT_DEBUG_DAMAGE") )
+	{
+		g_pLTServer->CPrint("LTENERGY use=%.2f before=%.2f after=%.2f", fAmount, fBefore, m_damage.GetEnergy());
+	}
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::GetSwatWeapon
+//
+//	PURPOSE:	Get the fake melee weapon of the swat block (retail 0x10068180)
+//
+// ----------------------------------------------------------------------- //
+
+CWeapon* CTronPlayerObj::GetSwatWeapon()
+{
+	if ( m_pSwatWeapons )
+	{
+		return m_pSwatWeapons->GetCurWeapon();
+	}
+	if ( m_bSwatWeaponMissing )
+	{
+		return LTNULL;
+	}
+
+	char szName[64] = "";
+	g_pServerButeMgr->GetPlayerAttributeString( "SwatWeapon", szName, sizeof( szName ) );
+	WEAPON const *pWeaponData = szName[0] ? g_pWeaponMgr->GetWeapon( szName ) : LTNULL;
+	if ( !pWeaponData )
+	{
+		g_pLTServer->CPrint( "CTronPlayerObj: the SwatWeapon \"%s\" of SERVERBUTES.TXT is not a weapon. The swat block does no damage.", szName );
+		m_bSwatWeaponMissing = true;
+		return LTNULL;
+	}
+
+	m_pSwatWeapons = debug_new( CWeapons );
+	m_pSwatWeapons->Init( m_hObject );
+	m_pSwatWeapons->ObtainWeapon( pWeaponData->nId );
+	m_pSwatWeapons->ChangeWeapon( pWeaponData->nId );
+	return m_pSwatWeapons->GetCurWeapon();
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::HandleSwatMeleeAttack
+//
+//	PURPOSE:	Fire the swat weapon from the fire position and path of the client (retail 0x10063d60)
+//
+// ----------------------------------------------------------------------- //
+
+void CTronPlayerObj::HandleSwatMeleeAttack(ILTMessage_Read *pMsg)
+{
+	LTVector vFirePos = pMsg->ReadLTVector();
+	LTVector vPath = pMsg->ReadLTVector();
+
+	CWeapon *pWeapon = GetSwatWeapon();
+	if ( !pWeapon )
+	{
+		return;
+	}
+	if ( vPath.MagSqr() <= 0.0f )
+	{
+		g_pLTServer->CPrint( "CTronPlayerObj: the swat attack has no direction. It is ignored." );
+		return;
+	}
+	vPath.Normalize();
+
+	WeaponFireInfo weaponFireInfo;
+	weaponFireInfo.hFiredFrom = m_hObject;
+	weaponFireInfo.vFirePos = vFirePos;
+	weaponFireInfo.vFlashPos = vFirePos;
+	weaponFireInfo.vPath = vPath;
+	WeaponState eState = pWeapon->Fire( weaponFireInfo );
+	if ( getenv( "LT_DEBUG_DAMAGE" ) )
+	{
+		g_pLTServer->CPrint( "LTSWAT fire from (%.0f %.0f %.0f) dir (%.2f %.2f %.2f) range=%d state=%d", VEC_EXPAND( vFirePos ), VEC_EXPAND( vPath ), pWeapon->GetWeaponData()->nRange, (int)eState );
+	}
+}
+
 
 // ----------------------------------------------------------------------- //
 //
@@ -560,486 +1064,122 @@ bool CTronPlayerObj::IsDefending() const
 {
 	switch ( m_cDefendType )
 	{
-		case MPROJ_START_SWAT_BLOCK:
-		{
-			int32 nCurrentTime =
-				static_cast< int >(
-					g_pLTServer->GetTime() * 1000.0f
-				);
-
-			if ( ( m_nDefendServerTimeStarted + m_nDefendDuration ) > nCurrentTime )
-			{
-				return true;
-			}
-			else
-			{
-				return false;
-			}
-		}
-		break;
-
 		case MPROJ_START_HOLD_BLOCK:
-		{
 			return true;
-		}
-		break;
 
 		case MPROJ_END_HOLD_BLOCK:
 		{
-			int32 nCurrentTime =
-				static_cast< int >(
-					g_pLTServer->GetTime() * 1000.0f
-				);
-
-			if ( ( m_nDefendServerTimeStarted + m_nDefendDuration ) > nCurrentTime )
-			{
-				return true;
-			}
-			else
-			{
-				return false;
-			}
+			int32 nCurrentTime = static_cast< int >( g_pLTServer->GetTime() * 1000.0f );
+			return ( ( m_nDefendServerTimeStarted + m_nDefendDuration ) > nCurrentTime );
 		}
-		break;
-
-		case MPROJ_START_ARM_BLOCK:
-		{
-			int32 nCurrentTime =
-				static_cast< int >(
-					g_pLTServer->GetTime() * 1000.0f
-				);
-
-			if ( ( m_nDefendServerTimeStarted + m_nDefendDuration ) > nCurrentTime )
-			{
-				return true;
-			}
-			else
-			{
-				return false;
-			}
-		}
-		break;
 
 		default:
-		{
-			// not blocking
 			return false;
-		}
-		break;
-	};
+	}
 }
 
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CTronPlayerObj::GetDefensePercentage()
 //
-//	PURPOSE:	How much of the attack damage has our defenese prevented
-//
-//	NOTES:		There are actually 2 defense percentages.  One is based
-//				on timing, i.e. player's reation speed, animation speed,
-//				etc.  The other is based on the player's orientation to
-//				the incoming projectile.  If the vector parameter is
-//				specified, BOTH percentages will be computed and the
-//				combined result will be returned.  If the vector is NOT
-//				specified, only the timing will be computed.
+//	PURPOSE:	Return the part of the damage that the hold block stops, as
+//				retail (0x10063f00): a timing part plus an orientation part,
+//				from the DefenseClassData of the block weapon.
+//				pDamageDir is the travel direction of the damage. If it is
+//				NULL, only the timing part is returned.
 //
 // ----------------------------------------------------------------------- //
-float CTronPlayerObj::GetDefensePercentage( LTVector const *pIncomingProjectilePosition /*=0*/) const
+float CTronPlayerObj::GetDefensePercentage( LTVector const *pDamageDir /*=0*/) const
 {
 	if ( TRONPLAYEROBJ_NO_DEFEND == m_cDefendType )
 	{
-		// not blocking
 		return 0.0f;
 	}
 
-	//
-	// Do this in 2 passes.  The first pass willl determine
-	// the contribution to the defense percentage due to the
-	// timing of the player/animations.  The second pass
-	// will add the contribution of the player's orientation.
-	//
-	float fDefenseTimingPercentage;
-	float fDefenseOrientationPercentage;
+	WEAPON const *pWeaponData = g_pWeaponMgr->GetWeapon( m_cDefendWeaponId );
+	if ( !pWeaponData || !pWeaponData->Defense.bValid )
+	{
+		return 0.0f;
+	}
+	DEFENSECLASSDATA const &defense = pWeaponData->Defense;
 
-	// get the weapon
-	AMMO const *pAmmoData = g_pWeaponMgr->GetAmmo( m_cDefendAmmoId );
-	ASSERT( 0 != pAmmoData );
-	ASSERT( 0 != pAmmoData->pProjectileFX );
-
-	// get the ammo specific data
-	DISCCLASSDATA *pDiscData =
-		dynamic_cast< DISCCLASSDATA* >(
-			pAmmoData->pProjectileFX->pClassData
-		);
-	ASSERT( 0 != pDiscData );
-
-
-	//
-	// Determine Timing Percentage
-	//
+	float fElapsed = g_pLTServer->GetTime() * 1000.0f - static_cast< float >( m_nDefendServerTimeStarted );
+	float fDuration = static_cast< float >( m_nDefendDuration );
+	float fTiming;
 
 	switch ( m_cDefendType )
 	{
-		case MPROJ_START_SWAT_BLOCK:
-		case MPROJ_START_ARM_BLOCK:
-		{
-			// get the current server time
-			float fCurrentServerTime = g_pLTServer->GetTime() * 1000.0f;
-
-			// make sure we're within the range of the block
-			if ( ( static_cast< int >( fCurrentServerTime ) -
-			       m_nDefendServerTimeStarted ) > m_nDefendDuration )
-			{
-				// nope, the block is over
-				return 0.0f;
-			}
-
-			// Swat and Arm defenses are similar, so fill out these
-			// variables uniquely (depending on which case we are
-			// handling), then use the common generic math to figure
-			// out the answer.
-			float fMidpointTime;
-			float fMaxStartTime;
-			float fMaxEndTime;
-			float fStartDefendPercentage;
-			float fMaxDefendPercentage;
-			float fEndDefendPercentage;
-
-			if ( MPROJ_START_SWAT_BLOCK == m_cDefendType )
-			{
-				// determine at exactly what time the midpoint takes place
-				// NOTE: this is relative time, not absolute
-				fMidpointTime = 
-					( pDiscData->fSwatDefendMidpoint * m_nDefendDuration );
-
-				// determine at exactly what time the max starts
-				// NOTE: this is relative time, not absolute
-				fMaxStartTime =
-					fMidpointTime - 
-					fMidpointTime * pDiscData->fSwatDefendStartMaxDefendPercentage;
-
-				// determine at exactly what time the max ends
-				// NOTE: this is relative time, not absolute
-				fMaxEndTime =
-					fMidpointTime +
-					(
-						( m_nDefendDuration - fMidpointTime ) *
-						pDiscData->fSwatDefendEndMaxDefendPercentage
-					);
-
-				// determine the starting defend percentage
-				fStartDefendPercentage = pDiscData->fSwatDefendStartDefendPercentage;
-
-				// detecmine the max defend percentage					
-				fMaxDefendPercentage = pDiscData->fSwatDefendMaxDefendPercentage;
-
-				// determine the ending defend percentage
-				fEndDefendPercentage = pDiscData->fSwatDefendEndDefendPercentage;
-			}
-			else if ( MPROJ_START_ARM_BLOCK == m_cDefendType )
-			{
-				// Not implemented yet.  The main question I haven't figured
-				// out yet is where does the information come from?
-				fMidpointTime = 0.0f;
-				fMaxStartTime = 0.0f;
-				fMaxEndTime = 0.0f;
-				fStartDefendPercentage = 0.0f;
-				fMaxDefendPercentage = 0.0f;
-				fEndDefendPercentage = 0.0f;
-			}
-
-			// determine at exactly how much time we've been in the block
-			// NOTE: this is relative time, not absolute
-			float fBlockTime = 
-				fCurrentServerTime - m_nDefendServerTimeStarted;
-
-			if ( ( -MATH_EPSILON <= fBlockTime ) && 
-			     ( fBlockTime <= fMaxStartTime ) )
-			{
-				// somewhere on the uprise
-				fDefenseTimingPercentage =
-					fStartDefendPercentage + 
-						(
-							(
-								( 
-									fMaxDefendPercentage -
-									fStartDefendPercentage
-								) /
-								fMaxStartTime 
-							) * 
-							fBlockTime
-						);
-			}
-			else if ( ( fMaxStartTime < fBlockTime ) &&
-			          ( fBlockTime <= fMaxEndTime ) )
-			{
-				// within the max range
-				fDefenseTimingPercentage = fMaxDefendPercentage;
-			}
-			else if ( ( fMaxEndTime < fBlockTime ) &&
-			          ( fBlockTime <= m_nDefendDuration ) )
-			{
-				// somewhere on the downfall
-				fDefenseTimingPercentage =
-					fMaxDefendPercentage - 
-						(
-							(
-								( 
-									fMaxDefendPercentage -
-									fEndDefendPercentage
-								) /
-								( m_nDefendDuration - fMaxEndTime )
-							) * 
-							( fBlockTime - fMaxEndTime )
-						);
-			}
-			else
-			{
-				// math problem, we should be here if we are outside
-				// the bounds of the defense
-				ASSERT( 0 );
-				fDefenseTimingPercentage = 0.0f;
-			}
-		}
-		break;
-
-
 		case MPROJ_START_HOLD_BLOCK:
 		{
-			// get the current server time
-			float fCurrentServerTime = g_pLTServer->GetTime() * 1000.0f;
-
-			// determine the starting defend percentage
-			float fStartDefendPercentage = pDiscData->fHoldDefendStartDefendPercentage;
-
-			// determine the max defend percentage					
-			float fMaxDefendPercentage = pDiscData->fHoldDefendMaxDefendPercentage;
-
-			// determine at exactly how much time we've been in the block
-			// NOTE: this is relative time, not absolute
-			float fBlockTime = 
-				fCurrentServerTime - m_nDefendServerTimeStarted;
-
-			if ( ( -MATH_EPSILON <= fBlockTime ) && 
-			     ( fBlockTime <= m_nDefendDuration ) )
+			if ( fElapsed < -MATH_EPSILON )
 			{
-				// somewhere on the uprise
-				fDefenseTimingPercentage =
-					fStartDefendPercentage + 
-						(
-							(
-								( 
-									fMaxDefendPercentage -
-									fStartDefendPercentage
-								) /
-								static_cast< float >( m_nDefendDuration )
-							) * 
-							fBlockTime
-						);
+				fTiming = 0.0f;
 			}
-			else if ( m_nDefendDuration < fBlockTime )
+			else if ( fElapsed <= fDuration && fDuration > 0.0f )
 			{
-				// within the max range
-				fDefenseTimingPercentage = fMaxDefendPercentage;
+				fTiming = defense.fStartDefendPercentage +
+					( defense.fMaxDefendPercentage - defense.fStartDefendPercentage ) / fDuration * fElapsed;
 			}
 			else
 			{
-				// math problem, we should be here if we are outside
-				// the bounds of the defense
-				ASSERT( 0 );
-				fDefenseTimingPercentage = 0.0f;
+				fTiming = defense.fMaxDefendPercentage;
 			}
 		}
 		break;
 
 		case MPROJ_END_HOLD_BLOCK:
 		{
-			// get the current server time
-			float fCurrentServerTime = g_pLTServer->GetTime() * 1000.0f;
-
-			// make sure we're within the range of the block
-			if ( ( static_cast< int >( fCurrentServerTime ) -
-			       m_nDefendServerTimeStarted ) > m_nDefendDuration )
+			if ( fElapsed > fDuration || fDuration <= 0.0f )
 			{
-				// nope, the block is over
 				return 0.0f;
 			}
-
-			// detecmine the max defend percentage					
-			float fMaxDefendPercentage = pDiscData->fHoldDefendMaxDefendPercentage;
-
-			// determine the ending defend percentage
-			float fEndDefendPercentage = pDiscData->fHoldDefendEndDefendPercentage;
-
-			// determine at exactly how much time we've been in the block
-			// NOTE: this is relative time, not absolute
-			float fBlockTime = 
-				fCurrentServerTime - m_nDefendServerTimeStarted;
-
-			// somewhere on the downfall
-			fDefenseTimingPercentage =
-				fMaxDefendPercentage - 
-					(
-						(
-							( 
-								fMaxDefendPercentage -
-								fEndDefendPercentage
-							) /
-							( m_nDefendDuration )
-						) * 
-						( fBlockTime )
-					);
+			fTiming = defense.fMaxDefendPercentage -
+				( defense.fMaxDefendPercentage - defense.fEndDefendPercentage ) / fDuration * fElapsed;
 		}
 		break;
 
 		default:
-		{
-			// There is some type of block defined that we
-			// are not handling, and we SHOULD be handling it.
-			ASSERT( 0 );
-
 			return 0.0f;
-		}
-		break;
-	};
-
-
-	//TODO: skip this section of the camera position is too old?
-
-	// check if the oriention percentage should be computed
-	if ( 0 == pIncomingProjectilePosition )
-	{
-		// No vector specifed, there is no way
-		// to compute orientation defense.
-		return fDefenseTimingPercentage;
 	}
 
-	//
-	// Determine Orientation percentage
-	//
-
-	// The 3 cases are the same, but they could have different
-	// control values.  Figure out what the specific variables
-	// are (depending on the specific type of block), then apply
-	// the generic equations.
-
-	float fOrientationMinDefendPercentage;
-	float fOrientationMaxDefendPercentage;
-	float fOrientationDeadZone;
-	float fOrientationMaxZone;
-
-	switch ( m_cDefendType )
+	if ( !pDamageDir )
 	{
-		case MPROJ_START_SWAT_BLOCK:
+		return fTiming;
+	}
+
+	// Retail uses the reverse of the damage direction, in the horizontal plane.
+	LTVector vToSource( -pDamageDir->x, 0.0f, -pDamageDir->z );
+	LTRotation rRot;
+	g_pLTServer->GetObjectRotation( m_hObject, &rRot );
+	LTVector vForward = rRot.Forward();
+	vForward.y = 0.0f;
+
+	float fOrientation = defense.fOrientationMaxDefense;
+	if ( vToSource.MagSqr() > MATH_EPSILON && vForward.MagSqr() > MATH_EPSILON )
+	{
+		vToSource.Normalize();
+		vForward.Normalize();
+		float fAngle = ltacosf( LTCLAMP( vForward.Dot( vToSource ), -1.0f, 1.0f ) );
+		float fDeadZoneStart = MATH_PI - defense.fOrientationDeadZone;
+
+		if ( fAngle <= defense.fOrientationMaxZone )
 		{
-			fOrientationMinDefendPercentage  = pDiscData->fSwatDefendOrientationMinDefendPercentage;
-			fOrientationMaxDefendPercentage  = pDiscData->fSwatDefendOrientationMaxDefendPercentage;
-			fOrientationDeadZone             = MATH_PI - pDiscData->fSwatDefendOrientationDeadZone;
-			fOrientationMaxZone              = pDiscData->fSwatDefendOrientationMaxZone;
+			fOrientation = defense.fOrientationMaxDefense;
 		}
-		break;
-
-		case MPROJ_START_HOLD_BLOCK:
-		case MPROJ_END_HOLD_BLOCK:
+		else if ( fAngle <= fDeadZoneStart )
 		{
-			fOrientationMinDefendPercentage  = pDiscData->fHoldDefendOrientationMinDefendPercentage;
-			fOrientationMaxDefendPercentage  = pDiscData->fHoldDefendOrientationMaxDefendPercentage;
-			fOrientationDeadZone             = MATH_PI - pDiscData->fHoldDefendOrientationDeadZone;
-			fOrientationMaxZone              = pDiscData->fHoldDefendOrientationMaxZone;
+			fOrientation = defense.fOrientationMaxDefense +
+				( fAngle - defense.fOrientationMaxZone ) *
+				( defense.fOrientationMinDefense - defense.fOrientationMaxDefense ) /
+				( fDeadZoneStart - defense.fOrientationMaxZone );
 		}
-		break;
-
-		case MPROJ_START_ARM_BLOCK:
+		else
 		{
-			// Not implemented yet.  The main question I haven't figured
-			// out yet is where does the information come from?
-			fOrientationMinDefendPercentage  = 0.0f;
-			fOrientationMaxDefendPercentage  = 0.0f;
-			fOrientationDeadZone             = 0.0f;
-			fOrientationMaxZone              = 0.0f;
+			fOrientation = 0.0f;
 		}
-		break;
-
-		default:
-		{
-			// There is some type of block defined that we
-			// are not handling, and we SHOULD be handling it.
-			ASSERT( 0 );
-
-			return 0.0f;
-		}
-		break;
-	};
-
-	LTRESULT ltResult;
-	LTVector vDefendPos;
-	LTVector vDefendPosToProjectile;
-
-	// get the player's position
-	ltResult = g_pLTServer->GetObjectPos( m_hObject, &vDefendPos );
-	ASSERT( LT_OK == ltResult );
-
-	// REMOVE THIS CODE FOR FINAL RELEASE, BUT LEAVE FOR TESTING MULTIPLAYER
-	// print a warning if the time is new enough
-	if ( TRONPLAYEROBJ_CLIENT_CAMERA_TIME_OLD_THRESHOLD < ( g_pLTServer->GetTime() - m_nClientCameraOffsetTimeReceivedMS ) )
-	{
-		g_pLTServer->CPrint( "Client Camera Offset time is low, possible lag\n" );
-		g_pLTServer->CPrint( "   condition that will affect defensive accuracy.\n" );
-		g_pLTServer->CPrint( "   Currnt value is %5.3f units old.\n", ( g_pLTServer->GetTime() - m_nClientCameraOffsetTimeReceivedMS ) );
-
-	}
-	
-	// add the camera offset vDefendPos += m_vClientCameraOffset;
-
-	// find a unit vector from us to the projectile
-	vDefendPosToProjectile  = *pIncomingProjectilePosition -
-	                         ( m_vClientCameraOffset +
-	                           vDefendPos );
-	vDefendPosToProjectile.y = 0;
-	vDefendPosToProjectile.Normalize();
-
-	// determine a forward vector reprensenting the direction the
-	// player is facing
-	LTRotation vPlayerViewOrientation;
-	ltResult = g_pLTServer->GetObjectRotation( m_hObject, &vPlayerViewOrientation );
-	ASSERT( LT_OK == ltResult );
-
-	LTVector vPlayerViewForward = vPlayerViewOrientation.Forward();
-	vPlayerViewForward.y = 0;
-	vPlayerViewForward.Normalize();
-
-	float fDotProd = vPlayerViewForward.Dot( vDefendPosToProjectile );
-
-	// find the angle between the two vectors
-	float fDefenseAngle = ltacosf( vPlayerViewForward.Dot( vDefendPosToProjectile ) );
-
-	if ( ( MATH_EPSILON <= fDefenseAngle) && ( fDefenseAngle <= fOrientationMaxZone ) )
-	{
-		// it's within the max zone
-		fDefenseOrientationPercentage = fOrientationMaxDefendPercentage;
-	}
-	else if ( ( fOrientationMaxZone < fDefenseAngle) && ( fDefenseAngle <= fOrientationDeadZone ) )
-	{
-		// it's within the dropoff range
-		fDefenseOrientationPercentage = 
-			fOrientationMaxDefendPercentage +
-			( fDefenseAngle - fOrientationMaxZone ) *
-				( fOrientationMinDefendPercentage - fOrientationMaxDefendPercentage ) /
-				( fOrientationDeadZone - fOrientationMaxZone );
-	}
-	else if ( fOrientationDeadZone <= fDefenseAngle)
-	{
-		// it's within the dead zone
-		fDefenseOrientationPercentage = 0.0f;
 	}
 
-	//
-	// Final Defense Result
-	//
-
-	float fFinalDefensePercentage = fDefenseTimingPercentage -
-	                                fDefenseOrientationPercentage;
-	return fFinalDefensePercentage;
+	return fTiming + fOrientation;
 }
 
 
@@ -1051,23 +1191,264 @@ float CTronPlayerObj::GetDefensePercentage( LTVector const *pIncomingProjectileP
 //
 // ----------------------------------------------------------------------- //
 
+// Retail damage type numbers (DAMAGETYPES.TXT) that a disc block can reduce:
+// Disc, Sequencer, Cluster, EnemyDisc and ClusterAutoBurst.
+static bool IsBlockableDamage( DamageType eType )
+{
+	switch ( (int)eType )
+	{
+		case 37: case 38: case 39: case 48: case 50:
+			return true;
+		default:
+			return false;
+	}
+}
+
+// Retail 0x10063f00: the damage types of infected ammo (Ball, BallLauncher, DrunkenDims, CorrupticDims).
+static bool IsInfectedAmmoDamage( DamageType eType )
+{
+	switch ( (int)eType )
+	{
+		case 42: case 43: case 44: case 49:
+			return true;
+		default:
+			return false;
+	}
+}
+
+// Retail 0x10063d5d: a hit by infected ammo can corrupt the memory of the player.
+void CTronPlayerObj::RollInfectedAmmoCorruption( DamageType eDamageType )
+{
+	static const char *s_aKeys[] =
+	{
+		"InventoryChanceToBeCorruptedByInfectedAmmoEasy",
+		"InventoryChanceToBeCorruptedByInfectedAmmoNormal",
+		"InventoryChanceToBeCorruptedByInfectedAmmoHard",
+		"InventoryChanceToBeCorruptedByInfectedAmmoVeryHard",
+	};
+	if ( !IsInfectedAmmoDamage( eDamageType ) )
+	{
+		return;
+	}
+	int nDifficulty = g_pGameServerShell ? (int)g_pGameServerShell->GetDifficulty() : (int)GD_NORMAL;
+	nDifficulty = LTCLAMP( nDifficulty, 0, 3 );
+	const float fChance = g_pServerButeMgr->GetPlayerAttributeFloat( s_aKeys[ nDifficulty ] );
+	if ( GetRandom( 0.0f, 1.0f ) < fChance )
+	{
+		SendHitByCorruption();
+	}
+}
+
+// Retail finds the projectiles by the name TronProjectile, which each fired projectile gets.
+// Of these, only the disc handles MPROJ_DESTROY, so the port sends it only to discs.
+void CTronPlayerObj::DestroyProjectiles()
+{
+	HCLASS hDiscClass = g_pLTServer->GetClass( "CDisc" );
+	if ( !hDiscClass )
+	{
+		g_pLTServer->CPrint( "DESTROYPROJECTILE: no CDisc class." );
+		return;
+	}
+	int nDiscs = 0;
+	HOBJECT hObj = g_pLTServer->GetNextObject( LTNULL );
+	while ( hObj )
+	{
+		HOBJECT hNext = g_pLTServer->GetNextObject( hObj );
+		if ( g_pLTServer->IsKindOf( g_pLTServer->GetObjectClass( hObj ), hDiscClass ) )
+		{
+			CProjectile *pProjectile = dynamic_cast< CProjectile* >( g_pLTServer->HandleToObject( hObj ) );
+			if ( pProjectile && pProjectile->GetFiredFrom() == m_hObject )
+			{
+				CAutoMessage cMsg;
+				cMsg.Writeuint32( MID_PROJECTILE );
+				cMsg.Writeuint8( MPROJ_DESTROY );
+				g_pLTServer->SendToObject( cMsg.Read(), m_hObject, hObj, MESSAGE_GUARANTEED );
+				++nDiscs;
+			}
+		}
+		hObj = hNext;
+	}
+	g_pLTServer->CPrint( "DESTROYPROJECTILE: %d discs of the player go away.", nDiscs );
+}
+
+// Retail sends message 151 to the client of the player. The client rolls the antivirus and infects a memory sector.
+void CTronPlayerObj::SendHitByCorruption()
+{
+	if ( !GetClient() )
+	{
+		return;
+	}
+	CAutoMessage cMsg;
+	cMsg.Writeuint8( MID_HIT_BY_CORRUPTION );
+	g_pLTServer->SendToClient( cMsg.Read(), GetClient(), MESSAGE_GUARANTEED );
+}
+
 bool CTronPlayerObj::FilterDamage( DamageStruct *pDamageStruct )
 {
-	// DANO: for testing
-	float fOrigDamage = pDamageStruct->fDamage;
+	RollInfectedAmmoCorruption( pDamageStruct->eType );
 
-	if ( IsDefending() )
+	if ( IsDefending() && IsBlockableDamage( pDamageStruct->eType ) )
 	{
-		// player is defending, attenuate the damage to take
-		float fDefenseModifier = GetDefensePercentage( &pDamageStruct->vDir );
+		float fDefense = GetDefensePercentage( &pDamageStruct->vDir );
+		float fBefore = pDamageStruct->fDamage;
+		pDamageStruct->fDamage *= ( 1.0f - fDefense );
 
-		pDamageStruct->fDamage *= ( 1.0f - fDefenseModifier );
+		if ( getenv( "LT_DEBUG_DAMAGE" ) )
+		{
+			g_pLTServer->CPrint( "LTBLOCK type=%d defense=%.2f damage %.1f -> %.1f", (int)pDamageStruct->eType, fDefense, fBefore, LTMAX( pDamageStruct->fDamage, 0.0f ) );
+		}
+
+		// Retail: a block that stops all the damage cancels the hit.
+		if ( pDamageStruct->fDamage <= 1.0e-11f )
+		{
+			return false;
+		}
+	}
+
+	// Retail: the armor subroutines reduce all damage, except a crush that the player causes.
+	bool bSelfCrush = ( pDamageStruct->eType == DT_CRUSH && pDamageStruct->hDamager == m_hObject );
+	if ( !bSelfCrush )
+	{
+		float fBefore = pDamageStruct->fDamage;
+		pDamageStruct->fDamage -= pDamageStruct->fDamage * ( LTMIN( m_nArmorPercentage, 100 ) / 100.0f );
+		if ( m_nArmorPercentage && getenv( "LT_DEBUG_DAMAGE" ) )
+		{
+			g_pLTServer->CPrint( "LTARMOR type=%d armor=%d damage %.1f -> %.1f", (int)pDamageStruct->eType, (int)m_nArmorPercentage, fBefore, pDamageStruct->fDamage );
+		}
 	}
 
 	// pass the filter up the hierarchy
 	return CPlayerObj::FilterDamage( pDamageStruct );
 }
 
+
+namespace
+{
+	// The retail server reads the Shield_prism values from the subroutine attributes.
+	class CShieldPrismButes : public CGameButeMgr
+	{
+	public:
+		virtual LTBOOL Init( const char* szAttributeFile = "" )
+		{
+			if ( !Parse( szAttributeFile ) )
+			{
+				g_pLTServer->CPrint( "TronPlayerObj: cannot read %s, the Shield_prism deadly block is off", szAttributeFile );
+				return LTFALSE;
+			}
+			char szTag[32];
+			for ( int i = 0; ; ++i )
+			{
+				LTSNPrintF( szTag, sizeof( szTag ), "Subroutine%d", i );
+				if ( !m_buteMgr.Exist( szTag ) )
+				{
+					break;
+				}
+				char szName[64];
+				m_buteMgr.GetString( szTag, "Name", "", szName, sizeof( szName ) );
+				if ( !stricmp( szName, "Shield_prism" ) )
+				{
+					m_strTag = szTag;
+					return LTTRUE;
+				}
+			}
+			g_pLTServer->CPrint( "TronPlayerObj: no Shield_prism record in %s, the deadly block is off", szAttributeFile );
+			return LTFALSE;
+		}
+
+		float GetValue( const char *pszKey, bool bCorrupt, uint8 nVersion )
+		{
+			static const char *s_aDifficulty[] = { "Easy", "Normal", "Hard", "VeryHard" };
+			int nDifficulty = g_pGameServerShell ? (int)g_pGameServerShell->GetDifficulty() : (int)GD_NORMAL;
+			nDifficulty = LTCLAMP( nDifficulty, 0, 3 );
+			char szKey[64];
+			LTSNPrintF( szKey, sizeof( szKey ), "%s%s%s", pszKey, bCorrupt ? "Corrupt" : "", s_aDifficulty[nDifficulty] );
+			CAVector vValue = m_buteMgr.GetVector( m_strTag.c_str(), szKey, CAVector( 0.0, 0.0, 0.0 ) );
+			switch ( nVersion )
+			{
+				case 0: return (float)vValue.Geti();
+				case 1: return (float)vValue.Getj();
+				default: return (float)vValue.Getk();
+			}
+		}
+
+		bool IsValid() const { return !m_strTag.empty(); }
+
+	private:
+		std::string m_strTag;
+	};
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::GetShieldPrism()
+//
+//	PURPOSE:	Values of the retail deadly block (Shield_prism subroutine):
+//				a random damage between DamageMin and DamageMax, and the
+//				velocity of the deflected disc.
+//
+// ----------------------------------------------------------------------- //
+
+bool CTronPlayerObj::GetShieldPrism( float &fDamage, float &fVelocity, LTVector &vDir ) const
+{
+	if ( !m_bShieldPrismActive || MPROJ_START_HOLD_BLOCK != m_cDefendType )
+	{
+		return false;
+	}
+
+	static CShieldPrismButes s_Butes;
+	static bool s_bLoaded = false;
+	if ( !s_bLoaded )
+	{
+		s_bLoaded = true;
+		s_Butes.Init( "Attributes\\Subroutines.txt" );
+	}
+	if ( !s_Butes.IsValid() )
+	{
+		return false;
+	}
+
+	float fMin = s_Butes.GetValue( "DamageMin", m_bShieldPrismCorrupt, m_nShieldPrismVersion );
+	float fMax = s_Butes.GetValue( "DamageMax", m_bShieldPrismCorrupt, m_nShieldPrismVersion );
+	fDamage = GetRandom( fMin, fMax );
+	fVelocity = s_Butes.GetValue( "Velocity", m_bShieldPrismCorrupt, m_nShieldPrismVersion );
+	// Retail 0x1008d900: the rotation of the object, then the pitch of the view about its right axis.
+	LTRotation rRot;
+	g_pLTServer->GetObjectRotation( m_hObject, &rRot );
+	rRot.Rotate( rRot.Right(), m_fPitch );
+	vDir = rRot.Forward();
+	return true;
+}
+
+LTVector CTronPlayerObj::GetShieldPrismStartPos() const
+{
+	LTVector vPos;
+	g_pLTServer->GetObjectPos( m_hObject, &vPos );
+	return vPos + m_vClientCameraOffset;
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronPlayerObj::GetFootstepStimulusScale
+//
+//	PURPOSE:	Retail 0x1008f8c0: Fuzzy_signature scales the footstep
+//				stimulus of the player by AISoundVolumeScalar.
+//
+// ----------------------------------------------------------------------- //
+
+float CTronPlayerObj::GetFootstepStimulusScale() const
+{
+	float fScale = 1.0f;
+	if ( !m_UtilitySubroutines.GetValue( "Fuzzy_signature", "AISoundVolumeScalar", fScale ) )
+	{
+		return 1.0f;
+	}
+	if ( getenv( "LT_DEBUG_UTILITY" ) )
+	{
+		g_pLTServer->CPrint( "LTUTIL footstep stimulus scale %.3f", fScale );
+	}
+	return fScale;
+}
 
 // ----------------------------------------------------------------------- //
 //
@@ -1079,31 +1460,6 @@ bool CTronPlayerObj::FilterDamage( DamageStruct *pDamageStruct )
 
 void CTronPlayerObj::HandleDamage(const DamageStruct& damage)
 {
-	if ( WMGR_INVALID_ID != damage.nAmmoId )
-	{
-		// hit by a weapon of some sort
-		if ( IsDefending() )
-		{
-			// send a message to the player detailing a successful block
-			CAutoMessage cMsg;
-			LTRESULT ltResult;
-
-			cMsg.Writeuint8( MID_PROJECTILE );
-
-			// write the projectile message subtype
-			cMsg.Writeuint8( MPROJ_BLOCKED );
-
-			// write the defense type
-			cMsg.Writeuint8( m_cDefendType );
-
-			// write the defense percentage
-			cMsg.Writefloat( GetDefensePercentage( &damage.vDir ) );
-
-			ltResult = g_pLTServer->SendToClient( cMsg.Read(), m_hClient, MESSAGE_GUARANTEED );
-			ASSERT( LT_OK == ltResult );
-		}
-	}
-
 	CPlayerObj::HandleDamage( damage );
 }
 
@@ -1122,10 +1478,158 @@ bool CTronPlayerObj::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 	static CParsedMsg::CToken s_cTok_Acquire_Procedural(TRIGGER_ACQUIRE_PROCEDURAL);
 	static CParsedMsg::CToken s_cTok_Acquire_Primitive(TRIGGER_ACQUIRE_PRIMITIVE);
 	static CParsedMsg::CToken s_cTok_Add_Build_Points(TRIGGER_ADD_BUILD_POINTS);
-	static CParsedMsg::CToken s_cTok_Start_LightCycle(TRIGGER_START_LIGHTCYCLE);
-	static CParsedMsg::CToken s_cTok_End_LightCycle(TRIGGER_END_LIGHTCYCLE);
+	static CParsedMsg::CToken s_cTok_Acquire_PSet(TRIGGER_ACQUIRE_PSET);
 
-	if(cMsg.GetArg(0) == s_cTok_Acquire_Subroutine)
+	if (HandleEnergyAndWeaponCommand(cMsg) || HandleAnnouncementCommand(cMsg))
+	{
+		return true;
+	}
+
+	// Retail 0x10078d1a: ACQUIREWEAPON calls slot 126 with true, which also gives the
+	// primitive of the weapon. CPlayerObj::OnTrigger then gives the weapon itself.
+	static CParsedMsg::CToken s_cTok_AcquireWeapon("ACQUIREWEAPON");
+	if (cMsg.GetArg(0) == s_cTok_AcquireWeapon && cMsg.GetArgCount() > 1)
+	{
+		std::string sWeapon = cMsg.GetArg(1).c_str();
+		for (uint32 i = 2; i < cMsg.GetArgCount(); ++i)
+		{
+			sWeapon += " ";
+			sWeapon += cMsg.GetArg(i).c_str();
+		}
+		AcquireWeaponPrerequisites(sWeapon.c_str());
+	}
+
+	// The retail levels send these player commands. This source has no code for them.
+	static CParsedMsg::CToken s_cTok_Acquire_Build_Points(TRIGGER_ACQUIRE_BUILD_POINTS);
+	static CParsedMsg::CToken s_cTok_Acquire_Note(TRIGGER_ACQUIRE_NOTE);
+	if (HandleConsoleVarRampCommand(GetClient(), cMsg))
+		return true;
+	if (HandleCamFXCommand(GetClient(), cMsg))
+		return true;
+	// Retail player message 0x10064a4e.
+	if (stricmp(cMsg.GetArg(0), "SETBUILDPOINTS") == 0)
+	{
+		if (cMsg.GetArgCount() > 1)
+		{
+			m_nBuildPoints = (uint16)atoi(cMsg.GetArg(1));
+		}
+		return true;
+	}
+	// Port addition for tests: retail gives the Ideal loadout only with the cheat codes 49 to 53.
+	if (stricmp(cMsg.GetArg(0), "IDEALLOADOUT") == 0)
+	{
+		uint32 nParts = kIdeal_All;
+		if (cMsg.GetArgCount() > 1)
+		{
+			char const* pszPart = cMsg.GetArg(1);
+			if (stricmp(pszPart, "WEAPONS") == 0) nParts = kIdeal_Weapons;
+			else if (stricmp(pszPart, "SUBROUTINES") == 0) nParts = kIdeal_Subroutines;
+			else if (stricmp(pszPart, "PROCEDURALS") == 0) nParts = kIdeal_Procedurals;
+			else if (stricmp(pszPart, "BUILDPOINTS") == 0) nParts = kIdeal_BuildPoints;
+			else
+			{
+				g_pLTServer->CPrint("IDEALLOADOUT: unknown part %s.", pszPart);
+				return true;
+			}
+		}
+		GiveIdealLoadout(nParts);
+		return true;
+	}
+	if (stricmp(cMsg.GetArg(0), "TESTHITBYCORRUPTION") == 0)
+	{
+		SendHitByCorruption();
+		return true;
+	}
+	if (stricmp(cMsg.GetArg(0), "IOCAM") == 0)
+	{
+		IONode::SendIOCamera(GetClient(), cMsg);
+		return true;
+	}
+	static CParsedMsg::CToken s_cTok_Add_Ping("ADDPING");
+	static CParsedMsg::CToken s_cTok_Remove_Ping("REMOVEPING");
+	if (cMsg.GetArg(0) == s_cTok_Add_Ping || cMsg.GetArg(0) == s_cTok_Remove_Ping)
+	{
+		if (cMsg.GetArgCount() < 2)
+		{
+			g_pLTServer->CPrint("%s: no ping name.", cMsg.GetArg(0).c_str());
+			return true;
+		}
+		bool bOn = (cMsg.GetArg(0) == s_cTok_Add_Ping);
+		int nNodes = IONode::SetPing(cMsg.GetArg(1), bOn);
+		g_pLTServer->CPrint("Ping %s is %s on %d I/O node(s).", cMsg.GetArg(1).c_str(), bOn ? "on" : "off", nNodes);
+		SetPing(cMsg.GetArg(1).c_str(), bOn);
+		SendPing(cMsg.GetArg(1).c_str(), bOn);
+		return true;
+	}
+	// Retail 10065b77: MANAGESUBS opens the subroutines screen of the client with its help.
+	if (stricmp(cMsg.GetArg(0), "MANAGESUBS") == 0)
+	{
+		CAutoMessage cSubsMsg;
+		cSubsMsg.Writeuint8(MID_MANAGE_SUBS);
+		g_pLTServer->SendToClient(cSubsMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+		return true;
+	}
+	// Retail 100665a0: SETSUBHELP gives the help note without its ping and makes it the next
+	// help of the subroutines screen.
+	if (stricmp(cMsg.GetArg(0), "SETSUBHELP") == 0)
+	{
+		if (cMsg.GetArgCount() < 2 || !s_NoteTable.Find(cMsg.GetArg(1)))
+		{
+			g_pLTServer->CPrint("SETSUBHELP: unknown note %s.", cMsg.GetArgCount() < 2 ? "" : cMsg.GetArg(1).c_str());
+			return true;
+		}
+		CAutoMessage cHelpMsg;
+		cHelpMsg.Writeuint8(MID_SET_SUB_HELP);
+		cHelpMsg.WriteString(cMsg.GetArg(1));
+		g_pLTServer->SendToClient(cHelpMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+		return true;
+	}
+
+	if(cMsg.GetArg(0) == s_cTok_Acquire_Note)
+	{
+		if (cMsg.GetArgCount() < 2)
+		{
+			g_pLTServer->CPrint("ACQUIRENOTE: no note name.");
+			return true;
+		}
+		CTronNoteTable::Note const* pNote = s_NoteTable.Find(cMsg.GetArg(1));
+		if (!pNote)
+		{
+			g_pLTServer->CPrint("ACQUIRENOTE: unknown note %s.", cMsg.GetArg(1).c_str());
+			return true;
+		}
+		if (pNote->nType == 1 && pNote->nPoints > 0)
+			m_nBuildPoints += pNote->nPoints;
+		g_pLTServer->CPrint("Player acquired note %s (type %d). Build points: %d.", cMsg.GetArg(1).c_str(), pNote->nType, m_nBuildPoints);
+
+		// The client lists the note in the Help Files or Emails menu.
+		CAutoMessage cNoteMsg;
+		cNoteMsg.Writeuint8(MID_NOTE_OBTAINED);
+		cNoteMsg.WriteString(cMsg.GetArg(1));
+		g_pLTServer->SendToClient(cNoteMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+		return true;
+	}
+	else if(cMsg.GetArg(0) == s_cTok_Acquire_Build_Points)
+	{
+		if (cMsg.GetArgCount() > 1)
+		{
+			m_nBuildPoints += atoi(cMsg.GetArg(1));
+			g_pLTServer->CPrint("Player acquired %s build points. Total is %d.", cMsg.GetArg(1).c_str(), m_nBuildPoints);
+		}
+		return true;
+	}
+	else if(cMsg.GetArg(0) == s_cTok_Acquire_PSet)
+	{
+		int nPSet = atoi(cMsg.GetArg(1));
+		if (nPSet < 1 || nPSet > 8)
+		{
+			g_pLTServer->CPrint("ACQUIREPSET: permission set %s is not in 1-8.", cMsg.GetArg(1).c_str());
+			return true;
+		}
+		AddPSets((uint8)(1 << (nPSet - 1)));
+		return true;
+	}
+	else if(cMsg.GetArg(0) == s_cTok_Acquire_Subroutine)
 	{
 		char const* pSub = cMsg.GetArg(1);
 		char const* pState = NULL;
@@ -1145,7 +1649,7 @@ bool CTronPlayerObj::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 			}
 			else
 			{
-				g_pLTServer->CPrint("ERROR - Could not give subroutine to the player with bad 2nd param = (%s). Bad level designer. BAD!!!\n",cMsg.GetArg(2));
+				g_pLTServer->CPrint("ERROR - Could not give subroutine to the player with bad 2nd param = (%s). Bad level designer. BAD!!!\n",cMsg.GetArg(2).c_str());
 				ASSERT(FALSE);
 				return false;
 			}
@@ -1163,7 +1667,7 @@ bool CTronPlayerObj::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 				}
 				else
 				{
-					g_pLTServer->CPrint("ERROR - Could not give subroutine to the player with bad 3rd param = (%s). Bad level designer. BAD!!!\n",cMsg.GetArg(3));
+					g_pLTServer->CPrint("ERROR - Could not give subroutine to the player with bad 3rd param = (%s). Bad level designer. BAD!!!\n",cMsg.GetArg(3).c_str());
 					ASSERT(FALSE);
 					return false;
 				}
@@ -1197,13 +1701,9 @@ bool CTronPlayerObj::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 
 		return true;
 	}
-	else if(cMsg.GetArg(0) == s_cTok_Start_LightCycle)
+	else if(m_LightCyclePlayer.OnTrigger(cMsg))
 	{
-		StartLightCycle();
-	}
-	else if(cMsg.GetArg(0) == s_cTok_End_LightCycle)
-	{
-		EndLightCycle();
+		return true;
 	}
 	
 	// Base-class it
@@ -1313,11 +1813,41 @@ bool CTronPlayerObj::AcquireProcedural(char const* pName)
 // --------------------------------------------------------------------------- //
 bool CTronPlayerObj::AcquirePrimitive(char const* pName)
 {
-	// Send a message to the client
-	CAutoMessage cMsg;
-	cMsg.WriteString(pName);
-	g_pLTServer->SendToClient(cMsg, MID_PRIMITIVE_OBTAINED, GetClient(), MESSAGE_GUARANTEED);
+	// The arsenal already has the weapons of the primitive (CPlayerObj::ObtainAllPlayerWeapons).
+	SendPrimitiveObtained(pName);
 	return true;
+}
+
+// Retail 0x10066340: the server only tells the client that the player has the primitive.
+void CTronPlayerObj::SendPrimitiveObtained(char const* pName)
+{
+	CAutoMessage cMsg;
+	cMsg.Writeuint8(MID_PRIMITIVE_OBTAINED);
+	cMsg.WriteString(pName);
+	g_pLTServer->SendToClient(cMsg.Read(), GetClient(), MESSAGE_GUARANTEED);
+}
+
+// Retail 0x100668d0 (slot 128): a weapon comes with its primitive, and with the subroutine
+// that it needs if the player does not have it. The client cannot select a weapon without
+// its primitive (CClientWeapon::IsWeaponAvailable).
+void CTronPlayerObj::AcquireWeaponPrerequisites(char const* pWeaponName)
+{
+	WEAPON const* pWeapon = g_pWeaponMgr->GetWeapon(pWeaponName);
+	if (!pWeapon)
+	{
+		return;
+	}
+	if (pWeapon->szPrimitiveType && pWeapon->szPrimitiveType[0])
+	{
+		SendPrimitiveObtained(pWeapon->szPrimitiveType);
+	}
+	if (pWeapon->szSubroutineNeeded && pWeapon->szSubroutineNeeded[0])
+	{
+		// Retail gives the subroutine only if the player does not have it (0x100859d0).
+		// The port server does not know the subroutines of the player.
+		g_pLTServer->CPrint("ACQUIREWEAPON %s: the subroutine %s is not given (no server list of player subroutines).",
+			pWeapon->szName, pWeapon->szSubroutineNeeded);
+	}
 }
 
 // ----------------------------------------------------------------------- //
@@ -1376,44 +1906,17 @@ void CTronPlayerObj::ResetDefend()
 	m_nDefendDuration = 0;
 	m_cDefendType = TRONPLAYEROBJ_NO_DEFEND;
 	m_cDefendAmmoId = 0;
+	m_cDefendWeaponId = WMGR_INVALID_ID;
 
 }
 
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	CTronPlayerObj::StartLightCycle
-//
-//	PURPOSE:	Player gets on a light cycle
-//
-// ----------------------------------------------------------------------- //
-bool CTronPlayerObj::StartLightCycle()
-{
-	// Temporarily disabled
-	//SetPhysicsModel(PPM_LIGHTCYCLE);
-	return true;
-}
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	CTronPlayerObj::EndLightCycle
-//
-//	PURPOSE:	Player gets off a light cycle
-//
-// ----------------------------------------------------------------------- //
-bool CTronPlayerObj::EndLightCycle()
-{
-	// Go to normal physics model.
-	SetPhysicsModel(PPM_NORMAL);
-	return true;
-}
 
 void CTronPlayerObj::SetVehiclePhysicsModel(PlayerPhysicsModel eModel)
 {
 	if(eModel == PPM_LIGHTCYCLE)
 	{
-		// Add ourselves to the light cycle manager and start it up
-		g_pLightCycleMgr->AddCyclist(m_hObject);
+		// The cycle is not the PlayerVehicle of the base class: that is the snowmobile.
+		return;
 	}
 
 	CPlayerObj::SetVehiclePhysicsModel(eModel);
@@ -1421,11 +1924,156 @@ void CTronPlayerObj::SetVehiclePhysicsModel(PlayerPhysicsModel eModel)
 
 void CTronPlayerObj::SetNormalPhysicsModel()
 {
-	if(m_ePPhysicsModel == PPM_LIGHTCYCLE)
+	if(m_ePPhysicsModel == PPM_LIGHTCYCLE && g_pLightCycleMgr)
 	{
-		// Remove ourselves from the light cycle manager
 		g_pLightCycleMgr->RemoveCyclist(m_hObject);
 	}
 
 	CPlayerObj::SetNormalPhysicsModel();
+}
+namespace
+{
+	// One item of an Ideal* list: "name [version] [condition]".
+	struct IdealItem
+	{
+		std::string sName;
+		std::string sVersion;
+		std::string sCondition;
+	};
+
+	std::vector<IdealItem> ParseIdealList( std::string const& sList )
+	{
+		std::vector<IdealItem> aItems;
+		size_t nStart = 0;
+		while ( nStart <= sList.size() )
+		{
+			size_t nEnd = sList.find( ',', nStart );
+			if ( std::string::npos == nEnd )
+			{
+				nEnd = sList.size();
+			}
+			std::string sItem = sList.substr( nStart, nEnd - nStart );
+			std::vector<std::string> aWords;
+			size_t nPos = 0;
+			while ( nPos < sItem.size() )
+			{
+				size_t nWordStart = sItem.find_first_not_of( " \t", nPos );
+				if ( std::string::npos == nWordStart )
+				{
+					break;
+				}
+				size_t nWordEnd = sItem.find_first_of( " \t", nWordStart );
+				if ( std::string::npos == nWordEnd )
+				{
+					nWordEnd = sItem.size();
+				}
+				aWords.push_back( sItem.substr( nWordStart, nWordEnd - nWordStart ) );
+				nPos = nWordEnd;
+			}
+			if ( !aWords.empty() )
+			{
+				IdealItem cItem;
+				cItem.sName = aWords[0];
+				if ( aWords.size() > 1 ) cItem.sVersion = aWords[1];
+				if ( aWords.size() > 2 ) cItem.sCondition = aWords[2];
+				aItems.push_back( cItem );
+			}
+			nStart = nEnd + 1;
+		}
+		return aItems;
+	}
+
+	char const* EmptyToNull( std::string const& s )
+	{
+		return s.empty() ? NULL : s.c_str();
+	}
+}
+
+// Retail 0x10066930: a weapon comes with its primitive and with the subroutine that it needs.
+void CTronPlayerObj::GiveIdealWeapons( std::string const& sList )
+{
+	std::vector<IdealItem> aItems = ParseIdealList( sList );
+	for ( size_t i = 0; i < aItems.size(); ++i )
+	{
+		WEAPON const* pWeapon = g_pWeaponMgr->GetWeapon( aItems[i].sName.c_str() );
+		if ( !pWeapon )
+		{
+			g_pLTServer->CPrint( "Ideal loadout: unknown weapon %s.", aItems[i].sName.c_str() );
+			continue;
+		}
+		if ( pWeapon->szPrimitiveType && pWeapon->szPrimitiveType[0] )
+		{
+			AcquirePrimitive( pWeapon->szPrimitiveType );
+		}
+		if ( pWeapon->szSubroutineNeeded && pWeapon->szSubroutineNeeded[0] )
+		{
+			AcquireSubroutine( pWeapon->szSubroutineNeeded, EmptyToNull( aItems[i].sVersion ), EmptyToNull( aItems[i].sCondition ) );
+		}
+		AcquireWeapon( const_cast< char* >( pWeapon->szName ) );
+		g_pLTServer->CPrint( "Ideal loadout: weapon %s.", pWeapon->szName );
+	}
+}
+
+// Retail 0x10084f20 sends "acquiresub name version condition" for each item.
+void CTronPlayerObj::GiveIdealSubroutines( std::string const& sList )
+{
+	std::vector<IdealItem> aItems = ParseIdealList( sList );
+	for ( size_t i = 0; i < aItems.size(); ++i )
+	{
+		AcquireSubroutine( aItems[i].sName.c_str(), EmptyToNull( aItems[i].sVersion ), EmptyToNull( aItems[i].sCondition ) );
+	}
+}
+
+// Retail 0x100850c0 sends "acquireproc name" for each item.
+void CTronPlayerObj::GiveIdealProcedurals( std::string const& sList )
+{
+	std::vector<IdealItem> aItems = ParseIdealList( sList );
+	for ( size_t i = 0; i < aItems.size(); ++i )
+	{
+		AcquireProcedural( aItems[i].sName.c_str() );
+	}
+}
+
+// Retail gives the lists of the mission, then the lists of the level. The build points of
+// the level win if they are more than 0 (0x10085272). Retail does nothing in multiplayer.
+void CTronPlayerObj::GiveIdealLoadout( uint32 nParts )
+{
+	if ( IsMultiplayerGame() )
+	{
+		g_pLTServer->CPrint( "Ideal loadout: retail gives it in single player only." );
+		return;
+	}
+	MISSION* pMission = g_pMissionButeMgr->GetMission( g_pServerMissionMgr->GetCurrentMission() );
+	LEVEL* pLevel = g_pMissionButeMgr->GetLevel( g_pServerMissionMgr->GetCurrentMission(), g_pServerMissionMgr->GetCurrentLevel() );
+	if ( !pMission || !pLevel )
+	{
+		g_pLTServer->CPrint( "Ideal loadout: no data for mission %d level %d.", g_pServerMissionMgr->GetCurrentMission(), g_pServerMissionMgr->GetCurrentLevel() );
+		return;
+	}
+	g_pLTServer->CPrint( "Ideal loadout of mission %d level %d (parts %u).", g_pServerMissionMgr->GetCurrentMission(), g_pServerMissionMgr->GetCurrentLevel(), nParts );
+
+	if ( nParts & kIdeal_Weapons )
+	{
+		GiveIdealWeapons( pMission->cIdeal.sWeapons );
+		GiveIdealWeapons( pLevel->cIdeal.sWeapons );
+	}
+	if ( nParts & kIdeal_Subroutines )
+	{
+		GiveIdealSubroutines( pMission->cIdeal.sSubroutines );
+		GiveIdealSubroutines( pLevel->cIdeal.sSubroutines );
+	}
+	if ( nParts & kIdeal_Procedurals )
+	{
+		GiveIdealProcedurals( pMission->cIdeal.sProcedurals );
+		GiveIdealProcedurals( pLevel->cIdeal.sProcedurals );
+	}
+	if ( nParts & kIdeal_BuildPoints )
+	{
+		int nBuildPoints = ( pLevel->cIdeal.nBuildPoints > 0 ) ? pLevel->cIdeal.nBuildPoints : pMission->cIdeal.nBuildPoints;
+		if ( nBuildPoints > 0 )
+		{
+			m_nBuildPoints = (uint16)nBuildPoints;
+			g_pLTServer->CPrint( "Ideal loadout: %d build points.", nBuildPoints );
+		}
+	}
 }

@@ -440,6 +440,14 @@ void CAITarget::UpdateVisibility()
 		// If no weapon, check from the eyes.
 
 		LTVector vCheckPos;
+#ifdef _TRONBUILD
+		// Retail Tron: if the target was not visible from the weapon, the AI tries its next attack side.
+		if( GetAI()->HasAttackSides() )
+		{
+			vCheckPos = GetAI()->GetAttackSideCheckPosition( !!IsVisibleFromWeapon() );
+		}
+		else
+#endif
 		if( GetAI()->GetCurrentWeapon() )
 		{
 			if( ( GetAI()->GetCurrentWeapon() == GetAI()->GetPrimaryWeapon() ) &&

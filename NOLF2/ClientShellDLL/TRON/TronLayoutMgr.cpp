@@ -9,7 +9,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TronLayoutMgr.h"
 
 #define LO_SUB_TAG					"Subroutine"
@@ -28,6 +28,10 @@
 #define	LO_MENUPIECE_POS			"Pos"
 #define LO_MENUPIECE_LOOPANIM		"LoopAnim"
 #define LO_MENUPIECE_FUNCTION		"Function"
+#define LO_MENUPIECE_LAYER			"Layer"
+#define LO_MENUPIECE_INTROANIM		"IntroAnim"
+#define LO_MENUPIECE_PARENTPIECE	"ParentPiece"
+#define LO_MENUPIECE_PARENTSOCKET	"ParentSocket"
 
 #define LO_HUD_TAG					"HUDLayout"
 #define LO_HUD_HEALTH_ENERGY_FONT	"HealthEnergyFont"
@@ -104,6 +108,13 @@ LTBOOL INT_MENUPIECE::Init(CButeMgr & buteMgr, char* aTagName)
 
     CAVector zero(0.0, 0.0, 0.0);
     vPos = buteMgr.GetVector(aTagName, LO_MENUPIECE_POS, zero);
+
+	int nLayerValue = buteMgr.GetInt(aTagName, LO_MENUPIECE_LAYER, 0);
+	nLayer = (uint8)LTCLAMP(nLayerValue, 0, 255);
+
+	buteMgr.GetString(aTagName, LO_MENUPIECE_INTROANIM, "", szIntroAnim, sizeof(szIntroAnim));
+	buteMgr.GetString(aTagName, LO_MENUPIECE_PARENTPIECE, "", szParentPiece, sizeof(szParentPiece));
+	buteMgr.GetString(aTagName, LO_MENUPIECE_PARENTSOCKET, "", szParentSocket, sizeof(szParentSocket));
 
 	return LTTRUE;
 }
@@ -199,6 +210,39 @@ int CTronLayoutMgr::GetHealthEnergyFont(int nLayout)
 		sprintf(s_aTagName, "%s0", LO_HUD_TAG);
 
 	return GetInt(s_aTagName, LO_HUD_HEALTH_ENERGY_FONT);
+}
+
+static bool SelectHUDTag(CButeMgr &buteMgr, int nLayout, const char *pAttribute, char *pTagName)
+{
+	sprintf(pTagName, "%s%d", LO_HUD_TAG, nLayout);
+	if (buteMgr.Exist(pTagName, pAttribute))
+		return true;
+	sprintf(pTagName, "%s0", LO_HUD_TAG);
+	if (buteMgr.Exist(pTagName, pAttribute))
+		return true;
+	g_pLTClient->CPrint("ERROR CTronLayoutMgr: %s has no attribute %s", pTagName, pAttribute);
+	return false;
+}
+
+LTRect CTronLayoutMgr::GetHUDRect(int nLayout, const char *pAttribute)
+{
+	if (!SelectHUDTag(m_buteMgr, nLayout, pAttribute, s_aTagName))
+		return LTRect(0, 0, 0, 0);
+	return GetRect(s_aTagName, pAttribute);
+}
+
+LTIntPt CTronLayoutMgr::GetHUDPoint(int nLayout, const char *pAttribute)
+{
+	if (!SelectHUDTag(m_buteMgr, nLayout, pAttribute, s_aTagName))
+		return LTIntPt(0, 0);
+	return GetPoint(s_aTagName, pAttribute);
+}
+
+int CTronLayoutMgr::GetHUDInt(int nLayout, const char *pAttribute)
+{
+	if (!SelectHUDTag(m_buteMgr, nLayout, pAttribute, s_aTagName))
+		return 0;
+	return GetInt(s_aTagName, pAttribute);
 }
 
 LTIntPt CTronLayoutMgr::GetInfoTextPos(int nLayout)

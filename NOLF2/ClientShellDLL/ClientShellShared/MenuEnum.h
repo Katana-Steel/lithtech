@@ -31,6 +31,10 @@ ADD_MENU(INVENTORY,MenuInventory)
 ADD_MENU(KEYS,MenuKeys)
 ADD_MENU(INTEL,MenuIntel)
 ADD_MENU(PLAYER,MenuPlayer)
+#ifdef _TRONBUILD
+ADD_MENU(HELP,MenuHelp)
+ADD_MENU(EMAILS,MenuEmails)
+#endif
 
 //this must be the last id
 ADD_MENU(UNASSIGNED,GenericMenu)

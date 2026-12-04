@@ -11,51 +11,32 @@
 // ----------------------------------------------------------------------- //
 
 
-#include <vector>
-
-
 #include "ProjectileDisc.h"
 
 
+// Retail CClusterDisc (vtable 0x10290524): a disc that bursts into an explosion when it hits an
+// object that is not the main world, or when it returns without a hit after a short flight.
 class CClusterDisc : public CDisc
 {
 public:
-	// destructor
 	~CClusterDisc();
 
-	// constructor
 	CClusterDisc();
 
 protected:
-	// setup the disc (called externally)
 	virtual LTBOOL      Setup( CWeapon const*, WeaponFireInfo const& );
 
-	// handles any time a projectile touches something
-	virtual void        HandleTouch( HOBJECT hObj );
+	virtual void        EnterReturnMode( HOBJECT hObj );
 
-	// code to handle state changing information on ReturnMode
-	virtual void        EnterReturnMode( bool bImpact );
+	void                Burst();
 
-	// helper function to create a vector given yaw and pitch
-	void                DetermineShardForwardVector( LTVector *pvForward,
-	                                                 float fYaw,
-	                                                 float fPitch,
-	                                                 float fMagnitude = 1.0f );
+	void                CreateBurstExplosion();
 
-	// launch a shard
-	void                LaunchShard( LTVector const &vForward );
+	virtual void        Save( ILTMessage_Write *pMsg, uint32 dwSaveFlags );
+	virtual void        Load( ILTMessage_Read *pMsg, uint32 dwLoadFlags );
 
-	struct ClusterDiscAngle
-	{
-		float fYaw;
-		float fPitch;
-	};
+	uint8               m_nBurstExplosionAmmoId = WMGR_INVALID_ID;
 
-	typedef std::vector< ClusterDiscAngle > ClusterAngleList;
-
-	ClusterAngleList m_lShardReleaseAngle;
-
-	// number of shards to emit
-	int                 nShardsTotal;
-
+	LTFLOAT             m_fBurstStartTime = 0.0f;
+	LTFLOAT             m_fExplosionSuppressTime = 0.0f;
 };

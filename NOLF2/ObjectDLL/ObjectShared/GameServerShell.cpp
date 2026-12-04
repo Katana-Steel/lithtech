@@ -32,6 +32,11 @@
 #include "AIGoalAbstract.h"
 #include "GadgetTarget.h"
 #include "DecisionObject.h"
+#ifdef _TRONBUILD
+#include "ArchiveBin.h"
+#include "CoreDump.h"
+#include "LightCycleSinglePlayerMissionMgr.h"
+#endif
 #include "DebugLineSystem.h"
 #include "AIVolumeMgr.h"
 #include "AIInformationVolumeMgr.h"
@@ -2405,6 +2410,34 @@ void CGameServerShell::HandleDecision(HCLIENT hSender, ILTMessage_Read *pMsg)
 	HOBJECT hObj = pMsg->ReadObject();
 	uint8 nChoice = pMsg->Readuint8();
 
+#ifdef _TRONBUILD
+	if( hObj && IsKindOf( hObj, "ArchiveBin" ))
+	{
+		ArchiveBin *pBin = (ArchiveBin*)g_pLTServer->HandleToObject( hObj );
+		if( pBin )
+			pBin->HandleChoose( nChoice );
+		return;
+	}
+	if( hObj && IsKindOf( hObj, "CoreDump" ))
+	{
+		CoreDump *pCoreDump = (CoreDump*)g_pLTServer->HandleToObject( hObj );
+		if( pCoreDump )
+			pCoreDump->HandleChoose( nChoice );
+		return;
+	}
+#endif
+
+	if( !hObj )
+	{
+		g_pLTServer->CPrint( "HandleDecision: the object of the window is removed. The choice is ignored." );
+		return;
+	}
+	if( !IsKindOf( hObj, "DecisionObject" ))
+	{
+		g_pLTServer->CPrint( "HandleDecision: the object is not a DecisionObject. The choice is ignored." );
+		return;
+	}
+
 	DecisionObject *pDecisionObject = (DecisionObject*)g_pLTServer->HandleToObject( hObj );
 	if( pDecisionObject )
 	{
@@ -2451,12 +2484,26 @@ void CGameServerShell::HandleProjectileMessage( HCLIENT hSender, ILTMessage_Read
 
 	if ( pPlayer )
 	{
+#ifdef _TRONBUILD
+		// The client message has an 8-bit id, but the object message readers
+		// (CTronPlayerObj, CWeapons, CDisc) read a 32-bit id first.
+		CAutoMessage cForward;
+		cForward.Writeuint32( MID_PROJECTILE );
+		static_cast< ILTMessage_Write* >( cForward )->WriteMessageRaw( CLTMsgRef_Read( pMsg->SubMsg( pMsg->Tell() ) ) );
+		ltResult = g_pLTServer->SendToObject(
+			cForward.Read(),
+			LTNULL,
+			g_pLTServer->ObjectToHandle( pPlayer ),
+			MESSAGE_GUARANTEED
+		);
+#else
 		ltResult = g_pLTServer->SendToObject(
 			pMsg,
 			LTNULL,
 				g_pLTServer->ObjectToHandle( pPlayer ),
 			MESSAGE_GUARANTEED
 		);
+#endif
 		ASSERT( LT_OK == ltResult );
 	}
 }
@@ -2894,6 +2941,13 @@ GameStartPoint* CGameServerShell::FindStartPoint(CPlayerObj* pPlayer)
 		++iter;
 	}
 
+#ifdef _TRONBUILD
+	if( GetGameType() == eGameTypeSingle )
+	{
+		FilterStartPointsByGameType( lstValidStartPts, m_ServerGameOptions.m_LightCycle.nMode );
+	}
+#endif
+
 	// Sort the list based on last time used...
 
 	std::sort(lstValidStartPts.begin(),lstValidStartPts.end(),GameStartPointLesser() );
@@ -3044,7 +3098,12 @@ GameStartPoint* CGameServerShell::FindStartPoint(CPlayerObj* pPlayer)
 	{
 		// We know there is at least one valid start point.
 		
+#ifdef _TRONBUILD
+		// The only valid start point, not the first start point of the world.
+		pStartPt = nCount ? lstValidStartPts[ 0 ] : GameStartPoint::GetStartPointList()[ 0 ];
+#else
 		pStartPt = GameStartPoint::GetStartPointList()[ 0 ];
+#endif
 	}
 
 	if (pStartPt)
@@ -3920,6 +3979,13 @@ bool CGameServerShell::InitGameType()
 	switch( m_ServerGameOptions.m_eGameType )
 	{
 		case eGameTypeSingle:
+#ifdef _TRONBUILD
+			if( m_ServerGameOptions.m_LightCycle.nMode != kLCGameMode_None )
+			{
+				m_pServerMissionMgr = debug_new( CLightCycleSinglePlayerMissionMgr );
+				break;
+			}
+#endif
 			m_pServerMissionMgr = debug_new( CSinglePlayerMissionMgr );
 			break;
 		case eGameTypeCooperative:

@@ -177,6 +177,11 @@ class CDestructible : public IAggregate
 {
 	public :
 
+#ifdef _TRONBUILD
+		// True if the trigger message with this first word goes to this aggregate.
+		static bool IsTriggerVerb(const char* szVerb);
+#endif
+
 		CDestructible();
 		virtual ~CDestructible();
 
@@ -192,6 +197,12 @@ class CDestructible : public IAggregate
 		void ClearProgressiveDamage( DamageType DT = DT_INVALID, bool bUpdateProgressiveDamage = true );
 		void ClearProgressiveDamage( DamageFlags nDamageFlags );
 		LTBOOL IsTakingProgressiveDamage( DamageType DT );
+#ifdef _TRONBUILD
+		void KeepPlainWorldModelUpdating();
+#endif
+#ifdef _TRONBUILD
+		bool IsTakingProgressiveDamageFrom( DamageType DT, HOBJECT hDamager );
+#endif
 
 		virtual void HandleDestruction(HOBJECT hDamager, DamageType eDamageType);
 		virtual void HandleDestruction(HOBJECT hDamager);
@@ -210,6 +221,9 @@ class CDestructible : public IAggregate
         void SetNeverDestroy(LTBOOL bNeverDestroy)	{ m_bNeverDestroy = bNeverDestroy; }
         void SetApplyDamagePhysics(LTBOOL b)		{ m_bApplyDamagePhysics = b; }
         void	SetCantDamageFlags(DamageFlags nFlags)	{ m_nCantDamageFlags = nFlags; }
+#ifdef _TRONBUILD
+		void	SetOnlyDamagedByPlayer(bool bOnly)	{ m_bOnlyDamagedByPlayer = bOnly; }
+#endif
 		DamageFlags	GetCantDamageFlags() const			{ return m_nCantDamageFlags; }
         void	ClearCantDamageFlags(DamageFlags nTypes){ m_nCantDamageFlags &= ~nTypes; }
 		LTBOOL	IsCantDamageType(DamageType dt)		{ return !!(m_nCantDamageFlags & DamageTypeToFlag(dt)); }
@@ -301,6 +315,13 @@ class CDestructible : public IAggregate
         uint32		m_nDamageTriggerCounter;    // How many times we have to be damaged before we send the trigger
         uint32		m_nDamageTriggerNumSends;   // Number of times to send damage trigger message
         DamageFlags	m_nCantDamageFlags;        // What can't damage us
+#ifdef _TRONBUILD
+		// Retail "Friend" brains (Byte) take damage only from a player.
+		bool		m_bOnlyDamagedByPlayer;
+		// Set by the DAMAGESCALAR and MINHITPOINTS messages, as retail.
+		LTFLOAT		m_fDamageScalar;
+		LTFLOAT		m_fMinHitPoints;
+#endif
 
 		// Progressive damage being done...
 

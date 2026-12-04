@@ -10,16 +10,9 @@
 #include "Ratings.h"
 #include "ScreenSpriteMgr.h"
 
-#define ADDITIVE_DEFAULT_FILE	"Attributes\\Additives.txt"
+#define RATINGS_DEFAULT_FILE	"Attributes\\Ratings.txt"
 #define ADDITIVE_MAX_NAME		32
 #define ADDITIVE_MAX_FILE_PATH	64
-
-// TODO
-// IDS_ADDITIVE_DAMAGE
-// IDS_ADDITIVE_DEFENSE
-// IDS_ADDITIVE_ACCURACY
-// IDS_ADDITIVE_STEALTH
-// IDS_ADDITIVE_SUCCESS
 
 struct ADDITIVE
 {
@@ -37,79 +30,58 @@ struct ADDITIVE
 class CRatingMgr;
 extern CRatingMgr* g_pRatingMgr;
 
+// The performance ratings of the player (retail CSHELL.DLL 100513c0, data in
+// Attributes\Ratings.txt). Each rating goes from its minimum to its maximum (0 to 20).
+// A rating at its maximum "surges". Each new major Jet version gives PointsPerLevel points,
+// and the player spends them on the subroutines screen.
 class CRatingMgr : public CGameButeMgr
 {
 public:
 	CRatingMgr();
 	~CRatingMgr();
 
-    LTBOOL      Init(const char* szAttributeFile=ADDITIVE_DEFAULT_FILE);
+	LTBOOL		Init(const char* szAttributeFile=RATINGS_DEFAULT_FILE);
 	void		Term();
 
-	// Load? Save?
+	// Retail 10051710: the initial values of a new game.
+	void		Reset();
 
 	void		SetPerformanceRating(PerformanceRating p, int iVal);
 	uint8		GetRating(PerformanceRating p);
-	uint8		GetBaseRating(PerformanceRating p);
+	uint8		GetMinRating(PerformanceRating p) const { return m_nMin[p]; }
+	uint8		GetMaxRating(PerformanceRating p) const { return m_nMax[p]; }
+	LTBOOL		IsSurgeRating(PerformanceRating p) const { return m_nCurrent[p] >= m_nMax[p]; }
 
-	LTBOOL		IsSurgeRating(PerformanceRating p) {return (m_iAdjustedRating[p] >= 100); }
+	// The points that the player can spend on the ratings.
+	int			GetPoints() const { return m_nPoints; }
+	void		SetPoints(int nPoints) { m_nPoints = nPoints; }
+	int			GetPointsPerLevel() const { return m_nPointsPerLevel; }
+	void		AddLevels(int nLevels) { m_nPoints += nLevels * m_nPointsPerLevel; }
 
-	// MSVC6 does NOT support templated member functions.  This function
-	// belongs here but cannot due to this limitation.  This comment is
-	// here to remind anyone looking for performance ratings that this
-	// function exitst and is ready to go.  See the bottom of this file
-	// for the implementation.
-	//
-	// template <typename T>
-	// T InterpolateRating( PerformanceRating ePerformanceRating,
-	//                      T tMinValue, 
-	//                      T tMaxValue,
-	//                      T tSurgeValue )
+	// Retail 100519a0 and 10051a00.
+	void		Save(ILTMessage_Write *pMsg);
+	void		Load(ILTMessage_Read *pMsg);
 
-	void		RemovePlayerAdditives();
-
-	void		GivePlayerAdditive(ADDITIVE * pAdditive);
+	// The retail game has no additives. The port keeps the 2002 calls and logs them.
 	void		GivePlayerAdditive(char * pszName);
+	ADDITIVE*	GetAdditive(const char *pszName) { return LTNULL; }
+	bool		PlayerHasAdditive(ADDITIVE * pAdditive) { return false; }
 
-	bool		PlayerHasAdditive(ADDITIVE * pAdditive);
-	bool		PlayerHasAdditive(char * pszName);
-
-	void		PopulateRatings();	// function to fill the ratings screen
-
-	ADDITIVE*	GetAdditive(const char *pszName);
-
-	int			GetRatingGoo() { m_iRatingGoo; }
-	void		SetRatingGoo(int iGoo) {m_iRatingGoo = iGoo; }
-	void		AddRatingGoo(int iGoo) {m_iRatingGoo += iGoo; }
 private:
+	int		m_nInitialValue;
+	int		m_nMinValue;
+	int		m_nMaxValue;
+	int		m_nInitialPoints;
+	int		m_nPointsPerLevel;
 
-	void ComputeAdjustedRatings();
-
-	int		m_iRatingGoo;
-	uint8 m_iBaseRating[NUM_RATINGS];			// base player stats
-	uint8 m_iAdjustedRating[NUM_RATINGS];		// stats after additives
-
-	typedef std::vector<ADDITIVE *> AdditiveArray;
-	AdditiveArray m_AddArray;					// all additives in the game
-	AdditiveArray m_PlayerAddArray;
+	int		m_nPoints;
+	uint8	m_nCurrent[NUM_RATINGS];
+	uint8	m_nMin[NUM_RATINGS];
+	uint8	m_nMax[NUM_RATINGS];
 };
 
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	InterpolateRating()
-//
-//	PURPOSE:	Using the specificed rating, map the value to a given range.
-//				If the rating is in Surge mode, return the surge value.
-//				Otherwise, interpolate between the min and max values.
-//
-//				NOTE: this belongs in the CRatingMgr class, but MSVC6
-//				doesn't support member templates so this function must be
-//				placed externally.  I'll place in here to keep it close to
-//				where it is supposed to go.
-
-// ----------------------------------------------------------------------- //
-
+// Retail 100517e0, 10098430 and 100928a0: at a surge the surge value, else
+// tMinValue + (tMaxValue - tMinValue) * rating / maximum.
 template <typename T>
 T InterpolateRating( PerformanceRating ePerformanceRating,
                      T tMinValue,
@@ -117,32 +89,15 @@ T InterpolateRating( PerformanceRating ePerformanceRating,
                      T tSurgeValue )
 {
 	if ( g_pRatingMgr->IsSurgeRating( ePerformanceRating ) )
-	{
-		//
-		// rating is in surge mode
-		//
-		
-		// return the surge value
 		return tSurgeValue;
-	}
-	else
-	{
-		//
-		// rating is NOT in surge mode
-		//
 
-		// get the current rating
-		uint8 nCurrentRating = g_pRatingMgr->GetRating( ePerformanceRating );
-		ASSERT( ( 0 <= nCurrentRating ) && ( 100 >= nCurrentRating ) );
-
-		// return the interpolated value 
-		return tMinValue + ( tMaxValue - tMinValue ) * nCurrentRating / 100;
-	}
+	const float fMax = (float)g_pRatingMgr->GetMaxRating( ePerformanceRating );
+	if ( fMax <= 0.0f )
+		return tMinValue;
+	const float fRating = (float)g_pRatingMgr->GetRating( ePerformanceRating );
+	return (T)( tMinValue + ( tMaxValue - tMinValue ) * ( fRating / fMax ) );
 }
 
 
 
 #endif // __RATINGMGR_H
-// ScreenRatings reports back an amount of goo
-// clears the additives
-// sends the new values of the ratings

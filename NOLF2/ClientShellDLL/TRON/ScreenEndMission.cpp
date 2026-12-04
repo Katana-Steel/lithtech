@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenEndMission.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
@@ -46,7 +46,8 @@ CScreenEndMission::~CScreenEndMission()
 // Build the screen
 LTBOOL CScreenEndMission::Build()
 {
-	CreateTitle(IDS_TITLE_ENDMISSION);
+	// Retail asks for title string 17 (CSHELL 0x1005a347). The English CRES.DLL does not have it, so retail shows no title.
+	CreateTitle(nullptr);
 
 
 	m_pString = AddTextItem(" ",LTNULL,LTNULL,kDefaultPos,LTTRUE);

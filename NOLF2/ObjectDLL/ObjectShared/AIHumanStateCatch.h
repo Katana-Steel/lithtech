@@ -100,6 +100,14 @@ class CAIHumanStateCatch : public CAIHumanState
 		EnumAnimProp	m_eAnimProp2;
 		EnumAnimProp	m_eAnimProp3;
 
+#ifdef _TRONBUILD
+		// Retail holds the catch with the posture and the direction of the catch start.
+		EnumAnimProp	m_eHoldPosture;
+		EnumAnimProp	m_eHoldDirection;
+
+		void ChooseHoldProps();
+#endif
+
 		// Random seed is used to insure that events are replicatable
 		// for debugging reasons.
 		uint32			m_iAnimRandomSeed;

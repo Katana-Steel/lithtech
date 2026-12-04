@@ -20,6 +20,7 @@
 #include "SurfaceFunctions.h"
 #include "RagDoll.h"
 #include "RagDollConstraint.h"
+#include <string>
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -706,69 +707,54 @@ void CBodyFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 //	PURPOSE:	Handle a Death FX key
 //
 // ----------------------------------------------------------------------- //
+// Returns the file name without its directory and extension.
+static std::string GetFileBaseName( const char* szPath )
+{
+	std::string sName( szPath );
+	size_t nSlash = sName.find_last_of( "\\/" );
+	if( nSlash != std::string::npos )
+	{
+		sName.erase( 0, nSlash + 1 );
+	}
+	size_t nDot = sName.rfind( '.' );
+	if( nDot != std::string::npos )
+	{
+		sName.erase( nDot );
+	}
+	return sName;
+}
+
 bool CBodyFX::HandleDeathFXKey( HLOCALOBJ hObj, ArgList* pArgList )
 {
 	// Sanity check
 	if(pArgList->argc < 2)
 		return false;
 
-	// Get the object's filenames
-	char szFullModelPath[512];
-	char szModelName[512];
-	g_pLTClient->GetModelLT()->GetModelDBFilename(m_hServerObject,szFullModelPath,512);
+	char szModelPath[512] = "";
+	g_pLTClient->GetModelLT()->GetModelDBFilename(m_hServerObject, szModelPath, sizeof(szModelPath));
 
-	// Remove the .ltb from the model
-	int nIndex = (int)strlen(szFullModelPath)-4;
-	szFullModelPath[nIndex] = '\0'; // 4 characters from end
-	
-	// Strip off the directory information
-	int nStart = 0;
-	while((nStart == 0) && (nIndex != 0))
+	std::string sFX = "DEATHFX_" + GetFileBaseName( szModelPath ) + "_";
+#ifdef _TRONBUILD
+	// The retail key argument is a placeholder ("DEATHFX junkstring"). The Tron effects
+	// are named after the model and its first skin, for example DEATHFX_IC_Regular_IC_Torso.
+	char szSkinPath[512] = "";
+	g_pLTClient->GetModelLT()->GetSkinFilename(m_hServerObject, 0, szSkinPath, sizeof(szSkinPath));
+	sFX += GetFileBaseName( szSkinPath );
+#else
+	sFX += pArgList->argv[1];
+#endif
+
+	CLIENTFX_CREATESTRUCT fxCS( sFX.c_str(), 0, m_hServerObject );
+	g_pLTClient->GetObjectPos(m_hServerObject,&fxCS.m_vPos);
+
+	bool bResult = g_pClientFXMgr->CreateClientFX( &m_fxDeath, fxCS, LTTRUE );
+	if( !bResult || !m_fxDeath.IsValid() )
 	{
-		// Search backwards until we find a directory separator
-		if((szFullModelPath[nIndex] == '\\') || (szFullModelPath[nIndex] == '/'))
-		{
-			nStart = nIndex+1;
-		}
-		else
-		{
-			nIndex--;
-		}
-	}
-	// Now we've got the start and end of just the model filename
-	strcpy(szModelName,&szFullModelPath[nStart]);
-
-	bool bResult;
-	{
-		// Get the FX name
-		auto szFX = std::make_unique<char[]>(strlen(szModelName)+strlen(pArgList->argv[1])+12);
-		char *cptr = szFX.get();
-		strcat(cptr, "DEATHFX_");
-		strcat(cptr, szModelName);
-		strcat(cptr, "_");
-		strcat(cptr, pArgList->argv[1]);
-
-		// create the effect
-		CLIENTFX_CREATESTRUCT  fxCS( szFX.get(),
-									0,
-									m_hServerObject );
-
-		// Set the parent info & starting pos
-		g_pLTClient->GetObjectPos(m_hServerObject,&fxCS.m_vPos);
-
-		bResult = g_pClientFXMgr->CreateClientFX( &m_fxDeath,
-												fxCS,
-												LTTRUE );
-	}
-	// [kml] We set this because they set it in ClientFXMgr::OnSpecialEffectNotify
-	// Seems superfluous
-	if(!m_fxDeath.IsValid())
-	{
-		// Death FX couldn't start
-		ASSERT(FALSE);
+		g_pLTClient->CPrint( "Unable to create deathfx : %s", sFX.c_str() );
+		return false;
 	}
 
-	return bResult;
+	return true;
 }
 
 // ----------------------------------------------------------------------- //

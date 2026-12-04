@@ -32,6 +32,9 @@ class CCheatMgr
         LTBOOL  Check( const char* pMsg ) { return (pMsg && pMsg[0] ? Check(CParsedMsg(1, (const char * const *)&pMsg)) : LTFALSE); }
         void	ClearCheater() { m_bPlayerCheated = LTFALSE; }
         LTBOOL	IsCheater() { return m_bPlayerCheated; }
+#ifdef _TRONBUILD
+		bool	IsCheatActive( CheatCode nCheatCode ) const { return nCheatCode > CHEAT_NONE && !!s_CheatInfo[nCheatCode].bActive; }
+#endif
 
 		bool	Process( CheatCode nCheatCode,const CParsedMsg &cMsg );
 

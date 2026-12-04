@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientRes.h"
 #include "TronHUDMgr.h"
 #include "TRONPlayerStats.h"
@@ -49,12 +49,16 @@ namespace
 CHUDProgress::CHUDProgress()
 {
 	// Make this something new
-	m_UpdateFlags = kHUDObjectives | kHUDProcedurals;
+	m_UpdateFlags = kHUDObjectives;
 	m_fScale = 0.0f;
 	m_bShow = false;
 	m_nNumObjectives = 0;
+	m_nNumCompletedObjectives = 0;
+	m_nNumSecondaryObjectives = 0;
 	m_nNumProcs = 0;
 	m_pTitleStr = LTNULL;
+	m_hProgressTex = LTNULL;
+	m_fTexWidth = m_fTexHeight = 256.0f;
 	int i;
 	for (i = 0; i < 10; i++)
 	{
@@ -71,6 +75,17 @@ LTBOOL CHUDProgress::Init()
 {
 	UpdateLayout();
 	m_hProgressTex = g_pInterfaceResMgr->GetTexture("interface\\hud\\hud.dtx");
+	uint32 nTexWidth = 0, nTexHeight = 0;
+	if (m_hProgressTex && g_pTexInterface->GetTextureDims(m_hProgressTex, nTexWidth, nTexHeight) == LT_OK && nTexWidth && nTexHeight)
+	{
+		m_fTexWidth = (float)nTexWidth;
+		m_fTexHeight = (float)nTexHeight;
+	}
+	else
+	{
+		g_pLTClient->CPrint("ERROR CHUDProgress: cannot load interface\\hud\\hud.dtx");
+		m_fTexWidth = m_fTexHeight = 256.0f;
+	}
 
 	int i;
 	for (i = 0; i < LAST_PRIM; i++)
@@ -158,6 +173,41 @@ void CHUDProgress::Term()
 		g_pLTClient->GetFontManager()->DestroyPolyString(m_pTitleStr);
 		m_pTitleStr = LTNULL;
 	}
+	ClearObjectiveStrings();
+}
+
+void CHUDProgress::ClearObjectiveStrings()
+{
+	for (int i = 0; i < 10; i++)
+	{
+		CUIFormattedPolyString** apStr[3] = { &m_pObjectiveStr[i], &m_pCompletedObjectiveStr[i], &m_pSecondaryObjectiveStr[i] };
+		for (int j = 0; j < 3; j++)
+		{
+			if (*apStr[j])
+			{
+				g_pLTClient->GetFontManager()->DestroyPolyString(*apStr[j]);
+				*apStr[j] = LTNULL;
+			}
+		}
+	}
+	m_nNumObjectives = 0;
+	m_nNumCompletedObjectives = 0;
+	m_nNumSecondaryObjectives = 0;
+}
+
+// The Tron objective strings carry <color r g b> tags. The tag colour
+// replaces the layout colour for the text after the tag.
+CUIFormattedPolyString * CHUDProgress::CreateObjectiveString(uint32 nStringID, uint32 nColor, TextColorRuns &runs)
+{
+	CUIFont * pFont = g_pInterfaceResMgr->GetFont(m_iObjectiveFont);
+	std::string sText = StripTextColorTags(LoadTempString(nStringID), runs);
+	CUIFormattedPolyString * pStr = g_pLTClient->GetFontManager()->CreateFormattedPolyString(pFont, sText.c_str(), 0.0f, 0.0f);
+	if (pStr)
+	{
+		pStr->SetCharScreenHeight(m_iObjectiveFontSize);
+		pStr->SetColor(nColor);
+	}
+	return pStr;
 }
 
 void CHUDProgress::Render()
@@ -192,6 +242,7 @@ void CHUDProgress::Render()
 				m_pObjectiveStr[i]->GetPosition(&strX, &strY);
 				y = strY;
 				g_pDrawPrim->SetXYWH(&m_InsetPrim, x,y,w,h);
+				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_InsetPrim);
 			}
 		}
@@ -204,9 +255,11 @@ void CHUDProgress::Render()
 				m_pSecondaryObjectiveStr[i]->GetPosition(&strX, &strY);
 				y = strY;
 				g_pDrawPrim->SetXYWH(&m_InsetPrim, x,y,w,h);
+				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_InsetPrim);
 			}
 			// While placing insets, also place a separator for the secondary objectives
+			g_pDrawPrim->SetTexture(m_hProgressTex);
 			g_pDrawPrim->DrawPrim(&m_SeparatorPrim);
 		}
 
@@ -217,6 +270,7 @@ void CHUDProgress::Render()
 			{
 				y = m_ProcPrimArray[i][3].verts[0].y;
 				g_pDrawPrim->SetXYWH(&m_InsetPrim, x,y,w,h);
+				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_InsetPrim);
 			}
 		}
@@ -228,6 +282,7 @@ void CHUDProgress::Render()
 				m_pCompletedObjectiveStr[i]->GetPosition(&strX, &strY);
 				y = strY;
 				g_pDrawPrim->SetXYWH(&m_InsetFullPrim, x,y,w,h);
+				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_InsetFullPrim);
 			}
 		}
@@ -247,6 +302,7 @@ void CHUDProgress::Render()
 	{
 		for (int i = 0; i < m_nNumObjectives; i++)
 		{
+			ApplyTextColorRuns(m_pObjectiveStr[i], m_ObjectiveRuns[i]);
 			m_pObjectiveStr[i]->Render();
 		}
 	}
@@ -254,6 +310,7 @@ void CHUDProgress::Render()
 	{
 		for (int i = 0; i < m_nNumCompletedObjectives; i++)
 		{
+			ApplyTextColorRuns(m_pCompletedObjectiveStr[i], m_CompletedObjectiveRuns[i]);
 			m_pCompletedObjectiveStr[i]->Render();
 		}
 	}
@@ -262,6 +319,7 @@ void CHUDProgress::Render()
 		m_pOptionalStr->Render();
 		for (int i = 0; i < m_nNumSecondaryObjectives; i++)
 		{
+			ApplyTextColorRuns(m_pSecondaryObjectiveStr[i], m_SecondaryObjectiveRuns[i]);
 			m_pSecondaryObjectiveStr[i]->Render();
 		}
 	}
@@ -273,6 +331,7 @@ void CHUDProgress::Render()
 		// draw the individual frame
 		for (i = 0; i < m_nNumProcs; i++)
 		{
+			g_pDrawPrim->SetTexture(m_hProgressTex);
 			g_pDrawPrim->DrawPrim(&m_ProcPrimArray[i][0], 9);
 		}
 		// draw the bitmaps
@@ -283,6 +342,7 @@ void CHUDProgress::Render()
 				// Draw the bar
 				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_BaseBar[i]);
+				g_pDrawPrim->SetTexture(m_hProgressTex);
 				g_pDrawPrim->DrawPrim(&m_ProgressBar[i]);
 
 				// Draw the icons
@@ -313,123 +373,31 @@ void CHUDProgress::Update()
 		m_fScale = g_pInterfaceResMgr->GetXRatio();
 	}
 	
-	// Determine if the change was to the procedurals (i.e. g_pSubroutineMgr->IsProceduralActive())
-	if (dwUpdateFlags && kHUDProcedurals)
-	{
-		if (g_pSubroutineMgr->IsProceduralActive())
-		{
-			CUIFont * pFont = g_pInterfaceResMgr->GetFont(m_iProceduralFont);
-//			int iTextX = m_rcProgress.left + GetPieceWidth(FRAME_LEFT) + GetPieceWidth(BOX_LEFT) + 5;
-
-			m_nNumProcs = 0;
-			for (int i = 0; i < 5; i++)
-			{
-				Procedural * pProc = g_pSubroutineMgr->GetProcedural(i);
-				if (pProc->pSub)
-				{
-					m_fProcPercent[i] = pProc->pSub->fPercentDone;
-					m_nNumProcs++;
-					// just went active?
-					if (!m_bIsProcActive[i])
-					{
-						// Create and position proc name
-						char * szStr = LoadTempString(pProc->nNameId);
-						m_pProcStr[i] = g_pLTClient->GetFontManager()->CreatePolyString(pFont,szStr,0.0f,0.0f);
-						m_pProcStr[i]->SetCharScreenHeight(m_iProceduralFontSize);
-						m_pProcStr[i]->SetColor(m_iProceduralFontColor);
-						m_hProcTex[i] = g_pInterfaceResMgr->GetTexture(pProc->szIdleSkin);
-
-						// create and position sub name
-						szStr = LoadTempString(pProc->pSub->pTronSubroutine->nNameId);
-						m_pSubroutineStr[i] = g_pLTClient->GetFontManager()->CreatePolyString(pFont,szStr,0.0f,0.0f);
-						m_pSubroutineStr[i]->SetCharScreenHeight(m_iProceduralFontSize);
-						m_pSubroutineStr[i]->SetColor(m_iProceduralFontColor);
-						m_hSubTex[i] = g_pInterfaceResMgr->GetTexture(pProc->pSub->pTronSubroutine->szSprite);
-					}
-					// position the subroutine build ring
-				}
-				else
-				{
-					// just went inactive?
-					if (m_bIsProcActive[i])
-					{
-						// destroy proc name
-						g_pLTClient->GetFontManager()->DestroyPolyString(m_pProcStr[i]);
-						m_pProcStr[i] = LTNULL;
-						m_hProcTex[i] = LTNULL;
-
-						// destroy sub name
-						g_pLTClient->GetFontManager()->DestroyPolyString(m_pSubroutineStr[i]);
-						m_pSubroutineStr[i] = LTNULL;
-						m_hSubTex[i] = LTNULL;
-					}
-				}
-				m_bIsProcActive[i] = (pProc->pSub != LTNULL) ? true : false;
-			}
-		}
-	}
-
-//	else // the change was to the objectives.
+	// Retail CHUDProgress shows the objectives only. CHUDProcedurals shows the procedurals.
 	if (dwUpdateFlags && kHUDObjectives)
 	{
-		// clear the local list of strings
-		for (int i = 0; i < 10; i++)
-		{
-			if (m_pObjectiveStr[i])
-			{
-				g_pLTClient->GetFontManager()->DestroyPolyString(m_pObjectiveStr[i]);
-				m_pObjectiveStr[i] = LTNULL;
-			}
-		}
-		m_nNumObjectives = 0;
-		m_nNumCompletedObjectives = 0;
-		m_nNumSecondaryObjectives = 0;
+		ClearObjectiveStrings();
 
-		// query TronPlayerStats for the objectives
-		// add required objectives
-		CUIFont * pFont = g_pInterfaceResMgr->GetFont(m_iObjectiveFont);
 		IDList* pObj = g_pPlayerStats->GetObjectives();
-		for (i = pObj->m_IDArray.size()-1; i >= 0; i--)
+		for (int i = (int)pObj->m_IDArray.size()-1; i >= 0 && m_nNumObjectives < 10; i--)
 		{
-			if (m_nNumObjectives < 10)
-			{
-				uint32 objID = pObj->m_IDArray[i];
-				char * szStr = LoadTempString(objID);
-				m_pObjectiveStr[i] = g_pLTClient->GetFontManager()->CreateFormattedPolyString(pFont, szStr, 0.0f, 0.0f);
-				m_pObjectiveStr[i]->SetCharScreenHeight(m_iObjectiveFontSize);
-				m_pObjectiveStr[i]->SetColor(m_iObjectiveFontColor);
+			m_pObjectiveStr[m_nNumObjectives] = CreateObjectiveString(pObj->m_IDArray[i], m_iObjectiveFontColor, m_ObjectiveRuns[m_nNumObjectives]);
+			if (m_pObjectiveStr[m_nNumObjectives])
 				m_nNumObjectives++;
-			}
 		}
-		// completed objectives
 		pObj = g_pPlayerStats->GetCompletedObjectives();
-		for (i = pObj->m_IDArray.size()-1; i >= 0; i--)
+		for (int i = (int)pObj->m_IDArray.size()-1; i >= 0 && m_nNumCompletedObjectives < 10; i--)
 		{
-			if (m_nNumCompletedObjectives < 10)
-			{
-				uint32 objID = pObj->m_IDArray[i];
-				char * szStr = LoadTempString(objID);
-				m_pCompletedObjectiveStr[i] = g_pLTClient->GetFontManager()->CreateFormattedPolyString(pFont, szStr, 0.0f, 0.0f);
-				m_pCompletedObjectiveStr[i]->SetCharScreenHeight(m_iObjectiveFontSize);
-				m_pCompletedObjectiveStr[i]->SetColor(m_iCompletedObjectiveFontColor);
+			m_pCompletedObjectiveStr[m_nNumCompletedObjectives] = CreateObjectiveString(pObj->m_IDArray[i], m_iCompletedObjectiveFontColor, m_CompletedObjectiveRuns[m_nNumCompletedObjectives]);
+			if (m_pCompletedObjectiveStr[m_nNumCompletedObjectives])
 				m_nNumCompletedObjectives++;
-			}
 		}
-		// Secondary objectives
 		pObj = g_pPlayerStats->GetOptionalObjectives();
-		for (i = pObj->m_IDArray.size()-1; i >= 0; i--)
+		for (int i = (int)pObj->m_IDArray.size()-1; i >= 0 && m_nNumSecondaryObjectives < 10; i--)
 		{
-			if (m_nNumSecondaryObjectives < 10)
-			{
-				uint32 objID = pObj->m_IDArray[i];
-				char * szStr = LoadTempString(objID);
-//				char buf[1024];
-//				sprintf(buf, "(optional) %s", LoadTempString(objID));
-				m_pSecondaryObjectiveStr[i] = g_pLTClient->GetFontManager()->CreateFormattedPolyString(pFont, szStr, 0.0f, 0.0f);
-				m_pSecondaryObjectiveStr[i]->SetCharScreenHeight(m_iObjectiveFontSize);
-				m_pSecondaryObjectiveStr[i]->SetColor(m_iSecondaryObjectiveFontColor);
+			m_pSecondaryObjectiveStr[m_nNumSecondaryObjectives] = CreateObjectiveString(pObj->m_IDArray[i], m_iSecondaryObjectiveFontColor, m_SecondaryObjectiveRuns[m_nNumSecondaryObjectives]);
+			if (m_pSecondaryObjectiveStr[m_nNumSecondaryObjectives])
 				m_nNumSecondaryObjectives++;
-			}
 		}
 	}
 	UpdateGraphics();
@@ -756,5 +724,5 @@ void CHUDProgress::SetUVWH(LT_POLYFT4 * pPrim, LTRect rect)
 	rect.right -= rect.left;
 	rect.bottom -= rect.top;
 
-	g_pDrawPrim->SetUVWH(pPrim, rect.left / 512.0f, rect.top / 512.0f, rect.right / 512.0f, rect.bottom / 512.0f);
+	g_pDrawPrim->SetUVWH(pPrim, rect.left / m_fTexWidth, rect.top / m_fTexHeight, rect.right / m_fTexWidth, rect.bottom / m_fTexHeight);
 }
