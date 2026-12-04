@@ -715,11 +715,17 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 			// The push amount is the distance along the normal behind the plane.  If we had used
 			// a dot product, this number would be negative...
 			fDot2 = -pushAmount.Mag();
-			vNormal = pushAmount / -fDot2;
-			
-			fDot1 = fDot2 + vNormal.Dot(vDeltaPos);
-			newPos = vDeltaPos * (1.0f - ( -fDot1 / ( fDot2 - fDot1 )));
-			newPos += pTestObj->GetPos();
+			newPos = pTestObj->GetPos();
+			// If the boxes only touch, the push amount is zero and the normal is 0/0.
+			if( fDot2 < 0.0f )
+			{
+				vNormal = pushAmount / -fDot2;
+				fDot1 = fDot2 + vNormal.Dot(vDeltaPos);
+				if( fDot2 != fDot1 )
+				{
+					newPos += vDeltaPos * (1.0f - ( -fDot1 / ( fDot2 - fDot1 )));
+				}
+			}
 		}
 
 		moveState.Inherit(pState, pTestObj);
@@ -790,11 +796,17 @@ inline LTBOOL DoSolidBBoxCollision(MoveState *pState, LTObject *pTestObj,
 		// The push amount is the distance along the normal behind the plane.  If we had used
 		// a dot product, this number would be negative...
 		fDot2 = -pushAmount.Mag();
-		vNormal = pushAmount / -fDot2;
-		
-		fDot1 = fDot2 - vNormal.Dot(vDeltaPos);
-		destPos = vDeltaPos * ( -fDot1 / ( fDot2 - fDot1 ));
-		destPos += startPos;
+		// If the boxes only touch, the push amount is zero and the normal is 0/0.
+		if( fDot2 < 0.0f )
+		{
+			vNormal = pushAmount / -fDot2;
+			fDot1 = fDot2 - vNormal.Dot(vDeltaPos);
+			if( fDot2 != fDot1 )
+			{
+				destPos = vDeltaPos * ( -fDot1 / ( fDot2 - fDot1 ));
+				destPos += startPos;
+			}
+		}
 	}
 
 	// Do a collision response.

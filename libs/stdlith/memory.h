@@ -9,7 +9,12 @@
     #endif
 
     #ifndef __MALLOC_H__
+    #ifdef _WIN32
     #include <malloc.h>
+    #else
+    #include <stdlib.h>
+    #include <alloca.h>
+    #endif
     #define __MALLOC_H__
     #endif
 
