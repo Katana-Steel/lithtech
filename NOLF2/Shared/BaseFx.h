@@ -208,7 +208,8 @@
 												m_hParent	 = hParent;
 											}
 
-		char								m_sName[32];
+		// The same size as the group name of the FX file. Tron has group names longer than 31 characters.
+		char								m_sName[128];
 		uint32								m_dwFlags;
 		LTVector							m_vPos;
 		LTRotation							m_rRot;
