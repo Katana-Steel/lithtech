@@ -1,0 +1,72 @@
+diff --git a/src/util/sync/sync_spinlock.h b/src/util/sync/sync_spinlock.h
+index 2715792..ff07ef0 100644
+--- a/src/util/sync/sync_spinlock.h
++++ b/src/util/sync/sync_spinlock.h
+@@ -21,7 +21,11 @@ namespace dxvk::sync {
+   void spin(uint32_t spinCount, const Fn& fn) {
+     while (unlikely(!fn())) {
+       for (uint32_t i = 1; i < spinCount; i++) {
++        #if defined(DXVK_ARCH_X86)
+         _mm_pause();
++        #elif defined(__aarch64__)
++        __asm__ __volatile__("yield");
++        #endif
+         if (fn())
+           return;
+       }
+diff --git a/src/util/util_bit.h b/src/util/util_bit.h
+index 3c65c70..0b68ef3 100644
+--- a/src/util/util_bit.h
++++ b/src/util/util_bit.h
+@@ -1,6 +1,12 @@
+ #pragma once
+ 
+-#ifndef _MSC_VER
++#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
++#define DXVK_ARCH_X86
++#endif
++
++#ifndef DXVK_ARCH_X86
++#include <cstring>
++#elif !defined(_MSC_VER)
+ #if defined(__WINE__) && defined(__clang__)
+ #pragma push_macro("_WIN32")
+ #undef _WIN32
+@@ -55,6 +61,8 @@ namespace dxvk::bit {
+     return _tzcnt_u32(n);
+     #elif defined(__BMI__)
+     return __tzcnt_u32(n);
++    #elif !defined(DXVK_ARCH_X86) && (defined(__GNUC__) || defined(__clang__))
++    return n != 0 ? __builtin_ctz(n) : 32;
+     #elif defined(__GNUC__) || defined(__clang__)
+     uint32_t res;
+     uint32_t tmp;
+@@ -144,7 +152,7 @@ namespace dxvk::bit {
+   template<typename T>
+   bool bcmpeq(const T* a, const T* b) {
+     static_assert(alignof(T) >= 16);
+-    #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
++    #if defined(DXVK_ARCH_X86) && (defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER))
+     auto ai = reinterpret_cast<const __m128i*>(a);
+     auto bi = reinterpret_cast<const __m128i*>(b);
+ 
+diff --git a/src/util/util_vector.h b/src/util/util_vector.h
+index 77cdf29..d2d2b5b 100644
+--- a/src/util/util_vector.h
++++ b/src/util/util_vector.h
+@@ -151,10 +151,15 @@ namespace dxvk {
+ 
+   inline Vector4 replaceNaN(Vector4 a) {
+     Vector4 result;
++    #ifdef DXVK_ARCH_X86
+     __m128 value = _mm_load_ps(a.data);
+     __m128 mask  = _mm_cmpeq_ps(value, value);
+            value = _mm_and_ps(value, mask);
+     _mm_store_ps(result.data, value);
++    #else
++    for (int i = 0; i < 4; i++)
++      result.data[i] = a.data[i] == a.data[i] ? a.data[i] : 0.0f;
++    #endif
+     return result;
+   }
+ 
