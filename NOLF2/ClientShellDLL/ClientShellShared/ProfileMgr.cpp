@@ -26,6 +26,9 @@
 #include "MsgIDs.h"
 #include "VersionMgr.h"
 #include <algorithm>
+#ifdef __LINUX
+#include <filesystem>
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -1704,6 +1707,18 @@ void CProfileMgr::GetProfileList(StringSet& profileList)
 		while(_findnext(hFile, &file) == 0);
 	}
 	_findclose(hFile);
+#else
+	std::error_code ec;
+	for (const auto& entry : std::filesystem::directory_iterator(PROFILE_DIR, ec))
+	{
+		std::string name = entry.path().filename().string();
+		size_t nExtLen = strlen(PROFILE_EXT);
+		if (entry.is_regular_file(ec) && name.size() > nExtLen &&
+			stricmp(name.c_str() + name.size() - nExtLen, PROFILE_EXT) == 0)
+		{
+			profileList.insert(name.substr(0, name.find('.')));
+		}
+	}
 #endif // __LINUX
 }
 
@@ -1839,8 +1854,13 @@ void CProfileMgr::RenameProfile(const std::string& oldName,const std::string& ne
 
 	char oldDir[128];
 	char newDir[128];
+#ifdef __LINUX
+	snprintf(oldDir,sizeof(oldDir),"%s/%s",SAVE_DIR,oldName.c_str());
+	snprintf(newDir,sizeof(newDir),"%s/%s",SAVE_DIR,newName.c_str());
+#else
 	sprintf(oldDir,"%s\\%s",SAVE_DIR,oldName.c_str());
 	sprintf(newDir,"%s\\%s",SAVE_DIR,newName.c_str());
+#endif
 	rename(oldDir,newDir);
 
 	if (bIsCurrent)
