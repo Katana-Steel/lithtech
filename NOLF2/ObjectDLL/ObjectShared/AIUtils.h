@@ -160,9 +160,12 @@ extern const char c_szKeyFX[];
 
 // Defines
 
+// LT_DEBUG_AI holds a list of trace names, for example "AIShowGoals,AIShowStates".
+bool AITraceEnvOn( const char* szVar );
+
 #define AITRACE(var, args) \
 	g_vtAIConsoleVar.Init(g_pLTServer, #var, LTNULL, 0.0f); \
-	if( g_vtAIConsoleVar.GetFloat() > 0.0f ) { \
+	if( g_vtAIConsoleVar.GetFloat() > 0.0f || AITraceEnvOn( #var ) ) { \
 		ObjectCPrint args; }
 
 #define ADD_ATTACHMENT(pos, attachment) ADD_STRINGPROP_FLAG(##pos##,	attachment,			PF_GROUP6|PF_STATICLIST)

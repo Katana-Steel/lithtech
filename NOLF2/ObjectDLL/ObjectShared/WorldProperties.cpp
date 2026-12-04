@@ -84,6 +84,13 @@ BEGIN_CLASS(WorldProperties)
 	ADD_LONGINTPROP( AIMaxNumber, 30 )
 	ADD_LONGINTPROP( VehicleMaxNumber, 12 )
 
+#ifdef _TRONBUILD
+	PROP_DEFINEGROUP(ScreenGlow, PF_GROUP(6))
+		ADD_BOOLPROP_FLAG(GlowFogEnable, LTFALSE, PF_GROUP(6))
+		ADD_REALPROP_FLAG(GlowFogNearZ, 1.0f, PF_GROUP(6))
+		ADD_REALPROP_FLAG(GlowFogFarZ, 2000.0f, PF_GROUP(6))
+#endif
+
 END_CLASS_DEFAULT_FLAGS_PLUGIN(WorldProperties, BaseClass, NULL, NULL, 0, CWorldPropertiesPlugin)
 
 
@@ -111,6 +118,11 @@ CMDMGR_BEGIN_REGISTER_CLASS( WorldProperties )
 	CMDMGR_ADD_MSG( SHADOWALPHA, 2, NULL, "SHADOWALPHA <0-to-1>" )
 	CMDMGR_ADD_MSG( NEXTROUND, 1, NULL, "NEXTROUND" )
 	CMDMGR_ADD_MSG( ROUNDWON, 2, NULL, "ROUNDWON <0 or 1>" )
+#ifdef _TRONBUILD
+	CMDMGR_ADD_MSG( SCREENGLOWFOGENABLE, 2, NULL, "SCREENGLOWFOGENABLE <1-or-0>" )
+	CMDMGR_ADD_MSG( SCREENGLOWFOGNEARZ, 2, NULL, "SCREENGLOWFOGNEARZ <near z>" )
+	CMDMGR_ADD_MSG( SCREENGLOWFOGFARZ, 2, NULL, "SCREENGLOWFOGFARZ <far z>" )
+#endif
 
 CMDMGR_END_REGISTER_CLASS( WorldProperties, BaseClass )
 
@@ -145,6 +157,11 @@ static char szDrawAllModelShadows[] = "DrawAllModelShadows";
 static char szShadowMaxProjDist[] = "ModelShadow_Proj_MaxProjDist";
 static char szShadowMinColorComponent[] = "ModelShadow_Proj_MinColorComponent";
 static char szShadowAlpha[] = "ModelShadow_Proj_Alpha";
+#ifdef _TRONBUILD
+static char szScreenGlowFogEnable[] = "ScreenGlowFogEnable";
+static char szScreenGlowFogNearZ[] = "ScreenGlowFogNearZ";
+static char szScreenGlowFogFarZ[] = "ScreenGlowFogFarZ";
+#endif
 static char szAIMaxNumber[] = "AIMaxNumber";
 static char szVehicleMaxNumber[] = "VehicleMaxNumber";
 
@@ -272,6 +289,11 @@ WorldProperties::~WorldProperties( )
 	g_pLTServer->SetGameConVar( szShadowAlpha, "" );
 	g_pLTServer->SetGameConVar( szShadowMinColorComponent, "" );
 	g_pLTServer->SetGameConVar( szShadowMaxProjDist, "" );
+#ifdef _TRONBUILD
+	g_pLTServer->SetGameConVar( szScreenGlowFogEnable, "" );
+	g_pLTServer->SetGameConVar( szScreenGlowFogNearZ, "" );
+	g_pLTServer->SetGameConVar( szScreenGlowFogFarZ, "" );
+#endif
 }
 
 // --------------------------------------------------------------------------- //
@@ -625,6 +647,25 @@ void WorldProperties::ReadProps()
 		g_pLTServer->SetGameConVar(szShadowAlpha, buf);
 	}
 
+#ifdef _TRONBUILD
+	// As in ShadowAlpha above, the property names are not the console variable names.
+	if (g_pLTServer->GetPropBool("GlowFogEnable", &bVal) == LT_OK)
+	{
+		sprintf(buf, "%d", bVal ? 1 : 0);
+		g_pLTServer->SetGameConVar(szScreenGlowFogEnable, buf);
+	}
+	if (g_pLTServer->GetPropReal("GlowFogNearZ", &fVal) == LT_OK)
+	{
+		sprintf(buf, "%f", fVal);
+		g_pLTServer->SetGameConVar(szScreenGlowFogNearZ, buf);
+	}
+	if (g_pLTServer->GetPropReal("GlowFogFarZ", &fVal) == LT_OK)
+	{
+		sprintf(buf, "%f", fVal);
+		g_pLTServer->SetGameConVar(szScreenGlowFogFarZ, buf);
+	}
+#endif
+
 	// Read in WorldTimeSpeed.
     if (g_pLTServer->GetPropGeneric("WorldTimeSpeed", &genProp) == LT_OK)
 	{
@@ -728,6 +769,11 @@ bool WorldProperties::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 	static CParsedMsg::CToken s_cTok_ShadowAlpha("ShadowAlpha");
 	static CParsedMsg::CToken s_cTok_NextRound("NextRound");
 	static CParsedMsg::CToken s_cTok_RoundWon("RoundWon");
+#ifdef _TRONBUILD
+	static CParsedMsg::CToken s_cTok_ScreenGlowFogEnable(szScreenGlowFogEnable);
+	static CParsedMsg::CToken s_cTok_ScreenGlowFogNearZ(szScreenGlowFogNearZ);
+	static CParsedMsg::CToken s_cTok_ScreenGlowFogFarZ(szScreenGlowFogFarZ);
+#endif
 
 	//Flag indicating whether or not a message should be sent down to the client
 	//indicating that we have changed the settings and that they need to update
@@ -854,6 +900,22 @@ bool WorldProperties::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
 			bNotifyClient = LTTRUE;
 		}
 	}
+#ifdef _TRONBUILD
+	else if (cMsg.GetArg(0) == s_cTok_ScreenGlowFogEnable || cMsg.GetArg(0) == s_cTok_ScreenGlowFogNearZ ||
+		cMsg.GetArg(0) == s_cTok_ScreenGlowFogFarZ)
+	{
+		if (cMsg.GetArgCount() > 1)
+		{
+			char* pszVar = szScreenGlowFogFarZ;
+			if (cMsg.GetArg(0) == s_cTok_ScreenGlowFogEnable)
+				pszVar = szScreenGlowFogEnable;
+			else if (cMsg.GetArg(0) == s_cTok_ScreenGlowFogNearZ)
+				pszVar = szScreenGlowFogNearZ;
+			g_pLTServer->SetGameConVar(pszVar, const_cast<char *>(cMsg.GetArg(1).c_str()));
+			bNotifyClient = LTTRUE;
+		}
+	}
+#endif
 	else if(cMsg.GetArg(0) == s_cTok_NextRound)
 	{
 		if( !IsCoopMultiplayerGameType( ))

@@ -257,6 +257,7 @@ public:
 protected:
 
     void	ShowPlayer(LTBOOL bShow=LTTRUE);
+	bool	IsPlayerModelHidden();
 	void	UpdateServerPlayerModel();
 
 	//		Handle OnMessage Type			(message)
@@ -280,6 +281,10 @@ protected:
 	void	UpdateCameraShake( LTVector& vDisplacement );
 	void	UpdateVehicleCamera( LTVector& vDisplacement );
 	void	UpdateCameraSway();
+#ifdef _TRONBUILD
+	// Scales of the zoom sway: the amount and the speed (the Triangulate subroutine).
+	virtual void	GetCameraSwayScales(float &fAmount, float &fSpeed) { fAmount = 1.0f; fSpeed = 1.0f; }
+#endif
 	void	InitPlayerCamera();
     LTBOOL	UpdatePlayerCamera();
 	void	UpdateCameraPosition();
@@ -314,6 +319,11 @@ protected:
 
 
 	void	HandleRespawn();
+#ifdef _TRONBUILD
+	void	StartDeathFX();
+	void	StopDeathFX();
+	void	UpdateDead();
+#endif
 
 	virtual void InitTargetMgr();
 
@@ -411,6 +421,15 @@ protected:
     LTBOOL          m_bZooming;         // Are we zooming
     LTBOOL          m_bZoomingIn;       // Are we zooming in
     float			m_fSaveLODScale;    // LOD Scale value before zooming
+#ifdef _TRONBUILD
+	// Retail CTronPlayerMgr +0x200..+0x202, set by each zoom command: the LOL is in the hand,
+	// Triangulate is installed, Triangulate is corrupt.
+	bool			m_bZoomLOL;
+	bool			m_bZoomTriangulate;
+	bool			m_bZoomTriangulateCorrupt;
+
+	void			StartZoomLoopOverlays();
+#endif
 
 
 	// Camera ducking variables...
@@ -442,6 +461,10 @@ protected:
 
     float       m_fEarliestRespawnTime;
 	bool		m_bCancelRevive;
+#ifdef _TRONBUILD
+	// The ClientButes.txt [Player] DeathFX. The death lasts until this effect ends.
+	CLIENTFX_LINK	m_DeathFXLink;
+#endif
 
     uint16      m_nPlayerInfoChangeFlags;
     float		m_fPlayerInfoLastSendTime;

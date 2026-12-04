@@ -21,6 +21,9 @@
 #include "ModelButeMgr.h"
 #include "ltobjref.h"
 #include "ImpactType.h"
+#ifdef _TRONBUILD
+#include <list>
+#endif
 
 LINKTO_MODULE( Projectile );
 
@@ -39,6 +42,11 @@ class CProjectile : public GameBase
         void			SetLifeTime(LTFLOAT fTime) { m_fLifeTime = fTime; }
 
 		void			AdjustDamage(LTFLOAT fModifier);
+#ifdef _TRONBUILD
+		DamageType		GetInstDamageType() const { return m_eInstDamageType; }
+		LTFLOAT			GetInstDamage() const { return m_fInstDamage; }
+		void			SetInstDamage(LTFLOAT fDamage) { m_fInstDamage = fDamage; }
+#endif
 
 		HOBJECT          GetFiredFrom() const   { return m_hFiredFrom; }
 		const LTVector&  GetFirePos() const     { return m_vFirePos; }
@@ -123,6 +131,16 @@ class CProjectile : public GameBase
 		LTFLOAT         m_fRange;               // Vector weapon range
 
 		LTObjRef		m_hFiredFrom;			// Who fired us
+#ifdef _TRONBUILD
+		// ExplosionDamageMultiplier of the subroutine of the shot (retail Explosion message 0x3f3).
+		// Not saved: a loaded projectile explodes with the ammo damage.
+		LTFLOAT			m_fExplosionDamageMultiplier;
+		// Retail projectile +0x7c..+0x84: the Corrode subroutine of the shot adds a
+		// progressive damage after the impact.
+		bool			m_bCorrode;
+		LTFLOAT			m_fCorrodeDamage;
+		LTFLOAT			m_fCorrodeDuration;
+#endif
 
 		uint8			m_nTeamId;				// The team the projectile is associated with.
 
@@ -163,6 +181,72 @@ class CProjectile : public GameBase
 		// Client-side hit detection support
 		LTVector		m_vClientObjImpactPos;
 		HOBJECT			m_hClientObjImpact;
+
+#ifdef _TRONBUILD
+		// Retail 0x101219e0: the vector test from vFrom to vTo. It returns true if it hit something.
+		bool DoVector( LTVector vFrom, LTVector vTo );
+
+		// Retail 0x101215f0, 0x101217a0, 0x10121720: a projectile damages an object
+		// once in 0.5 seconds. A hit box counts as its model.
+		bool IsHitObject( HOBJECT hObj ) const;
+		void AddHitObject( HOBJECT hObj );
+		void ExpireHitObjects();
+
+		struct HitObject
+		{
+			LTObjRef	hObject;
+			LTFLOAT		fTime;
+		};
+		std::vector< HitObject > m_HitObjects;
+
+		// Retail ProjectileNewCollision (0x1011df08, 0x1011e8f0): a touch makes a record, and the next
+		// update handles the records, the nearest first. The handled record stops the processing.
+	public :
+		struct CollisionRecord
+		{
+			LTObjRef		hObject;
+			IntersectInfo	iInfo;
+			LTFLOAT			fInstDamage;
+			LTFLOAT			fDistSqr;
+			LTVector		vLastPos;
+			LTVector		vLastVel;
+			CollisionInfo	cInfo;
+		};
+
+	protected :
+
+		// A class that has no port of its retail HandleCollision returns false.
+		virtual bool UsesCollisionQueue() const { return true; }
+		bool CollisionQueueOn() const;
+		virtual void AddCollision( HOBJECT hObj );
+		virtual bool CanCollide( HOBJECT hObj );
+		virtual void ProcessCollisions();
+		virtual bool HandleCollision( CollisionRecord const& rec );
+
+		// The collision of the handled record, else the last collision of the engine.
+		void StoreLastMove();
+		void RunCollisionQueue();
+		void GetImpactCollision( CollisionInfo &info ) const;
+
+		bool IsFiredFromObject( HOBJECT hObj ) const;
+		bool IgnoresProjectiles( HOBJECT hObj ) const;
+		bool IsSameProjectileKind( HOBJECT hObj ) const;
+		bool IsNotSolidTarget( HOBJECT hObj ) const;
+		bool TestHitBox( HOBJECT &hObj, IntersectInfo &iInfo );
+		bool FindTouchPoint( IntersectInfo &iInfo );
+		bool InsertCollision( HOBJECT hObj, IntersectInfo const& iInfo );
+		bool SegmentHitsObject( HOBJECT hObj );
+		static bool CollisionSegmentFilterFn( HOBJECT hObj, void *pUserData );
+		std::list< CollisionRecord >::iterator FindNearestCollision();
+
+		std::list< CollisionRecord >	m_Collisions;
+		CollisionRecord const*			m_pCollision;
+		bool			m_bProcessingCollisions;
+		bool			m_bTouchWithoutPoint;
+		bool			m_bHitBoxMissed;
+		LTVector		m_vLastPos;
+		LTVector		m_vLastVel;
+#endif
 
 	private :
 

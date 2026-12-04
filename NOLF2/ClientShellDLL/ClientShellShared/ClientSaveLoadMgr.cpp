@@ -22,6 +22,9 @@
 #include "ClientMultiplayerMgr.h"
 #include "CMoveMgr.h"
 #include "ClientResShared.h"
+#ifdef _TRONBUILD
+#include "../TRON/RetailStrings.h"
+#endif
 
 // 
 // Globals...
@@ -114,6 +117,14 @@ void CClientSaveLoadMgr::Term( )
 
 bool CClientSaveLoadMgr::QuickSave( )
 {
+#ifdef _TRONBUILD
+	// Retail: "You cannot save during light cycle play." (CRES 1109).
+	if( g_pClientMultiplayerMgr->GetServerGameOptions( ).m_LightCycle.nMode != kLCGameMode_None )
+	{
+		g_pGameClientShell->CSPrint( RetailString( 1109 ).c_str( ));
+		return false;
+	}
+#endif
 	// Make sure it's valid to save.
 	if( !CanSaveGame() && g_pInterfaceMgr->GetGameState() == GS_PLAYING )
 		return false;
@@ -280,6 +291,11 @@ bool CClientSaveLoadMgr::CanSaveGame()	const
 
 	if (!g_pMoveMgr->CanSave())
 		return false;
+
+#ifdef _TRONBUILD
+	if( g_pClientMultiplayerMgr->GetServerGameOptions( ).m_LightCycle.nMode != kLCGameMode_None )
+		return false;
+#endif
 
 	// Handle single player.
 	if( !IsMultiplayerGame( ))

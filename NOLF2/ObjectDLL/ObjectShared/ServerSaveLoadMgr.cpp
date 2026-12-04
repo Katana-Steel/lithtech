@@ -22,6 +22,9 @@
 #include "PlayerObj.h"
 #include "WorldProperties.h"
 #include "ServerMissionMgr.h"
+#ifdef _TRONBUILD
+#include "TronSaveProvenance.h"
+#endif
 
 // 
 // Globals...
@@ -242,14 +245,17 @@ bool CServerSaveLoadMgr::LoadSaveFile( char const* pszSaveIniKey, char const* ps
 	}
 
 	char szWorldName[MAX_PATH*2];
-	if( !ReadSaveINI( pszSaveIniKey, NULL, 0, szWorldName, ARRAY_LEN( szWorldName ), NULL ))
+	if( !ReadSaveINI( pszSaveIniKey, NULL, 0, szWorldName, ARRAY_LEN( szWorldName ), NULL ) || !szWorldName[0] )
+	{
+		g_pLTServer->CPrint( "LoadSaveFile: no world name for %s in the save ini. The load stops.", pszSaveIniKey );
 		return false;
-
-	if( !szWorldName[0] )
-		return false;
+	}
 
 	if( !CopyToWorkingDir( pszSaveDir ))
+	{
+		g_pLTServer->CPrint( "LoadSaveFile: cannot copy %s to the working save folder. The load stops.", pszSaveDir );
 		return false;
+	}
 
 	g_pGameServerShell->SetLGFlags( LOAD_RESTORE_GAME );
 
@@ -257,13 +263,22 @@ bool CServerSaveLoadMgr::LoadSaveFile( char const* pszSaveIniKey, char const* ps
 	g_pServerMissionMgr->ExitLevelToSavedGame( szWorldName );
 
 	if( !LoadLevel( szWorldName, false ))
+	{
+		g_pLTServer->CPrint( "LoadSaveFile: cannot load the level %s. The load stops.", szWorldName );
 		return false;
+	}
 
 	if( !RestoreObjectsFromSaveFile( pszSaveFile, false ))
+	{
+		g_pLTServer->CPrint( "LoadSaveFile: cannot restore the objects from %s. The load stops.", pszSaveFile );
 		return false;
+	}
 
 	if( !RunWorld( ))
+	{
+		g_pLTServer->CPrint( "LoadSaveFile: cannot run the world %s. The load stops.", szWorldName );
 		return false;
+	}
 
 	return true;
 }
@@ -580,6 +595,12 @@ bool CServerSaveLoadMgr::CanSaveGame()	const
 	if (g_pGameServerShell->IsPerformanceTest()) 
 		return false;
 
+#ifdef _TRONBUILD
+	// Retail: no save, and so no autosave, in light cycle play.
+	if( g_pGameServerShell->GetServerGameOptions( ).m_LightCycle.nMode != kLCGameMode_None )
+		return false;
+#endif
+
 
 	// Handle single player.
 	if( !IsMultiplayerGame( ))
@@ -709,6 +730,9 @@ bool CServerSaveLoadMgr::SaveKeepAlives( char const* pszFilename )
 		ASSERT( !"CServerSaveLoadMgr::SaveKeepAlives: Could not save objects." );
 		return false;
 	}
+#ifdef _TRONBUILD
+	TronWriteSaveProvenance( pszFilename );
+#endif
 
 	// Free the list.
 	g_pLTServer->RelinquishList( pKeepAliveList );
@@ -739,7 +763,13 @@ bool CServerSaveLoadMgr::RestoreObjectsFromSaveFile( char const* pszFilename, bo
 	int nFlags = ( bKeepAlives ) ? 0 : RESTOREOBJECTS_RESTORETIME;
 
 	// Restore objects from file.
+#ifdef _TRONBUILD
+	TronLogSaveBeforeRestore( pszFilename );
+#endif
     LTRESULT dResult = g_pLTServer->RestoreObjects(( char* )pszFilename, g_pGameServerShell->GetLGFlags( ), nFlags );
+#ifdef _TRONBUILD
+	TronLogSaveAfterRestore( pszFilename, dResult == LT_OK );
+#endif
 	if (dResult != LT_OK)
 	{
 		ASSERT( !"CServerSaveLoadMgr::RestoreObjectsFromSaveFile: Could not restore objects." );
@@ -1232,6 +1262,12 @@ bool CServerSaveLoadMgr::FinishSaveGame( )
             ASSERT( !"CGameServerShell::FinishSaveGame: Couldn't save objects!" );
 			bRet = false;
 		}
+#ifdef _TRONBUILD
+		else
+		{
+			TronWriteSaveProvenance( m_sSaveGameFile );
+		}
+#endif
 	}
 
     g_pLTServer->RelinquishList( pSaveList );

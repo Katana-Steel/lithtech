@@ -22,6 +22,9 @@
 #include "AIStimulusMgr.h"
 #include "ServerMissionMgr.h"
 #include "ServerSaveLoadMgr.h"
+#ifdef _TRONBUILD
+#include "TronSaveProvenance.h"
+#endif
 
 //
 // Defines...
@@ -403,6 +406,12 @@ LTBOOL CTransitionMgr::SaveTransitionObjects( )
 			g_pLTServer->CPrint( "ERROR! - Couldn't save transition objects." );
 			bSuccess = false;
 		}
+#ifdef _TRONBUILD
+		else
+		{
+			TronWriteSaveProvenance( g_pServerSaveLoadMgr->GetTransitionFile( ));
+		}
+#endif
 
 		g_pGameServerShell->SetLGFlags( nOldFlags );
 	}
@@ -431,7 +440,13 @@ LTBOOL CTransitionMgr::LoadTransitionObjects( )
 	uint8 nOldFlags = g_pGameServerShell->GetLGFlags( );
 	g_pGameServerShell->SetLGFlags( LOAD_TRANSITION );
 
+#ifdef _TRONBUILD
+	TronLogSaveBeforeRestore( g_pServerSaveLoadMgr->GetTransitionFile( ));
+#endif
 	LTRESULT res = g_pLTServer->RestoreObjects( const_cast< char* >( g_pServerSaveLoadMgr->GetTransitionFile( )), LOAD_TRANSITION, 0);
+#ifdef _TRONBUILD
+	TronLogSaveAfterRestore( g_pServerSaveLoadMgr->GetTransitionFile( ), res == LT_OK );
+#endif
 	
 	g_pGameServerShell->SetLGFlags( nOldFlags );
 
@@ -550,6 +565,9 @@ LTBOOL CTransitionMgr::SaveNonTransitionObjects( char const *pSaveLevelFile )
 			g_pLTServer->CPrint( "ERROR! - Couldn't Save Non-Transition objects." );
 			return LTFALSE;
 		}
+#ifdef _TRONBUILD
+		TronWriteSaveProvenance( pSaveLevelFile );
+#endif
 	}
 
 	g_pLTServer->RelinquishList( pNonTransObjList );
@@ -576,7 +594,13 @@ LTBOOL CTransitionMgr::LoadNonTransitionObjects( char const *pRestoreLevelFile )
 	uint8 nOldFlags = g_pGameServerShell->GetLGFlags( );
 	g_pGameServerShell->SetLGFlags( LOAD_RESTORE_GAME );
 
+#ifdef _TRONBUILD
+	TronLogSaveBeforeRestore( pRestoreLevelFile );
+#endif
 	LTRESULT res = g_pLTServer->RestoreObjects(( char* ) pRestoreLevelFile, LOAD_RESTORE_GAME, 0 );
+#ifdef _TRONBUILD
+	TronLogSaveAfterRestore( pRestoreLevelFile, res == LT_OK );
+#endif
 	if( res != LT_OK )
 	{
 		g_pLTServer->CPrint( "ERROR! - Couldn't load Non-Transition objects." );

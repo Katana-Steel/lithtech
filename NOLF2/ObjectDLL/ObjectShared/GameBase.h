@@ -71,6 +71,9 @@ class GameBase : public BaseClass, public ILTObjRefReceiver
 		bool ReadProp(ObjectCreateStruct *pStruct);
 
 		void TriggerMsg(HOBJECT hSender, const char* pMsg);
+#ifdef _TRONBUILD
+		bool AggregateTakesTrigger(const CParsedMsg &cMsg) const;
+#endif
 
 		void Save(ILTMessage_Write *pMsg);
 		void Load(ILTMessage_Read *pMsg);

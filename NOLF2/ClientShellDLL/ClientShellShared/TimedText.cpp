@@ -535,6 +535,9 @@ void CTimedText::Render()
 
 	// show the amount of text we should reveal so far
 	m_text->SetColor( ( alpha << 24 ) | m_color );
+#ifdef _TRONBUILD
+	ApplyTextColorRuns( m_text, m_ColorRuns );
+#endif
 	if ( TESTFLAG( m_flags, CTIMEDTEXTFLAG_USE_CLIP_RECT ) )
 	{
 		m_text->RenderClipped( &m_clipRect, startChar, endChar );

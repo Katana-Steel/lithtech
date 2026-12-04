@@ -34,6 +34,11 @@ class Trigger : public GameBase
         void SetTriggerDelay(LTFLOAT fDelay)	{ m_fTriggerDelay = fDelay; }
         void SetAITriggerable(LTBOOL bBool)		{ m_bAITriggerable = bBool; }
         void SetBodyTriggerable(LTBOOL bBool)	{ m_bBodyTriggerable = bBool; }
+#ifdef _TRONBUILD
+		// The test bot reads them.
+		LTBOOL IsLocked() const				{ return m_bLocked; }
+		LTBOOL IsPlayerTriggerable() const	{ return m_bPlayerTriggerable; }
+#endif
 
 	protected :
 

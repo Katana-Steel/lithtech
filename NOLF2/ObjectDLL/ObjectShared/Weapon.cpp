@@ -210,6 +210,29 @@ WeaponState CWeapon::UpdateWeapon(WeaponFireInfo & fireInfo, LTBOOL bFire)
 	return eRet;
 }
 
+#ifdef _TRONBUILD
+// Retail 0x101215a0 and 0x101215c0: MegaHurtz, and Primitive_charge on a player
+// primitive, multiply the instant and progressive damage. The area damage stays.
+static LTFLOAT GetUtilityDamageMultiplier( const WeaponFireInfo &info, const WEAPON *pWeaponData )
+{
+	const SubroutineFireData &rData = info.subroutineFire;
+	LTFLOAT fMultiplier = 1.0f;
+	if ( rData.abActive[kSubFire_MegaHurtz] )
+	{
+		fMultiplier *= rData.fMegaHurtzDamageMultiplier;
+	}
+	if ( rData.abActive[kSubFire_PrimitiveCharge] && pWeaponData && pWeaponData->bIsPlayerPrimitive )
+	{
+		fMultiplier *= rData.fPrimitiveChargeDamageMultiplier;
+	}
+	if ( !( fMultiplier >= 0.0f ) )
+	{
+		g_pLTServer->CPrint( "CWeapon: the utility damage multiplier %f is not valid, the shot uses 1", fMultiplier );
+		fMultiplier = 1.0f;
+	}
+	return fMultiplier;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -339,6 +362,20 @@ WeaponState CWeapon::Fire(WeaponFireInfo & info)
 			// Create a projectile for every vector...
 
 			int nVectorsPerShot = m_pWeaponData->nVectorsPerRound;
+#ifdef _TRONBUILD
+			if ( info.nVectorsPerRound > 0 )
+			{
+				nVectorsPerShot = info.nVectorsPerRound;
+			}
+			// The projectiles and vectors take their damage now.
+			const LTFLOAT fDamageFactor = m_fDamageFactor;
+			m_fDamageFactor *= info.fDamageMultiplier * GetUtilityDamageMultiplier( info, m_pWeaponData );
+			struct RestoreDamageFactor
+			{
+				LTFLOAT &rFactor; LTFLOAT fValue;
+				~RestoreDamageFactor() { rFactor = fValue; }
+			} cRestoreDamageFactor = { m_fDamageFactor, fDamageFactor };
+#endif
 
 			//uint8 nNewRandomSeed = GetRandom(2, 255);
 
@@ -480,6 +517,11 @@ LTBOOL CWeapon::CreateProjectile(LTRotation & rRot, WeaponFireInfo & info)
     HCLASS hClass = g_pLTServer->GetClass(m_pAmmoData->pProjectileFX->szClass);
 
 	UBER_ASSERT1( hClass, "Unable to retreive class: %s", m_pAmmoData->pProjectileFX->szClass );
+	if( !hClass )
+	{
+		g_pLTServer->CPrint( "CWeapon::CreateProjectile: no projectile class %s for %s, the shot does nothing",
+			m_pAmmoData->pProjectileFX->szClass, m_pAmmoData->pProjectileFX->szName );
+	}
 
 	if (hClass)
 	{

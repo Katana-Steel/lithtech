@@ -12,13 +12,18 @@
 
 #include "StdAfx.h"
 #include "GameClientShell.h"
+#ifdef _TRONBUILD
+#include "../TRON/TronInterfaceMgr.h"
+#include "../TRON/RetailStrings.h"
+#include "../TRON/SubroutineMgr.h"
+#endif
 #include "InterfaceMgr.h"
 #include "PlayerMgr.h"
 #include "AssertMgr.h"
 #include "MsgIDs.h"
 #include "CommandIDs.h"
 #include "ClientUtilities.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 #include "ClientResShared.h"
 #include "SoundTypes.h"
 #include "Music.h"
@@ -54,6 +59,9 @@
 #include "PerformanceTest.h"
 #include "ScmdConsole.h"
 #include "ScmdConsoleDriver_CShell.h"
+#ifdef _TRONBUILD
+#include "../TRON/TestBot.h"
+#endif
 
 #ifndef __LINUX
 #include "mmsystem.h"
@@ -1128,12 +1136,7 @@ uint32 CGameClientShell::OnEngineInitialized(RMode *pMode, LTGUID *pAppGuid)
 			pProfile->m_bWindowed = (atoi(pStr) == 1);
 		}
 
-		SDL_Window* window;
-
-		if (g_pLTClient->GetEngineHook("sdl_window", (void**)&window) == LT_OK)
-		{
-			SDL_SetWindowFullscreen(window, pProfile->m_bWindowed ? 0 : SDL_WINDOW_FULLSCREEN);
-		}
+		ApplyWindowMode();
 	}
 
 	// Initialize the global physics states...
@@ -1579,6 +1582,10 @@ void CGameClientShell::PreUpdate()
 
 void CGameClientShell::Update()
 {
+#ifdef _TRONBUILD
+	CTestBot::Instance().Update();
+#endif
+
 	// Allow multiplayermgr to update.
 	g_pClientMultiplayerMgr->Update( );
 
@@ -2129,6 +2136,8 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 		return;
 	}
 
+	// Tron binds F1 to the subroutines screen, and that screen closes on F1.
+#ifndef _TRONBUILD
 	if (key == VK_TOGGLE_GHOST_MODE)
 	{
 #ifndef _FINAL
@@ -2137,6 +2146,7 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 #endif
 		return;
 	}
+#endif
 
 #ifndef _DEMO
 #ifndef _TRON_E3_DEMO
@@ -2220,7 +2230,12 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 		}
 		return;
 	}
+#ifdef _TRONBUILD
+	// Retail Tron quick saves with F5 (CSHELL 0x100e377a).
+	else if( key == SDLK_F5 )
+#else
 	else if( key == SDLK_F6 )
+#endif
 	{
 		// Only allow quicksave if we're in a world and not a remote client.
 		if( GetPlayerMgr()->IsPlayerInWorld() && !g_pClientMultiplayerMgr->IsConnectedToRemoteServer( ))
@@ -2232,6 +2247,12 @@ void CGameClientShell::OnKeyDown(int key, int rep)
 			else
 			{
 				// Can't quicksave now...
+#ifdef _TRONBUILD
+				// Retail (CSHELL 0x100e37f1): in the light cycle game, the message is CRES 1109.
+				if( g_pClientMultiplayerMgr->GetServerGameOptions( ).m_LightCycle.nMode != kLCGameMode_None )
+					g_pGameClientShell->CSPrint( RetailString( 1109 ).c_str( ));
+				else
+#endif
 				g_pGameClientShell->CSPrint(LoadTempString(IDS_CANTQUICKSAVE));
 				g_pClientSoundMgr->PlayInterfaceSound("Interface\\Snd\\Nosave.wav");
 			}
@@ -2372,7 +2393,13 @@ void CGameClientShell::HandleMsgPlayerLoadClient (ILTMessage_Read *pMsg)
 {
 	g_pVersionMgr->SetCurrentSaveVersion( pMsg->Readuint32( ));
 	CLTMsgRef_Read pSaveMessage = pMsg->ReadMessage();
+
+	// The client never gets the load flags, so GetCurrentSaveVersion returns the current
+	// build. The server sends the version of this data, so use it while the data unpacks.
+	uint8 nOldLGFlags = g_pVersionMgr->GetLGFlags( );
+	g_pVersionMgr->SetLGFlags( LOAD_RESTORE_GAME );
 	UnpackClientSaveMsg(pSaveMessage);
+	g_pVersionMgr->SetLGFlags( nOldLGFlags );
 }
 
 // ----------------------------------------------------------------------- //
@@ -4130,6 +4157,13 @@ void CGameClientShell::ResetDynamicWorldProperties(LTBOOL bUseWorldFog)
 		MirrorSConVar("SC_VFogMinYVal", "VFogMinYVal");
 	}
 
+#ifdef _TRONBUILD
+	// As retail, outside the world fog test: the screen glow fog is not world fog.
+	MirrorSConVar("ScreenGlowFogEnable", "ScreenGlowFogEnable");
+	MirrorSConVar("ScreenGlowFogNearZ", "ScreenGlowFogNearZ");
+	MirrorSConVar("ScreenGlowFogFarZ", "ScreenGlowFogFarZ");
+#endif
+
 	//update the shadow information
 	MirrorSConVar("ModelShadow_Proj_Alpha", "ModelShadow_Proj_Alpha");
 	MirrorSConVar("ModelShadow_Proj_MinColorComponent", "ModelShadow_Proj_MinColorComponent");
@@ -4184,6 +4218,10 @@ void CGameClientShell::RenderCamera(bool bDrawInterface)
 	// Render the effects
 	m_ClientFXMgr.RenderAllActiveFX(m_bMainWindowFocus );
 
+#ifdef _TRONBUILD
+	static_cast<CTronInterfaceMgr*>(GetInterfaceMgr())->GetIOCamera()->Render(fFrameTime);
+#endif
+
     g_pLTClient->StartOptimized2D();
 
 	GetInterfaceMgr( )->Draw();
@@ -4214,6 +4252,9 @@ void CGameClientShell::BuildClientSaveMsg(ILTMessage_Write *pMsg, SaveDataState 
 	// Save the state of the save data...
 
 	pMsg->Writeuint8( eSaveDataState );
+#ifdef _TRONBUILD
+	g_pSubroutineMgr->SetSaveDataState(eSaveDataState);
+#endif
 
 	// Save complex data members...
 
@@ -4502,6 +4543,19 @@ LRESULT CALLBACK HookedWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lP
 
 void CGameClientShell::HandleEvent(SDL_Event e)
 {
+	// Alt+Enter, or Command+Enter on macOS, switches between the window and fullscreen. The profile saves the choice.
+	if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) &&
+		(e.key.keysym.mod & (KMOD_ALT | KMOD_GUI)))
+	{
+		CUserProfile* pProfile = g_pProfileMgr->GetCurrentProfile();
+		if (pProfile)
+		{
+			pProfile->m_bWindowed = !pProfile->m_bWindowed;
+			pProfile->ApplyDisplay();
+			pProfile->Save();
+		}
+		return;
+	}
 	if (e.type == SDL_MOUSEBUTTONDOWN)
 	{
 		if (e.button.button == SDL_BUTTON_LEFT)
@@ -4530,7 +4584,36 @@ void CGameClientShell::HandleEvent(SDL_Event e)
 	}
 	else if (e.type == SDL_TEXTINPUT)
 	{
-		OnChar(g_hMainWnd, e.text.text[0], 0);
+		SendTextAsLatin1(e.text.text);
+	}
+}
+
+// SDL gives UTF-8 text. The game fonts and edit controls take Latin-1 characters.
+void CGameClientShell::SendTextAsLatin1(const char *pszUtf8)
+{
+	const unsigned char *p = (const unsigned char *)pszUtf8;
+	while (*p)
+	{
+		uint32 cp = *p;
+		int nMore = 0;
+		if (cp >= 0xF0) { cp &= 0x07; nMore = 3; }
+		else if (cp >= 0xE0) { cp &= 0x0F; nMore = 2; }
+		else if (cp >= 0xC0) { cp &= 0x1F; nMore = 1; }
+		else if (cp >= 0x80) { ++p; continue; }
+		++p;
+		for (; nMore > 0 && (*p & 0xC0) == 0x80; --nMore, ++p)
+			cp = (cp << 6) | (*p & 0x3F);
+		if (nMore > 0)
+			continue;
+		if (cp > 0xFF)
+		{
+			static bool s_bLogged = false;
+			if (!s_bLogged)
+				fprintf(stderr, "text input: U+%04X is not a Latin-1 character, the game fonts cannot show it; dropped (logged once)\n", cp);
+			s_bLogged = true;
+			continue;
+		}
+		OnChar(g_hMainWnd, (char)cp, 0);
 	}
 }
 

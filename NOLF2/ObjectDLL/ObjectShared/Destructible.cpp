@@ -28,6 +28,9 @@
 #include "AI.h"
 #include "ServerMissionMgr.h"
 #include "DoomsDayDevice.h"
+#ifdef _TRONBUILD
+#include "VersionMgr.h"
+#endif
 
 #define TRIGGER_MSG_DESTROY	"DESTROY"
 #define TRIGGER_MSG_RESET	"RESET"
@@ -36,6 +39,18 @@
 #define MINIMUM_FRICTION		5.0f
 #define MAXIMUM_FRICTION		15.0f
 #define MINIMUM_FORCE			0.0f
+
+static bool DebugDamage()
+{
+	static const bool s_bDebug = getenv("LT_DEBUG_DAMAGE") != nullptr;
+	return s_bDebug;
+}
+
+static void DebugDamageNames( HOBJECT hVictim, HOBJECT hDamager, char* szVictim, char* szDamager, uint32 nSize )
+{
+	if( !hVictim || g_pLTServer->GetObjectName( hVictim, szVictim, nSize ) != LT_OK ) LTStrCpy( szVictim, "-", nSize );
+	if( !hDamager || g_pLTServer->GetObjectName( hDamager, szDamager, nSize ) != LT_OK ) LTStrCpy( szDamager, "-", nSize );
+}
 
 CVarTrack g_vtAIDamageAdjustEasy;
 CVarTrack g_vtAIDamageAdjustNormal;
@@ -143,6 +158,11 @@ CDestructible::CDestructible() : IAggregate()
     m_bCanHeal                  = LTTRUE;
     m_bCanRepair                = LTTRUE;
     m_bCanDamage                = LTTRUE;
+#ifdef _TRONBUILD
+	m_bOnlyDamagedByPlayer		= false;
+	m_fDamageScalar				= 1.0f;
+	m_fMinHitPoints				= 0.0f;
+#endif
     m_bNeverDestroy             = LTFALSE;
 
 	// damage filter function
@@ -502,7 +522,43 @@ void CDestructible::Update()
 	{
 		UpdateProgressiveDamage();
 	}
+
+#ifdef _TRONBUILD
+	KeepPlainWorldModelUpdating();
+#endif
 }
+
+#ifdef _TRONBUILD
+// A plain WorldModel never updates, so its progressive damage never ticks.
+// The m02-02 note 8192 says the PRod, which does only progressive damage, destroys the Encryption Keys.
+void CDestructible::KeepPlainWorldModelUpdating()
+{
+	if (!m_hObject) return;
+
+	char szClass[32];
+	HCLASS hClass = g_pLTServer->GetObjectClass(m_hObject);
+	if (!hClass || g_pLTServer->GetClassName(hClass, szClass, sizeof(szClass)) != LT_OK ||
+		strcmp(szClass, "WorldModel") != 0)
+	{
+		return;
+	}
+
+	bool bActive = false;
+	for (int i=0; i < MAX_PROGRESSIVE_DAMAGE; i++)
+	{
+		if (m_ProgressiveDamage[i].fDuration > 0.0f)
+		{
+			bActive = true;
+			break;
+		}
+	}
+
+	// As GameBase::SetNextUpdate: an object without updates is inactive.
+	bActive = bActive && !m_bDead;
+	g_pLTServer->SetNextUpdate(m_hObject, bActive ? UPDATE_NEXT_FRAME : UPDATE_NEVER);
+	g_pLTServer->SetObjectState(m_hObject, bActive ? OBJSTATE_ACTIVE : OBJSTATE_INACTIVE);
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -538,8 +594,13 @@ void CDestructible::ClearProgressiveDamage( DamageType DT /*= DT_INVALID*/, bool
 
 void CDestructible::ClearProgressiveDamage( DamageFlags nDamageFlag )
 {
+#ifdef _TRONBUILD
+	const int nNumTypes = kNumTronDamageTypes;
+#else
+	const int nNumTypes = kNumDamageTypes;
+#endif
 	for ( DamageType i = static_cast< DamageType >( DT_INVALID + 1 );
-	      i < kNumDamageTypes;
+	      i < nNumTypes;
 	      i = static_cast< DamageType >( i + 1 ) )
 	{
 		if ( DamageTypeToFlag( i ) & nDamageFlag )
@@ -670,6 +731,25 @@ void CDestructible::AddProgressiveDamage(DamageStruct & damage)
 		}
 	}
 
+#ifdef _TRONBUILD
+	// Retail 0x100e7fb4: PRod (33), Corrode (34) and Energy Claw (35) keep one slot per type,
+	// whatever the damager. A new hit renews that slot if it lasts longer, so these do not stack.
+	if ( damage.eType == 33 || damage.eType == 34 || damage.eType == 35 )
+	{
+		for (i=0; i < MAX_PROGRESSIVE_DAMAGE; i++)
+		{
+			if (m_ProgressiveDamage[i].eType == damage.eType)
+			{
+				if (m_ProgressiveDamage[i].fDuration < damage.fDuration)
+				{
+					m_ProgressiveDamage[i] = damage;
+				}
+				return;
+			}
+		}
+	}
+#endif
+
 	if (IsScoreTagType(damage.eType) && IsPlayer(hDamager) && m_bIsPlayer && !IsTakingProgressiveDamage(damage.eType))
 	{
 		CPlayerObj* pPlayer = dynamic_cast<CPlayerObj*> (g_pLTServer->HandleToObject(hDamager));
@@ -784,6 +864,23 @@ LTBOOL CDestructible::IsTakingProgressiveDamage( DamageType DT )
 
 	return LTFALSE;
 }
+
+#ifdef _TRONBUILD
+bool CDestructible::IsTakingProgressiveDamageFrom( DamageType DT, HOBJECT hDamager )
+{
+	for (int i=0; i < MAX_PROGRESSIVE_DAMAGE; i++)
+	{
+		if( ( DT == m_ProgressiveDamage[i].eType ) &&
+			( m_ProgressiveDamage[i].fDuration > 0.0f ) &&
+			( hDamager == m_ProgressiveDamage[i].hDamager ) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -1014,6 +1111,12 @@ void CDestructible::HandleDamage(LPBASECLASS pObject, HOBJECT hSender, ILTMessag
 		bool bResult = m_pDamageFilterFunction( m_pDamageFilterObject, &damage );
 		if ( !bResult )
 		{
+			if( DebugDamage() )
+			{
+				char szVictim[64], szDamager[64];
+				DebugDamageNames( m_hObject, damage.hDamager, szVictim, szDamager, sizeof( szVictim ));
+				g_pLTServer->CPrint( "LTDMG %s <- %s type=%d dmg=%.1f: filtered", szVictim, szDamager, damage.eType, damage.fDamage );
+			}
 			// the filter return false, which means to disregard
 			// processing this damage
 			return;
@@ -1025,6 +1128,9 @@ void CDestructible::HandleDamage(LPBASECLASS pObject, HOBJECT hSender, ILTMessag
 	if (damage.fDuration > 0.0f)
 	{
 		AddProgressiveDamage(damage);
+#ifdef _TRONBUILD
+		KeepPlainWorldModelUpdating();
+#endif
 	}
 	else
 	{
@@ -1052,8 +1158,25 @@ void CDestructible::DoDamage(DamageStruct & damage)
 
 	// See if we should actually process damage...
 
+	if( DebugDamage() )
+	{
+		char szVictim[64], szDamager[64];
+		DebugDamageNames( m_hObject, hDamager, szVictim, szDamager, sizeof( szVictim ));
+		g_pLTServer->CPrint( "LTDMG %s <- %s type=%d dmg=%.1f dead=%d cant=%d candamage=%d", szVictim, szDamager, eType, fDamage,
+			(int)m_bDead, (int)( ( m_nCantDamageFlags & DamageTypeToFlag( eType ) ) != 0 ), (int)m_bCanDamage );
+	}
+
 	if (m_bDead) 
 		return;
+
+#ifdef _TRONBUILD
+	if (m_bOnlyDamagedByPlayer && !IsPlayer(hDamager))
+	{
+		if( DebugDamage() )
+			g_pLTServer->CPrint( "LTDMG %s: only a player can damage it", GetObjectName( m_hObject ) ? GetObjectName( m_hObject ) : "-" );
+		return;
+	}
+#endif
 
 
 	// See if this type of damage applies to us...
@@ -1073,6 +1196,9 @@ void CDestructible::DoDamage(DamageStruct & damage)
 
 	// Adjust the damage based on difficulty, who I am and who I damaged...
 
+#ifdef _TRONBUILD
+	fDamage *= m_fDamageScalar;
+#endif
 	fDamage = AdjustDamage(fDamage, hDamager);
 	
 
@@ -1163,6 +1289,9 @@ void CDestructible::DoDamage(DamageStruct & damage)
 	SetLastDamager(hDamager);
 
 
+	if( DebugDamage() )
+		g_pLTServer->CPrint( "LTDMG %s final=%.2f absorb=%.2f hp=%.1f armor=%.1f debugoff=%d", GetObjectName( m_hObject ) ? GetObjectName( m_hObject ) : "-", fDamage, fAbsorb, m_fHitPoints, m_fArmorPoints, (int)DebugDamageOn() );
+
 	// Actually apply the damage
 
 	if (!m_bCanDamage || DebugDamageOn())
@@ -1179,6 +1308,12 @@ void CDestructible::DoDamage(DamageStruct & damage)
 		}
 
 		m_fHitPoints -= fDamage;
+#ifdef _TRONBUILD
+		if (m_fMinHitPoints != 0.0f && m_fHitPoints < m_fMinHitPoints)
+		{
+			m_fHitPoints = LTMIN(m_fMinHitPoints, GetMaxHitPoints());
+		}
+#endif
 
 		if ( m_nDamageTriggerCounter > 0 )
 		{
@@ -1731,6 +1866,16 @@ void CDestructible::Reset(LTFLOAT fHitPts, LTFLOAT fArmorPts, LTFLOAT fEnergy)
 }
 
 
+#ifdef _TRONBUILD
+bool CDestructible::IsTriggerVerb(const char* szVerb)
+{
+	return stricmp(szVerb, TRIGGER_MSG_DESTROY) == 0 ||
+		stricmp(szVerb, TRIGGER_MSG_RESET) == 0 ||
+		stricmp(szVerb, "DAMAGESCALAR") == 0 ||
+		stricmp(szVerb, "MINHITPOINTS") == 0;
+}
+#endif
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CDestructible::HandleTrigger
@@ -1769,6 +1914,26 @@ void CDestructible::HandleTrigger(LPBASECLASS pObject, HOBJECT hSender, ILTMessa
 	{
 		Reset(GetMaxHitPoints(), GetMaxArmorPoints(), GetMaxEnergy());
 	}
+
+#ifdef _TRONBUILD
+	ConParse parse;
+	parse.Init(szMsg);
+	if (g_pCommonLT->Parse(&parse) == LT_OK && parse.m_nArgs > 0)
+	{
+		if (stricmp(parse.m_Args[0], "DAMAGESCALAR") == 0)
+		{
+			if (parse.m_nArgs < 2)
+				g_pLTServer->CPrint("DamageScalar: DamageScalar <float>");
+			else
+				m_fDamageScalar = (LTFLOAT)atof(parse.m_Args[1]);
+		}
+		else if (stricmp(parse.m_Args[0], "MINHITPOINTS") == 0)
+		{
+			// Retail reads a missing value as 0, which turns the minimum off.
+			m_fMinHitPoints = (parse.m_nArgs < 2) ? 0.0f : LTMAX(0.0f, (LTFLOAT)atof(parse.m_Args[1]));
+		}
+	}
+#endif
 }
 
 
@@ -2057,6 +2222,11 @@ void CDestructible::Save(ILTMessage_Write *pMsg, uint8 nType)
     SAVE_DWORD(m_nDamageTriggerCounter);
     SAVE_DWORD(m_nDamageTriggerNumSends);
     SAVE_QWORD(m_nCantDamageFlags);
+#ifdef _TRONBUILD
+	SAVE_bool(m_bOnlyDamagedByPlayer);
+	SAVE_FLOAT(m_fDamageScalar);
+	SAVE_FLOAT(m_fMinHitPoints);
+#endif
 	
 	SAVE_CHARSTRING( m_sDamageCommand.c_str() );
     SAVE_CHARSTRING( m_sDamagerMessage.c_str() );
@@ -2121,6 +2291,17 @@ void CDestructible::Load(ILTMessage_Read *pMsg, uint8 nType)
     LOAD_DWORD(m_nDamageTriggerCounter);
     LOAD_DWORD(m_nDamageTriggerNumSends);
     LOAD_QWORD(m_nCantDamageFlags);
+#ifdef _TRONBUILD
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronOnlyDamagedByPlayer )
+	{
+		LOAD_bool(m_bOnlyDamagedByPlayer);
+	}
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronDamageScalar )
+	{
+		LOAD_FLOAT(m_fDamageScalar);
+		LOAD_FLOAT(m_fMinHitPoints);
+	}
+#endif
 
 	char szString[1024] = {0};
 	LOAD_CHARSTRING( szString, ARRAY_LEN( szString ));

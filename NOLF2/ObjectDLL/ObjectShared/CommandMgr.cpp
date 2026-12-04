@@ -14,6 +14,20 @@
 #include "CommandMgr.h"
 #include "ServerUtilities.h"
 #include "GameBaseLite.h"
+#include "PlayerObj.h"
+#include "MsgIDs.h"
+#include "GameServerShell.h"
+#include <math.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string>
+#include <map>
+#include "AIVolumeMgr.h"
+#include "AIVolume.h"
+#include "AIVolumeNeighbor.h"
+#ifdef _TRONBUILD
+#include "TestBotServer.h"
+#endif
 
 CCommandMgr* g_pCmdMgr = LTNULL;
 
@@ -657,8 +671,253 @@ CCommandMgr::~CCommandMgr()
 //
 // ----------------------------------------------------------------------- //
 
+// Prints the class, name, position, half dims and flags of each object near a point.
+static void DumpObjectsNear(const char* szArgs)
+{
+	LTVector vPos;
+	float fRadius = 0.0f;
+	if (sscanf(szArgs, "%f %f %f %f", &vPos.x, &vPos.y, &vPos.z, &fRadius) != 4)
+	{
+		g_pLTServer->CPrint("LTDUMP usage: dumpobjects <x> <y> <z> <radius>");
+		return;
+	}
+
+	for (int nList = 0; nList < 2; ++nList)
+	{
+		HOBJECT hObj = LTNULL;
+		while ((hObj = (nList == 0 ? g_pLTServer->GetNextObject(hObj) : g_pLTServer->GetNextInactiveObject(hObj))) != LTNULL)
+		{
+			LTVector vObj;
+			g_pLTServer->GetObjectPos(hObj, &vObj);
+			if (vObj.Dist(vPos) > fRadius)
+			{
+				continue;
+			}
+			char szClass[64], szName[64];
+			g_pLTServer->GetClassName(g_pLTServer->GetObjectClass(hObj), szClass, sizeof(szClass));
+			if (g_pLTServer->GetObjectName(hObj, szName, sizeof(szName)) != LT_OK)
+			{
+				szName[0] = '\0';
+			}
+			uint32 dwFlags = 0, dwType = 0;
+			g_pCommonLT->GetObjectFlags(hObj, OFT_Flags, dwFlags);
+			g_pCommonLT->GetObjectType(hObj, &dwType);
+			LTVector vDims(0.0f, 0.0f, 0.0f);
+			g_pPhysicsLT->GetObjectDims(hObj, &vDims);
+			g_pLTServer->CPrint("LTDUMP %s %s %s pos=(%.0f %.0f %.0f) dims=(%.0f %.0f %.0f) flags=0x%08x type=%d", nList == 0 ? "active" : "inactive",
+				szClass, szName, VEC_EXPAND(vObj), VEC_EXPAND(vDims), dwFlags, (int)dwType);
+		}
+	}
+}
+
+static void FacePoint(CPlayerObj* pPlayer, const char* pszArgs)
+{
+	LTVector vTarget;
+	if (!pPlayer || sscanf(pszArgs, "%f %f %f", &vTarget.x, &vTarget.y, &vTarget.z) != 3)
+	{
+		g_pLTServer->CPrint("LTCMDFILE face: no player or bad point '%s'", pszArgs);
+		return;
+	}
+	LTVector vPos;
+	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	LTVector vDims;
+	g_pPhysicsLT->GetObjectDims(pPlayer->m_hObject, &vDims);
+	vPos.y += vDims.y * 0.75f;
+	LTVector vDir = vTarget - vPos;
+	float fFlat = (float)sqrt(vDir.x * vDir.x + vDir.z * vDir.z);
+	LTVector vPitchYawRoll((float)-atan2(vDir.y, fFlat), (float)atan2(vDir.x, vDir.z), 0.0f);
+
+	CAutoMessage cMsg;
+	cMsg.Writeuint8(MID_PLAYER_ORIENTATION);
+	cMsg.Writeuint8(MID_ORIENTATION_ALL);
+	cMsg.WriteLTVector(vPitchYawRoll);
+	g_pLTServer->SendToClient(cMsg.Read(), pPlayer->GetClient(), MESSAGE_GUARANTEED);
+}
+
+static void DumpAIVolumes()
+{
+	if (!g_pAIVolumeMgr)
+	{
+		g_pLTServer->CPrint("LTVOL none");
+		return;
+	}
+	std::map<const AISpatialRepresentation*, uint32> mapIndex;
+	uint32 nVolumes = g_pAIVolumeMgr->GetNumVolumes();
+	for (uint32 i = 0; i < nVolumes; ++i)
+	{
+		mapIndex[g_pAIVolumeMgr->GetVolume(i)] = i;
+	}
+	for (uint32 i = 0; i < nVolumes; ++i)
+	{
+		AIVolume* pVolume = g_pAIVolumeMgr->GetVolume(i);
+		if (!pVolume)
+		{
+			continue;
+		}
+		const LTVector& vMin = pVolume->GetFrontTopLeft();
+		const LTVector& vMax = pVolume->GetBackBottomRight();
+		g_pLTServer->CPrint("LTVOL %u %s type=%d on=%d box=(%.0f %.0f %.0f %.0f %.0f %.0f)", i, ::ToString(pVolume->GetName()),
+			(int)pVolume->GetVolumeType(), pVolume->IsVolumeEnabled() ? 1 : 0, vMin.x, vMin.y, vMin.z, vMax.x, vMax.y, vMax.z);
+		for (uint32 n = 0; n < pVolume->GetNumNeighbors(); ++n)
+		{
+			AIVolumeNeighbor* pNeighbor = pVolume->GetNeighborByIndex(n);
+			if (!pNeighbor || mapIndex.find(pNeighbor->GetVolume()) == mapIndex.end())
+			{
+				continue;
+			}
+			const LTVector& vMid = pNeighbor->GetConnectionMidpoint();
+			g_pLTServer->CPrint("LTVNB %u %u mid=(%.0f %.0f %.0f)", i, mapIndex[pNeighbor->GetVolume()], vMid.x, vMid.y, vMid.z);
+		}
+	}
+}
+
+// Test hook: LT_DEBUG_CMDFILE names a file. Each line of it runs as a level command, then the file is deleted.
+// The line "dumpobjects <x> <y> <z> <radius>" prints the objects near a point.
+// The line "face <x> <y> <z>" turns the player camera to a point, "faceobj <name>" to an object.
+// The line "setpos <x> <y> <z>" moves the player to a point.
+// The line "damageobj <name> <amount>" damages an object, with the player as damager.
+// The line "playerstate" prints the permission sets of the player and the objective ids.
+// The line "dumpaivolumes" prints the AI volumes and their neighbors.
+// The line "asplayer <command>" runs a command with the player as sender, for example "asplayer msg Bit ACTIVATE".
+static void ProcessDebugCommandFile(CCommandMgr* pCmdMgr)
+{
+	static const char* s_pszFile = getenv("LT_DEBUG_CMDFILE");
+	if (!s_pszFile || !s_pszFile[0])
+	{
+		return;
+	}
+
+	FILE* pFile = fopen(s_pszFile, "r");
+	if (!pFile)
+	{
+		return;
+	}
+
+	std::string sCmds;
+	char szLine[1024];
+	while (fgets(szLine, sizeof(szLine), pFile))
+	{
+		sCmds += szLine;
+	}
+	fclose(pFile);
+	remove(s_pszFile);
+
+	size_t nStart = 0;
+	while (nStart < sCmds.size())
+	{
+		size_t nEnd = sCmds.find('\n', nStart);
+		if (nEnd == std::string::npos)
+		{
+			nEnd = sCmds.size();
+		}
+		std::string sCmd = sCmds.substr(nStart, nEnd - nStart);
+		nStart = nEnd + 1;
+		if (sCmd.empty())
+		{
+			continue;
+		}
+		g_pLTServer->CPrint("LTCMDFILE %s", sCmd.c_str());
+		if (sCmd == "dumpaivolumes")
+		{
+			DumpAIVolumes();
+			continue;
+		}
+		if (sCmd.compare(0, 12, "dumpobjects ") == 0)
+		{
+			DumpObjectsNear(sCmd.c_str() + 12);
+			continue;
+		}
+		CPlayerObj* pPlayer = CPlayerObj::GetPlayerObjList().empty() ? LTNULL : CPlayerObj::GetPlayerObjList().front();
+		if (sCmd.compare(0, 5, "face ") == 0)
+		{
+			FacePoint(pPlayer, sCmd.c_str() + 5);
+			continue;
+		}
+		if (sCmd.compare(0, 8, "faceobj ") == 0)
+		{
+			HOBJECT hObj = LTNULL;
+			LTVector vPos;
+			char szPoint[128];
+			if (FindNamedObject(sCmd.c_str() + 8, hObj) == LT_OK && hObj && g_pLTServer->GetObjectPos(hObj, &vPos) == LT_OK)
+			{
+				LTSNPrintF(szPoint, sizeof(szPoint), "%f %f %f", vPos.x, vPos.y, vPos.z);
+				FacePoint(pPlayer, szPoint);
+			}
+			else
+			{
+				g_pLTServer->CPrint("LTCMDFILE faceobj: no object '%s'", sCmd.c_str() + 8);
+			}
+			continue;
+		}
+		if (sCmd.compare(0, 10, "damageobj ") == 0)
+		{
+			char szName[128];
+			float fAmount = 0.0f;
+			HOBJECT hObj = LTNULL;
+			if (sscanf(sCmd.c_str() + 10, "%127s %f", szName, &fAmount) != 2 || FindNamedObject(szName, hObj) != LT_OK || !hObj)
+			{
+				g_pLTServer->CPrint("LTCMDFILE damageobj: needs '<object> <amount>' of an object that exists");
+				continue;
+			}
+			DamageStruct damage;
+			damage.eType = DT_UNSPECIFIED;
+			damage.fDamage = fAmount;
+			damage.hDamager = pPlayer ? pPlayer->m_hObject : hObj;
+			damage.DoDamage(pPlayer, hObj);
+			continue;
+		}
+		if (sCmd.compare(0, 7, "setpos ") == 0)
+		{
+			ObjectCreateStruct theStruct;
+			INIT_OBJECTCREATESTRUCT(theStruct);
+			HCLASS hClass = g_pLTServer->GetClass("TeleportPoint");
+			if (!hClass || sscanf(sCmd.c_str() + 7, "%f %f %f", &theStruct.m_Pos.x, &theStruct.m_Pos.y, &theStruct.m_Pos.z) != 3)
+			{
+				g_pLTServer->CPrint("LTCMDFILE setpos: needs '<x> <y> <z>'");
+				continue;
+			}
+			static int s_nPoint = 0;
+			LTSNPrintF(theStruct.m_Name, sizeof(theStruct.m_Name), "LTCmdFileTP%d", s_nPoint++);
+			if (!g_pLTServer->CreateObject(hClass, &theStruct))
+			{
+				g_pLTServer->CPrint("LTCMDFILE setpos: cannot create a TeleportPoint");
+				continue;
+			}
+			char szTeleport[128];
+			LTSNPrintF(szTeleport, sizeof(szTeleport), "msg player (teleport %s)", theStruct.m_Name);
+			pCmdMgr->Process(szTeleport, (HOBJECT)LTNULL, (HOBJECT)LTNULL);
+			continue;
+		}
+		if (sCmd == "playerstate")
+		{
+			std::string sOut;
+			char szId[16];
+			IDList* aLists[3] = { g_pGameServerShell->GetObjectives(), g_pGameServerShell->GetOptionalObjectives(), g_pGameServerShell->GetCompletedObjectives() };
+			for (int i = 0; i < 3; ++i)
+			{
+				sOut += i == 0 ? " obj=" : (i == 1 ? " opt=" : " done=");
+				for (size_t n = 0; n < aLists[i]->m_IDArray.size(); ++n)
+				{
+					LTSNPrintF(szId, sizeof(szId), "%u,", (unsigned)aLists[i]->m_IDArray[n]);
+					sOut += szId;
+				}
+			}
+			g_pLTServer->CPrint("LTSTATE psets=0x%02x%s", pPlayer ? (unsigned)pPlayer->GetPermissionSet() : 0u, sOut.c_str());
+			continue;
+		}
+		if (sCmd.compare(0, 9, "asplayer ") == 0)
+		{
+			pCmdMgr->Process(sCmd.c_str() + 9, (ILTBaseClass*)pPlayer, (ILTBaseClass*)LTNULL);
+			continue;
+		}
+		pCmdMgr->Process(sCmd.c_str(), (ILTBaseClass*)LTNULL, (ILTBaseClass*)LTNULL);
+	}
+}
+
 LTBOOL CCommandMgr::Update()
 {
+	ProcessDebugCommandFile(this);
+
     LTFLOAT fTimeDelta = g_pLTServer->GetFrameTime();
 
 	for (int i=0; i < CMDMGR_MAX_PENDING_COMMANDS; i++)
@@ -858,6 +1117,15 @@ LTBOOL CCommandMgr::ProcessMsg(ConParse & parse, int nCmdIndex, bool bObjVar)
 	const char* pMsg			= parse.m_Args[2];
 
     if (!pObjectNames || !pMsg) return LTFALSE;
+
+	static const bool s_bDebugCommands = getenv("LT_DEBUG_COMMANDS") != nullptr;
+	if (s_bDebugCommands)
+	{
+		g_pLTServer->CPrint("LTMSG %s %s", pObjectNames, pMsg);
+	}
+#ifdef _TRONBUILD
+	TestBotServer::OnLevelMsg(m_pActiveSender, m_pActiveTarget, pObjectNames, pMsg);
+#endif
 
 	ConParse parse2;
 	parse2.Init(pObjectNames);

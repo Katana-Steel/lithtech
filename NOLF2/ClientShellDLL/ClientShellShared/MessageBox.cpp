@@ -171,6 +171,9 @@ void CMessageBox::Show(const char *pString, MBCreate* pCreate, uint8 nFontSize, 
 
 	//build everything at normal scale to make calculations easier
 	m_Dlg.SetScale(1.0f);
+	// The last showing left the buttons at the screen scale. The layout below reads their base size.
+	m_pOK->ApplyPosition(1.0f, 0);
+	m_pCancel->ApplyPosition(1.0f, 0);
 
 	m_pText->SetFixedWidth(kBaseWidth-2*kIndent);
 	m_pText->SetString(pString);
@@ -409,11 +412,32 @@ LTBOOL CMessageBox::HandleKeyDown(int key, int rep)
 	return handled;
 }
 
+// LT_DEBUG_GUI logs each click on a message box: the point, the control under it and the result.
+static void TraceClick(const char *pWhat, CLTGUIWindow &dlg, int x, int y, LTBOOL bResult)
+{
+	static const bool s_bDebug = getenv("LT_DEBUG_GUI") != nullptr;
+	if (!s_bDebug)
+		return;
+	uint16 nIndex = 0xFFFF;
+	CLTGUICtrl *pCtrl = dlg.GetControlUnderPoint(x, y, &nIndex);
+	printf("gui: message box %s at %d,%d: control %d%s, selected %d, result %d\n", pWhat, x, y,
+		pCtrl ? (int)nIndex : -1, pCtrl && !pCtrl->IsEnabled() ? " (disabled)" : "", (int)dlg.GetSelectedIndex(), (int)bResult);
+	for (uint16 i = 0; i < dlg.GetNumControls(); ++i)
+	{
+		CLTGUICtrl *pC = dlg.GetControl(i);
+		LTIntPt pos = pC->GetPos(), base = pC->GetBasePos();
+		printf("gui:   control %d at %d,%d size %dx%d base %d,%d scale %.3f visible %d\n", (int)i, pos.x, pos.y,
+			(int)pC->GetWidth(), (int)pC->GetHeight(), base.x, base.y, pC->GetScale(), (int)pC->IsVisible());
+	}
+}
+
 LTBOOL CMessageBox::OnLButtonDown(int x, int y)
 {
 	if (m_bVisible)
 	{
-		return m_Dlg.OnLButtonDown( x, y);
+		LTBOOL bResult = m_Dlg.OnLButtonDown( x, y);
+		TraceClick("down", m_Dlg, x, y, bResult);
+		return bResult;
 	}
     return LTFALSE;
 }
@@ -422,7 +446,9 @@ LTBOOL CMessageBox::OnLButtonUp(int x, int y)
 {
 	if (m_bVisible)
 	{
-		return m_Dlg.OnLButtonUp( x, y);
+		LTBOOL bResult = m_Dlg.OnLButtonUp( x, y);
+		TraceClick("up", m_Dlg, x, y, bResult);
+		return bResult;
 	}
     return LTFALSE;
 }
@@ -437,7 +463,7 @@ LTBOOL CMessageBox::OnMouseMove(int x, int y)
     return LTFALSE;
 }
 
-uint32 CMessageBox::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CMessageBox::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
