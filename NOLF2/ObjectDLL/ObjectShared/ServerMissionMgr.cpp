@@ -1150,7 +1150,11 @@ void CServerMissionMgr::SetServerSettings(ServerMissionSettings& ServerSettings)
 {
 	if (!g_vtNetFriendlyFire.IsInitted())
 	{
+#ifdef _TRONBUILD
+		g_vtNetFriendlyFire.Init(g_pLTServer, "NetFriendlyFire", LTNULL, 0.0f);
+#else
 		g_vtNetFriendlyFire.Init(g_pLTServer, "NetFriendlyFire", LTNULL, 1.0f);
+#endif
 	}
 	if (!g_vtDifficultyFactorPlayerIncrease.IsInitted())
 	{

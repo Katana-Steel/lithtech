@@ -19,3 +19,6 @@ include_directories(.
 	../stdlith
 	../lith
 	../MFCStub)
+
+# ButeMgr calls the struct bank functions of StdLith.
+target_link_libraries(${PROJECT_NAME} LIB_StdLith)

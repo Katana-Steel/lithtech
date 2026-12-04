@@ -17,6 +17,10 @@
 //console var, friendly name, low perf setting, medium perf setting, high perf setting
 ADD_OPTION(dynamiclightworld,DynamicLight,1,0,0)
 ADD_OPTION(ShadowDetail,ShadowDetail,2,1,0)
+#ifdef _TRONBUILD
+// Retail Tron has this row with 1,0,0. All presets turn the glow on here, so that it is on by default.
+ADD_OPTION(ScreenGlowEnable,ScreenGlowEnable,1,1,1)
+#endif
 ADD_OPTION(bumpmappolygrids,PolyGridBumpmap,1,0,0)
 ADD_OPTION(fresnelpolygrids,PolyGridFresnel,1,1,0)
 ADD_OPTION(envbumpmapenable,EnvironmentBumpMapping,1,1,0)

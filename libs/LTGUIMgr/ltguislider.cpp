@@ -260,6 +260,8 @@ void CLTGUISlider::Destroy ( )
 // Render the control
 void CLTGUISlider::Render ()
 {
+	if (!IsVisible()) return;
+
 	if (m_pText)
 	{
 		m_pText->SetColor(GetCurrentColor());

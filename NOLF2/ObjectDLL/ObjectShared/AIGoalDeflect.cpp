@@ -260,6 +260,11 @@ LTBOOL CAIGoalDeflect::HandleGoalSenseTrigger(AISenseRecord* pSenseRecord)
 		return LTFALSE;
 	}
 
+#ifdef _TRONBUILD
+	// Retail 0x10208c90 has no time to impact test and no facing test.
+	// With them, an AI did not block a disc thrown from less than about 1200 units.
+	return LTTRUE;
+#else
 	LTVector vVel, vObjectOrigin;
 	g_pPhysicsLT->GetVelocity( pSenseRecord->hLastStimulusTarget, &vVel );
 	g_pLTServer->GetObjectPos( pSenseRecord->hLastStimulusTarget, &vObjectOrigin);
@@ -281,6 +286,7 @@ LTBOOL CAIGoalDeflect::HandleGoalSenseTrigger(AISenseRecord* pSenseRecord)
 	}
 
 	return LTTRUE;
+#endif
 }
 
 	

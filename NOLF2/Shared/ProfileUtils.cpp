@@ -54,7 +54,9 @@ void ServerGameOptions::Clear( )
 	m_DM.Clear();
 	m_TeamDM.Clear();
 	m_DD.Clear();
-	
+#ifdef _TRONBUILD
+	m_LightCycle.Clear();
+#endif
 }
 
 static void StringSetToDelimitedString( StringSet const& sSet, std::string& sDelimitedString, char const* pszDelimiter )
@@ -210,6 +212,9 @@ ServerGameOptions& ServerGameOptions::Copy( ServerGameOptions const& other )
 	m_DM.Copy(other.m_DM);
 	m_TeamDM.Copy(other.m_TeamDM);
 	m_DD.Copy(other.m_DD);
+#ifdef _TRONBUILD
+	m_LightCycle = other.m_LightCycle;
+#endif
 
 	return *this;
 }
@@ -980,11 +985,19 @@ const char*	GetProfileFile( char const* pszProfileName )
 
 static const char szCampaignDirs[g_knNumGameTypes][32] = 
 {
+#ifdef __LINUX
+	"/",
+	"/Campaigns/",
+	"/DM_Campaigns/",
+	"/TDM_Campaigns/",
+	"/DD_Campaigns/",
+#else
 	"\\",
 	"\\Campaigns\\",
 	"\\DM_Campaigns\\",
 	"\\TDM_Campaigns\\",
 	"\\DD_Campaigns\\",
+#endif
 };
 
 

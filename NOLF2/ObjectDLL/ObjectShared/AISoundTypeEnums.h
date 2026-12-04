@@ -102,3 +102,11 @@ ADD_AISOUND_TYPE(Snore)						// kAIS_Snore
 ADD_AISOUND_TYPE(SplitUp)					// kAIS_SplitUp
 ADD_AISOUND_TYPE(Tail)						// kAIS_Tail
 ADD_AISOUND_TYPE(Urinal)					// kAIS_Urinal
+#ifdef _TRONBUILD
+// Tron sounds. They stay after the NOLF2 sounds so that the saved values do not change.
+ADD_AISOUND_TYPE(FconCrownPain)				// kAIS_FconCrownPain
+ADD_AISOUND_TYPE(FconBazaPain)				// kAIS_FconBazaPain
+ADD_AISOUND_TYPE(FconPopoffPain)			// kAIS_FconPopoffPain
+ADD_AISOUND_TYPE(FconBazaDeath)				// kAIS_FconBazaDeath
+ADD_AISOUND_TYPE(FconPopoffDeath)			// kAIS_FconPopoffDeath
+#endif

@@ -137,6 +137,9 @@ class CAIBrain : public CAIClassAbstract
 		LTBOOL  CanLipSync() const { return m_pBrain->bCanLipSync; }
 
 		int		GetDamageMaskID() const { return m_pBrain->nDamageMaskID; }
+#ifdef _TRONBUILD
+		bool	GetOnlyDamagedByPlayer() const { return m_pBrain->bOnlyDamagedByPlayer; }
+#endif
 
 		uint32 IsAmmoGenerationRestricted( uint32 nAmmoID ) const;
 

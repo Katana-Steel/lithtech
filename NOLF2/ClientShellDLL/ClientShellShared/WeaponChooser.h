@@ -21,6 +21,9 @@ public:
 	void	Init();
 	void	Term();
 
+#ifdef _TRONBUILD
+	// nClass is the weapon class plus one, as retail: 1 is any class.
+#endif
     bool	Open(uint8 nClass);
 	void	Close();
     bool	IsOpen()    {return m_bIsOpen;}
@@ -39,6 +42,18 @@ private:
 	uint8			m_nWeapon;
 	uint8			m_nClass;
     bool			m_bIsOpen;
+
+#ifdef _TRONBUILD
+	// Retail: the available weapons when the chooser opens, with their classes.
+	enum { kMaxListWeapons = 100 };
+	uint8			m_aListWeapon[kMaxListWeapons];
+	uint8			m_aListClass[kMaxListWeapons];
+	int				m_nListCount;
+	int				m_nListIndex;
+
+	void			BuildList();
+	void			SelectListWeapon();
+#endif
 
 	CTimer		m_NextWeaponKeyDownTimer;
 	CTimer		m_PrevWeaponKeyDownTimer;
