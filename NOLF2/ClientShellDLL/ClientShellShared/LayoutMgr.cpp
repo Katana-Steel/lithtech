@@ -508,6 +508,18 @@ LTBOOL CLayoutMgr::Init(const char* szAttributeFile)
 		sprintf(s_aAttName, "FontFace%d", m_nNumFonts);
 	}
 
+#ifdef _TRONBUILD
+	if (m_nNumFonts == 0)
+	{
+		sprintf(s_aAttName, "Font0");
+		while (m_buteMgr.Exist(s_aTagName,s_aAttName))
+		{
+			m_nNumFonts++;
+			sprintf(s_aAttName, "Font%d", m_nNumFonts);
+		}
+	}
+#endif
+
 	return LTTRUE;
 }
 
@@ -1021,11 +1033,59 @@ INT_CHAINFX* CLayoutMgr::GetChainFX(unsigned int iChainNum)
 void CLayoutMgr::GetFontName(int nFont, char* pszFontFile, int nFontFileBufLen, 
 						char* pszFontFace, int nFontFaceBufLen )
 {
+#ifdef _TRONBUILD
+	sprintf(s_aAttName, "FontFace%d", nFont);
+	if (!m_buteMgr.Exist("Fonts", s_aAttName))
+	{
+		GetTronFontName(nFont, pszFontFile, nFontFileBufLen, pszFontFace, nFontFaceBufLen);
+		return;
+	}
+#endif
 	sprintf(s_aAttName, "FontFile%d", nFont);
 	GetString("Fonts", s_aAttName, pszFontFile, nFontFileBufLen);
 	sprintf(s_aAttName, "FontFace%d", nFont);
 	GetString("Fonts", s_aAttName, pszFontFace, nFontFaceBufLen);
 }
+
+#ifdef _TRONBUILD
+void CLayoutMgr::GetTronFontFile(int nFont, char* pszFontFile, int nFontFileBufLen)
+{
+	sprintf(s_aAttName, "Font%d", nFont);
+	pszFontFile[0] = '\0';
+	if (m_buteMgr.Exist("Fonts", s_aAttName))
+		GetString("Fonts", s_aAttName, pszFontFile, nFontFileBufLen);
+}
+
+// Tron 2.0 names Triton bitmap fonts (.ffb) in "FontN". This engine cannot read .ffb files,
+// so this function gives the TrueType font of the same family from the game archives.
+void CLayoutMgr::GetTronFontName(int nFont, char* pszFontFile, int nFontFileBufLen,
+								 char* pszFontFace, int nFontFaceBufLen)
+{
+	struct TronFont { const char* pszPrefix; const char* pszFile; const char* pszFace; };
+	static const TronFont s_aFonts[] =
+	{
+		{ "ethnocentric", "Interface\\Fonts\\ETHNOCEN.TTF", "Ethnocentric" },
+		{ "", "Interface\\Fonts\\TWCENMT_.TTF", "Tw Cen MT" },
+	};
+
+	char szFont[_MAX_PATH] = "";
+	sprintf(s_aAttName, "Font%d", nFont);
+	GetString("Fonts", s_aAttName, szFont, sizeof(szFont));
+
+	const char* pszName = strrchr(szFont, '\\');
+	pszName = pszName ? pszName + 1 : szFont;
+
+	for (const TronFont& font : s_aFonts)
+	{
+		if (strncasecmp(pszName, font.pszPrefix, strlen(font.pszPrefix)) == 0)
+		{
+			LTStrCpy(pszFontFace, font.pszFace, nFontFaceBufLen);
+			LTStrCpy(pszFontFile, font.pszFile, nFontFileBufLen);
+			return;
+		}
+	}
+}
+#endif
 
 uint8 CLayoutMgr::GetFontSize(int nFont)
 {
@@ -2178,6 +2238,28 @@ void CLayoutMgr::GetMaskSkin(eOverlayMask eMask, char *pBuf, int nBufLen)
 }
 
 
+#ifdef _TRONBUILD
+void CLayoutMgr::GetMaskAnim(eOverlayMask eMask, char *pBuf, int nBufLen)
+{
+	pBuf[0] = LTNULL;
+	if (eMask == OVM_NONE)
+		return;
+	sprintf(s_aAttName,"Anim%d",(uint8)eMask);
+	if (m_buteMgr.Exist(LO_MASK_TAG, s_aAttName))
+		GetString(LO_MASK_TAG, s_aAttName, pBuf, nBufLen);
+}
+
+void CLayoutMgr::GetMaskRenderStyle(eOverlayMask eMask, char *pBuf, int nBufLen)
+{
+	pBuf[0] = LTNULL;
+	if (eMask == OVM_NONE)
+		return;
+	sprintf(s_aAttName,"Renderstyle%d",(uint8)eMask);
+	if (m_buteMgr.Exist(LO_MASK_TAG, s_aAttName))
+		GetString(LO_MASK_TAG, s_aAttName, pBuf, nBufLen);
+}
+#endif
+
 LTFLOAT CLayoutMgr::GetMaskScale(eOverlayMask eMask)
 {
 	if (eMask == OVM_NONE)
@@ -2471,7 +2553,7 @@ uint32 CLayoutMgr::GetMenuSelectedColor(eMenuID menuId)
 		vColor = m_buteMgr.GetVector(pTag, LO_SELECTED_COLOR);
 	}
 	else
-		vColor = m_buteMgr.GetVector(LO_DEFAULT_MENU_TAG, LO_SELECTED_COLOR);
+		vColor = GetMenuDefaultColor(LO_SELECTED_COLOR);
 
 	uint8 nA = 255;
 	uint8 nR = (uint8)vColor.x;
@@ -2491,7 +2573,7 @@ uint32 CLayoutMgr::GetMenuNonSelectedColor(eMenuID menuId)
 		vColor = m_buteMgr.GetVector(pTag, LO_NONSELECTED_COLOR);
 	}
 	else
-		vColor = m_buteMgr.GetVector(LO_DEFAULT_MENU_TAG, LO_NONSELECTED_COLOR);
+		vColor = GetMenuDefaultColor(LO_NONSELECTED_COLOR);
 
 	uint8 nA = 255;
 	uint8 nR = (uint8)vColor.x;
@@ -2511,7 +2593,7 @@ uint32 CLayoutMgr::GetMenuDisabledColor(eMenuID menuId)
 		vColor = m_buteMgr.GetVector(pTag, LO_DISABLED_COLOR);
 	}
 	else
-		vColor = m_buteMgr.GetVector(LO_DEFAULT_MENU_TAG, LO_DISABLED_COLOR);
+		vColor = GetMenuDefaultColor(LO_DISABLED_COLOR);
 
 	uint8 nA = 255;
 	uint8 nR = (uint8)vColor.x;
@@ -2520,6 +2602,25 @@ uint32 CLayoutMgr::GetMenuDisabledColor(eMenuID menuId)
 
 	return SET_ARGB(nA,nR,nG,nB);
 
+}
+
+// Retail Tron [GenericMenu] asks for black items on the blue menu frame, which
+// is hard to read. Tron uses the colours of the retail [Menu] section instead.
+LTVector CLayoutMgr::GetMenuDefaultColor(const char *pAttribute)
+{
+#ifdef _TRONBUILD
+	if (m_buteMgr.Exist(LO_MENU_TAG, pAttribute))
+	{
+		static bool s_bLogged = false;
+		if (!s_bLogged)
+		{
+			g_pLTClient->CPrint("CLayoutMgr: menu items use the [%s] colours, not the [%s] colours", LO_MENU_TAG, LO_DEFAULT_MENU_TAG);
+			s_bLogged = true;
+		}
+		return m_buteMgr.GetVector(LO_MENU_TAG, pAttribute);
+	}
+#endif
+	return m_buteMgr.GetVector(LO_DEFAULT_MENU_TAG, pAttribute);
 }
 
 // Custom Menu values

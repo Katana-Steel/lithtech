@@ -15,6 +15,8 @@
 
 #include "GameBase.h"
 #include "CommandMgr.h"
+#include "ActivateTypeMgr.h"
+#include <string>
 
 enum BinaryBitState
 {
@@ -35,6 +37,7 @@ class BinaryBit : public GameBase
 
         virtual	uint32 EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData);
 		virtual	uint32 ObjectMessageFn(HOBJECT hSender, ILTMessage_Read *pMsg);
+		virtual	bool OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg);
 
 	private :
 
@@ -52,6 +55,10 @@ class BinaryBit : public GameBase
 		void	HandleArriveAtSocket();
 		void	HandleActivateMessage(HOBJECT hSender);
 		void	DoPowerUp();
+		void	HandleTransferComplete(HOBJECT hSender);
+		void	HandleQueryTargetProperties(HOBJECT hSender, ILTMessage_Read *pMsg);
+		void	SetLocked(bool bLocked);
+		void	SetStringOverrideID(uint32 nID);
 
 		// Member variablez, yo
 		LTBOOL			m_bLocked;					// Is the binary bit locked
@@ -68,7 +75,12 @@ class BinaryBit : public GameBase
 
 		uint8			m_byPSets;
 
-		HOBJECT			m_hFX;
+		LTObjRef		m_hFX;
+
+		CActivateTypeHandler	m_ActivateType;
+		std::string		m_sInvalidPSetCmd;
+		uint32			m_nStringOverrideID;	// A string id that replaces the target prompt
+		bool			m_bCanActivate;			// The bit is idle in its socket
 };
 
 class CBinaryBitPlugin : public IObjectPlugin
@@ -80,7 +92,8 @@ class CBinaryBitPlugin : public IObjectPlugin
 				const char *szPropName,
 				const int nPropType,
 				const GenericProp &gpPropValue,
-				ILTPreInterface *pInterface );
+				ILTPreInterface *pInterface,
+				const char *szModifiers );
 
 	protected :
 

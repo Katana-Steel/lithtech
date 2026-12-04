@@ -126,6 +126,11 @@ enum eScreenCmds
 	CMD_RENAME,
 	CMD_EDIT,
 
+#ifdef _TRONBUILD
+	// single: the light cycle game
+	CMD_LIGHT_CYCLES,
+#endif
+
 	CMD_CUSTOM, //this needs to be the last cmd, so that custom commands may be defined after it
 };
 

@@ -77,6 +77,14 @@ protected:
 	// send a message to the server telling it a defense is starting
 	void          SendDefendMessage( uint8 cBlockMsgType, uint32 nAni ) const;
 
+	// the swat block hits: the server fires its fake melee weapon
+	void          SendSwatMeleeAttack();
+
+	// ask the server to bring the thrown disc back
+	void          SendReturnMessage();
+
+	void          TraceDisc( char const *pszEvent ) const;
+
 	// shoot a ray through the camera and return the point it hits
 	bool          CalculatePointGuidedTarget( LTVector *pvTargetPoint );
 
@@ -95,6 +103,14 @@ protected:
 
 	// we got the disc back, add the ammo
 	void          IncrementAmmo( int nAmount = 1 );
+
+	// Retail 0x1001a2a0: the player holds a disc that he can throw.
+	virtual bool  HasDiscToThrow() const;
+	// Retail 0x1001a2c0: at least one disc is away from the player.
+	bool          IsDiscAway() const;
+	bool          CanThrowDisc() const { return HasDiscToThrow() && HasEnoughEnergy(); }
+	// Retail 0x1001bc50 (Sequencer and Cluster): unlike the base, a disc away never blocks the fire key.
+	bool          IsDiscFireBlockedByEnergy() const;
 
 private:
 	// swat defense animations
@@ -134,6 +150,12 @@ private:
 
 	// time that the disc is in use (-1.0f when not in use)
 	float         m_fTimeDiscActive;
+
+	// the swat animation sent SWAT_BLOCK_FIRE_KEY
+	bool          m_bSwatFireKey;
+
+	// the defend command was on at the last update
+	bool          m_bDefendKeyDownLastUpdate;
 };
 
 #endif //_ClientWeaponDisc_h_INCLUDED_

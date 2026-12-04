@@ -17,6 +17,9 @@
 #include "LayoutMgr.h"
 #include "ClientWeaponBase.h"
 #include "ClientWeaponMgr.h"
+#ifdef _TRONBUILD
+#include "../TRON/TRONPlayerStats.h"
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -26,7 +29,12 @@ namespace
 	const int kLastAmmo = 1;
 	const int kCurrWeapon = 1;
 	const int kCurrAmmo = 0;
+#ifdef _TRONBUILD
+	// Retail Tron CSHELL.DLL 100af829: the weapon chooser stays open 333 s.
+	const float kfDelayTime	= 333.0f;
+#else
 	const float kfDelayTime	= 15.0f;
+#endif
 	VarTrack	g_vtChooserAutoSwitchTime;
 	VarTrack	g_vtChooserAutoSwitchFreq;
 }
@@ -41,6 +49,10 @@ CWeaponChooser::CWeaponChooser()
 	m_nWeapon = -1;
 	m_nClass = 0;
     m_bIsOpen = false;
+#ifdef _TRONBUILD
+	m_nListCount = 0;
+	m_nListIndex = -1;
+#endif
 }
 
 CWeaponChooser::~CWeaponChooser()
@@ -59,6 +71,105 @@ void CWeaponChooser::Term()
 		Close();
 }
 
+#ifdef _TRONBUILD
+// Retail CSHELL.DLL 0x100af490.
+bool CWeaponChooser::Open(uint8 nClass)
+{
+	if (m_bIsOpen)
+	{
+		m_nClass = nClass;
+		return true;
+	}
+
+	CClientWeaponMgr const *pClientWeaponMgr = g_pPlayerMgr->GetClientWeaponMgr();
+	IClientWeaponBase const *pClientWeapon = pClientWeaponMgr->GetCurrentClientWeapon();
+	if( !pClientWeapon )
+		return false;
+
+	m_nWeapon = pClientWeapon->GetWeaponId();
+	uint8 nWeapon = pClientWeaponMgr->GetNextWeaponId( m_nWeapon, nClass );
+	if (!g_pWeaponMgr->IsValidWeaponId(nWeapon) && g_pWeaponMgr->GetWeaponClass(m_nWeapon) != nClass )
+	{
+		m_nWeapon = -1;
+		g_pHUDMgr->QueueUpdate(kHUDChooser);
+		return false;
+	}
+	m_bIsOpen = true;
+	m_nClass = nClass;
+	BuildList();
+
+	m_AutoCloseTimer.Start(kfDelayTime);
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+	return true;
+}
+
+// The empty hand is the first player weapon. Retail leaves it out of the list.
+void CWeaponChooser::BuildList()
+{
+	m_nListCount = 0;
+	m_nListIndex = -1;
+	int nLast = g_pWeaponMgr->GetLastWeaponCommandId();
+	for (int nCommand = g_pWeaponMgr->GetFirstWeaponCommandId() + 1; nCommand <= nLast; nCommand++)
+	{
+		uint8 nWeapon = g_pWeaponMgr->GetWeaponId(nCommand);
+		if (!g_pWeaponMgr->IsValidWeaponId(nWeapon) || !g_pTronPlayerStats->IsWeaponAvailable(nWeapon))
+			continue;
+		if (m_nListCount >= kMaxListWeapons)
+		{
+			g_pLTClient->CPrint("ERROR CWeaponChooser: more than %d available weapons", (int)kMaxListWeapons);
+			break;
+		}
+		m_aListWeapon[m_nListCount] = nWeapon;
+		m_aListClass[m_nListCount] = g_pWeaponMgr->GetWeaponClass(nWeapon);
+		if (nWeapon == m_nWeapon)
+			m_nListIndex = m_nListCount;
+		m_nListCount++;
+	}
+}
+
+void CWeaponChooser::SelectListWeapon()
+{
+	if (m_nListIndex >= 0 && m_nListIndex < m_nListCount)
+		m_nWeapon = m_aListWeapon[m_nListIndex];
+
+	g_pClientSoundMgr->PlayInterfaceSound((char*)g_pInterfaceResMgr->GetSoundSelect());
+	m_AutoCloseTimer.Start(kfDelayTime);
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+}
+
+// Retail CSHELL.DLL 0x100af880: the next selectable weapon of the list in the class.
+void CWeaponChooser::NextWeapon(uint8 nClass)
+{
+	if (nClass > g_pWeaponMgr->GetNumWeaponClasses())
+		nClass = m_nClass;
+
+	for (int i = 0; i < m_nListCount; i++)
+	{
+		if (++m_nListIndex >= m_nListCount)
+			m_nListIndex = 0;
+		if (!g_pTronPlayerStats->IsWeaponSelectable(m_aListWeapon[m_nListIndex]))
+			continue;
+		if (nClass == 1 || m_aListClass[m_nListIndex] == nClass)
+			break;
+	}
+	SelectListWeapon();
+	m_NextWeaponKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
+}
+
+// Retail CSHELL.DLL 0x100af9b0: the previous selectable weapon of the list, in any class.
+void CWeaponChooser::PrevWeapon()
+{
+	for (int i = 0; i < m_nListCount; i++)
+	{
+		if (--m_nListIndex < 0)
+			m_nListIndex = m_nListCount - 1;
+		if (g_pTronPlayerStats->IsWeaponSelectable(m_aListWeapon[m_nListIndex]))
+			break;
+	}
+	SelectListWeapon();
+	m_PrevWeaponKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
+}
+#else
 bool CWeaponChooser::Open(uint8 nClass)
 {
 	if (m_bIsOpen && nClass == m_nClass)
@@ -88,6 +199,8 @@ bool CWeaponChooser::Open(uint8 nClass)
     return true;
 }
 
+#endif // _TRONBUILD
+
 void CWeaponChooser::Close()
 {
 	if (!m_bIsOpen)
@@ -105,6 +218,7 @@ void CWeaponChooser::Close()
 
 }
 
+#ifndef _TRONBUILD
 void CWeaponChooser::NextWeapon(uint8 nClass)
 {
 	if (nClass > g_pWeaponMgr->GetNumWeaponClasses())
@@ -136,6 +250,7 @@ void CWeaponChooser::PrevWeapon()
 	m_PrevWeaponKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
 	g_pHUDMgr->QueueUpdate(kHUDChooser);
 }
+#endif // _TRONBUILD
 
 void CWeaponChooser::EndAutoSwitch(bool bNextWeaponKey)
 {

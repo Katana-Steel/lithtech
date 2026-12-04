@@ -169,6 +169,14 @@ void CEditable::AddVectorProp(const char* pPropName, LTVector* pPropAddress)
 	m_propList.Add(pProp);
 }
 
+#ifdef _TRONBUILD
+bool CEditable::IsTriggerVerb(const char* szVerb)
+{
+	return stricmp(szVerb, "DISPLAYPROPERTIES") == 0 ||
+		stricmp(szVerb, "EDIT") == 0;
+}
+#endif
+
 // --------------------------------------------------------------------------- //
 //
 //	ROUTINE:	CEditable::TriggerMsg()

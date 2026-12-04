@@ -8,201 +8,132 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TronHUDMgr.h"
-#include "TRONPlayerStats.h"
 #include "TronInterfaceMgr.h"
 #include "TronPlayerMgr.h"
 
 namespace
 {
-	const float DEG_TO_RAD = MATH_PI / 180.f;
+	const float kDegToRad = MATH_PI / 180.0f;
+	// Retail size in pixels: the meter does not scale with the screen.
+	const float kMeterWidth = 64.0f;
+	const float kStartDegrees = -90.0f;
+	const float kSweepDegrees = 114.0f;
+	const char* const kBackTexture = "interface\\hud\\transfer_meter_bg.dtx";
+	const char* const kFrontTexture = "interface\\hud\\transfer_meter_fg.dtx";
+
+	void InitSlice(LT_POLYFT3& poly)
+	{
+		for (int i = 0; i < 3; ++i)
+			poly.verts[i].z = SCREEN_NEAR_Z;
+		poly.rgba.r = poly.rgba.g = poly.rgba.b = poly.rgba.a = 0xFF;
+	}
 }
-//******************************************************************************************
-//**
-//** HUD Energy Transfer display
-//**
-//******************************************************************************************
 
 CHUDEnergyTransfer::CHUDEnergyTransfer()
 {
-	// Make this something new
 	m_UpdateFlags = kHUDEnergyTrans;
-	m_fScale = 0.0f;
+	m_hBack = LTNULL;
+	m_hFront = LTNULL;
+	m_nSlices = 0;
+	m_fCenterX = 0.0f;
+	m_fCenterY = 0.0f;
+	m_fLayoutWidth = 0.0f;
 	m_bShow = false;
 }
 
-
 LTBOOL CHUDEnergyTransfer::Init()
 {
+	m_hBack = g_pInterfaceResMgr->GetTexture(kBackTexture);
+	m_hFront = g_pInterfaceResMgr->GetTexture(kFrontTexture);
+	if (!m_hBack || !m_hFront)
+		g_pLTClient->CPrint("CHUDEnergyTransfer: cannot load %s or %s, the meter does not show.", kBackTexture, kFrontTexture);
+
+	for (int i = 0; i < kMaxSlices; ++i)
+		InitSlice(m_Slices[i]);
+	g_pDrawPrim->SetRGBA(&m_Back, 0xFFFFFFFF);
+
 	UpdateLayout();
-
-//	g_pDrawPrim->SetRGBA(&m_Base,0xFF808080);
-//	g_pDrawPrim->SetRGBA(&m_Progress, 0xFFC0FFC0);
-
-	g_pDrawPrim->SetRGBA(&m_Connector, 0xC04040FF);
-	LTIntPt pt1, pt2, pt3, pt4;
-
-	BuildPoly(&m_Connector, 135.0f, 136.0f, 150.0f, 40.0f);
-
-	float fTheta = 90.0f / 20.0f;
-
-	for (int i =0 ; i < 20; i++)
-	{
-		BuildPoly(&m_EmptyArc[i], 135.0f + (fTheta * i), 135.0f + (fTheta * (i+1)), 150.0f, 147.0f);
-		g_pDrawPrim->SetRGBA(&m_EmptyArc[i], 0xC04040FF);
-
-		g_pDrawPrim->SetRGBA(&m_FullArc[i], 0xC0C0C0FF);
-		m_FullArc[i].verts[0].z =
-			m_FullArc[i].verts[1].z =
-				m_FullArc[i].verts[2].z =
-					m_FullArc[i].verts[3].z = SCREEN_NEAR_Z;
-	}
 	return LTTRUE;
-}
-
-LTIntPt CHUDEnergyTransfer::GetPoint(float fAngle, float fRadius)
-{
-
-	float xs = g_pInterfaceResMgr->GetXRatio();
-	float ys = g_pInterfaceResMgr->GetYRatio();
-
-	LTIntPt pt;
-	
-	pt.x = (int)((320.0f * xs) + fRadius * ltcosf(fAngle * DEG_TO_RAD));
-	pt.y = (int)((240.0f * ys) - fRadius * ltsinf(fAngle * DEG_TO_RAD));
-	return pt;
-}
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	BuildPoly
-//
-//	PURPOSE:	Given a position, two angles and two radii, build a polygon.
-//				The first radius is the inner one.
-//
-// ----------------------------------------------------------------------- //
-void CHUDEnergyTransfer::BuildPoly(LT_POLYF4 * pPoly, float theta1, float theta2, float r1, float r2)
-{
-	if (!pPoly)
-		return;
-
-	LTIntPt p1, p2, p3, p4;
-
-	p1 = GetPoint(theta1, r1);
-	p2 = GetPoint(theta1, r2);
-	p3 = GetPoint(theta2, r2);
-	p4 = GetPoint(theta2, r1);
-
-	pPoly->verts[0].x = (float)p1.x;
-	pPoly->verts[0].y = (float)p1.y;
-	pPoly->verts[0].z = SCREEN_NEAR_Z;
-
-	pPoly->verts[1].x = (float)p2.x;
-	pPoly->verts[1].y = (float)p2.y;
-	pPoly->verts[1].z = SCREEN_NEAR_Z;
-
-	pPoly->verts[2].x = (float)p3.x;
-	pPoly->verts[2].y = (float)p3.y;
-	pPoly->verts[2].z = SCREEN_NEAR_Z;
-
-	pPoly->verts[3].x = (float)p4.x;
-	pPoly->verts[3].y = (float)p4.y;
-	pPoly->verts[3].z = SCREEN_NEAR_Z;
 }
 
 void CHUDEnergyTransfer::Term()
 {
-	// nothing to do here
+}
+
+// The edge point of the fan at an angle, on the border of the 64 pixel square right of the center.
+void CHUDEnergyTransfer::SetEdgeVertex(LT_VERTFT& vert, float fDegrees) const
+{
+	float dx = ltcosf(fDegrees * kDegToRad);
+	float dy = ltsinf(fDegrees * kDegToRad);
+	float fMax = LTMAX((float)fabs(dx), (float)fabs(dy));
+	dx /= fMax;
+	dy /= fMax;
+	vert.x = m_fCenterX + kMeterWidth * dx;
+	vert.y = m_fCenterY - kMeterWidth * dy;
+	vert.u = 1.0f / kMeterWidth + dx;
+	vert.v = 0.5f - 0.5f * dy;
 }
 
 void CHUDEnergyTransfer::Render()
 {
 	m_bShow = g_pTronPlayerMgr->IsTransferringEnergy();
-	if (!m_bShow)
+	if (!m_bShow || !m_hBack || !m_hFront)
 		return;
 
 	SetRenderState();
-	g_pDrawPrim->SetAlphaBlendMode(DRAWPRIM_NOBLEND);
-//	g_pDrawPrim->DrawPrim(&m_Base);
-//	g_pDrawPrim->DrawPrim(&m_Progress);
-	g_pDrawPrim->DrawPrim(&m_Connector);
-	g_pDrawPrim->DrawPrim(&m_FullArc[0], 20);
-	g_pDrawPrim->DrawPrim(&m_EmptyArc[0], 20);
+	g_pDrawPrim->SetTexture(m_hBack);
+	g_pDrawPrim->DrawPrim(&m_Back);
+	if (m_nSlices)
+	{
+		g_pDrawPrim->SetTexture(m_hFront);
+		g_pDrawPrim->DrawPrim(m_Slices, m_nSlices);
+	}
 }
 
 void CHUDEnergyTransfer::Update()
 {
-	if (g_pInterfaceResMgr->GetXRatio() != m_fScale)
-	{
+	if ((float)g_pInterfaceResMgr->GetScreenWidth() != m_fLayoutWidth)
 		UpdateLayout();
-		m_fScale = g_pInterfaceResMgr->GetXRatio();
-	}
-	
-	float fPercentDone = g_pTronPlayerMgr->GetPercentEnergyTransferred();
-	if (fPercentDone >= 1.0f)
-	{
-		fPercentDone = 1.0f;
-//		g_pDrawPrim->SetRGBA(&m_Progress, 0xFFFFFFFF);
-	}
-/*	else
-	{
-		g_pDrawPrim->SetRGBA(&m_Progress, 0xBFC0FFC0);
-	}
 
-	float x2 = m_Base.verts[1].x;
-	float x1 = m_Base.verts[0].x;
-	float fWidth = (x2 - x1) * fPercentDone;
-	float fNewX = x1 + fWidth;
+	float fDone = g_pTronPlayerMgr->GetPercentEnergyTransferred();
+	fDone = LTCLAMP(fDone, 0.0f, 1.0f);
+	float fEnd = kStartDegrees + kSweepDegrees * fDone;
 
-	m_Progress.verts[1].x = m_Progress.verts[2].x = fNewX;
-*/
-	float fTheta = 90.0f * fPercentDone / 20.0f;
-	for (int i = 0; i < 20; i++)
+	// The fan is cut at -45 and 0 degrees, so each slice has its edge on one side of the square.
+	static const float s_aCuts[kMaxSlices] = { -45.0f, 0.0f, 90.0f };
+	m_nSlices = 0;
+	float fFrom = kStartDegrees;
+	for (int i = 0; i < kMaxSlices && fFrom < fEnd; ++i)
 	{
-		BuildPoly(&m_FullArc[i],135.0f + (i * fTheta),135.0f + fTheta + (i * fTheta),148.0f, 139.0f);
+		float fTo = LTMIN(s_aCuts[i], fEnd);
+		LT_POLYFT3& poly = m_Slices[m_nSlices++];
+		poly.verts[0].x = m_fCenterX;
+		poly.verts[0].y = m_fCenterY;
+		poly.verts[0].u = 1.0f / kMeterWidth;
+		poly.verts[0].v = 0.5f;
+		SetEdgeVertex(poly.verts[1], fFrom);
+		SetEdgeVertex(poly.verts[2], fTo);
+		fFrom = fTo;
 	}
 }
 
 void CHUDEnergyTransfer::UpdateLayout()
 {
-	int nCurrentLayout = GetConsoleInt("HUDLayout",0);
+	m_fLayoutWidth = (float)g_pInterfaceResMgr->GetScreenWidth();
+	m_fCenterX = m_fLayoutWidth * 0.5f;
+	m_fCenterY = (float)g_pInterfaceResMgr->GetScreenHeight() * 0.5f;
 
-	BuildPoly(&m_Connector, 135.0f, 136.0f, 150.0f, 40.0f);
+	g_pDrawPrim->SetXYWH(&m_Back, m_fCenterX, m_fCenterY - kMeterWidth, kMeterWidth, 2.0f * kMeterWidth);
 
-	float fTheta = 90.0f / 20.0f;
-
-	for (int i =0 ; i < 20; i++)
+	// Half a texel inside each border, as retail.
+	uint32 nWidth = 0, nHeight = 0;
+	float fU = 0.0f, fV = 0.0f;
+	if (m_hBack && g_pTexInterface->GetTextureDims(m_hBack, nWidth, nHeight) == LT_OK && nWidth && nHeight)
 	{
-		BuildPoly(&m_EmptyArc[i], 135.0f + (fTheta * i), 135.0f + (fTheta * (i+1)), 150.0f, 147.0f);
-		g_pDrawPrim->SetRGBA(&m_EmptyArc[i], 0xC04040FF);
-
-		g_pDrawPrim->SetRGBA(&m_FullArc[i], 0xC0C0C0FF);
-		m_FullArc[i].verts[0].z =
-			m_FullArc[i].verts[1].z =
-				m_FullArc[i].verts[2].z =
-					m_FullArc[i].verts[3].z = SCREEN_NEAR_Z;
+		fU = 0.5f / (float)nWidth;
+		fV = 0.5f / (float)nHeight;
 	}
-/*
-	float xs = g_pInterfaceResMgr->GetXRatio();
-	float ys = g_pInterfaceResMgr->GetYRatio();
-
-	float xc = 320.0f * xs;
-	float y = 100.0f * ys;
-	float fWidth = 300.0f * xs;
-	float fHeight = 16.0f * ys;
-
-	g_pDrawPrim->SetXYWH( &m_Base, xc - (fWidth * 0.5f), y - (fHeight * 0.5f), fWidth, fHeight);
-	m_Base.verts[0].z =
-		m_Base.verts[1].z =
-			m_Base.verts[2].z =
-				m_Base.verts[3].z = SCREEN_NEAR_Z;
-
-	m_Progress.verts[0].z =
-		m_Progress.verts[1].z =
-			m_Progress.verts[2].z =
-				m_Progress.verts[3].z = SCREEN_NEAR_Z;
-	g_pDrawPrim->SetXYWH( &m_Progress, xc - (fWidth * 0.5f), y - (fHeight * 0.5f), fWidth, fHeight);
-*/
+	g_pDrawPrim->SetUVWH(&m_Back, fU, fV, 1.0f - 2.0f * fU, 1.0f - 2.0f * fV);
 }
-

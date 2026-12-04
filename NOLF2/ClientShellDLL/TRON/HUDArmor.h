@@ -29,8 +29,12 @@ public:
 
     void        UpdateLayout();
 
+	// Retail +0x14: the top of the armor display, in screen pixels.
+	float		GetTop() const { return m_fTop; }
+
 private:
 	float		m_fScale;
+	float		m_fTop;
 
 	bool		m_bHavePiece[8];
 

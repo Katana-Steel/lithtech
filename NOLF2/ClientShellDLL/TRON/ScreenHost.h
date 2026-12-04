@@ -38,7 +38,7 @@ public:
 	void	ReadyLaunch(LTBOOL bReady);
 
 protected:
-	void	HandleCallback(uint32 dwParam1, uint32 dwParam2);
+	void	HandleCallback(uintptr_t dwParam1, uint32 dwParam2);
 
     LTBOOL	LaunchGame();
     LTBOOL	SetService( );
@@ -52,7 +52,7 @@ protected:
 
 
 protected:
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
 	CString	m_sSessionName;
 	CString	m_sCampaignName;
 	CString	m_sPassword;

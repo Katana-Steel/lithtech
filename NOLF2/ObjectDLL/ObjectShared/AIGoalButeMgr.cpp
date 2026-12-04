@@ -310,6 +310,15 @@ void CAIGoalButeMgr::ReadGoalSet()
 		// First token is AIGoalType.
 		tok = strtok(szGoalString, " ");
 		eGoalType = ConvertToGoalTypeEnum(tok);
+		if( eGoalType == kGoal_Count )
+		{
+			if( g_pLTServer )
+			{
+				g_pLTServer->CPrint( "AI goal set %s: unknown goal type %s. The goal is ignored.", pGoalSet->szName, tok ? tok : "" );
+			}
+			++iGoal;
+			continue;
+		}
 
 		// All following tokens are parameters.
 		gsd.hstrParams = LTNULL;
@@ -573,7 +582,23 @@ void CAIGoalButeMgr::ReadSmartObjectTemplate(uint32 nID)
 
 			// load it here.
 			{
+#ifdef _TRONBUILD
+				AIChildModelInfo info(hmodeldb, "");
+				const char* pszFile = szCMFilename;
+				const char* pszSeparator = strchr(szCMFilename, ';');
+				if( pszSeparator )
+				{
+					info.nSkeleton = atoi(szCMFilename);
+					pszFile = pszSeparator + 1;
+				}
+				while( *pszFile == '\\' || *pszFile == '/' )
+				{
+					++pszFile;
+				}
+				info.sFilename = pszFile;
+#else
 				AIChildModelInfo info(hmodeldb, szCMFilename);			
+#endif
 				pSmartObject->addchildmodels.push_back(info);
 			}
 

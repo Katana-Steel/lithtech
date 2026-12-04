@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "TronHUDMgr.h"
 #include "HUDWeapons.h"
 #include "ProfileMgr.h"
@@ -98,12 +98,13 @@ void CHUDWeapons::Update()
 	if (!m_bDraw) return;
 
 	CUserProfile *pProfile = g_pProfileMgr->GetCurrentProfile();
+	if (!pProfile) return;
 
 	float sz = (float)m_nIconSize;
 	float ix = 640.0f * g_pInterfaceResMgr->GetXRatio() - sz;
 	float ox = 640.0f * g_pInterfaceResMgr->GetXRatio() + sz;
 	float y = 240.0f * g_pInterfaceResMgr->GetYRatio() - (5.0f * sz);
-	for( int i = 0; i < 10; ++i )
+	for( int i = 0; i < CUserProfile::kNumWeaponSlots; ++i )
 	{
 		// Get the weapon id
 		uint8 nWeaponId =  g_pWeaponMgr->GetWeaponId(pProfile->m_nWpnActions[i]);
@@ -113,7 +114,7 @@ void CHUDWeapons::Update()
 			WEAPON const *pWeapon = g_pWeaponMgr->GetWeapon(nWeaponId);
 			if ( LTNULL != pWeapon )
 			{
-				if (g_pPlayerStats->HaveWeapon(nWeaponId))
+				if (g_pTronPlayerStats->IsWeaponAvailable(nWeaponId))
 					g_pDrawPrim->SetXYWH( &m_Poly[i], ix, y, sz, sz);
 				else
 					g_pDrawPrim->SetXYWH( &m_Poly[i], ox, y, sz, sz);
@@ -167,13 +168,13 @@ void CHUDWeapons::UpdateStyle()
 
 	if (m_bLargeIcons)
 	{
-		m_nIconSize = (uint8)(g_pInterfaceResMgr->GetXRatio() * (float)m_nLargeIconSize);
-		m_nFontSize = (uint8)(g_pInterfaceResMgr->GetXRatio() * (float)m_nLargeFontSize);
+		m_nIconSize = (uint8)(GetHUDSizeScale() * (float)m_nLargeIconSize);
+		m_nFontSize = (uint8)(GetHUDSizeScale() * (float)m_nLargeFontSize);
 	}
 	else
 	{
-		m_nIconSize = (uint8)(g_pInterfaceResMgr->GetXRatio() * (float)m_nBaseIconSize);
-		m_nFontSize = (uint8)(g_pInterfaceResMgr->GetXRatio() * (float)m_nBaseFontSize);
+		m_nIconSize = (uint8)(GetHUDSizeScale() * (float)m_nBaseIconSize);
+		m_nFontSize = (uint8)(GetHUDSizeScale() * (float)m_nBaseFontSize);
 	}
 
 

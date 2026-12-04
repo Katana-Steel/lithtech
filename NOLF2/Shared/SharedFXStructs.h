@@ -39,6 +39,9 @@ struct CHARCREATESTRUCT : public SFXCREATESTRUCT
 		eZzz			= 0x04,
 		eCigarette		= 0x08,
 		eCigaretteSmoke	= 0x10,
+#ifdef _TRONBUILD
+		eTalkIcon		= 0x20,
+#endif
 	};
 
 	CHARCREATESTRUCT() { Clear(); }

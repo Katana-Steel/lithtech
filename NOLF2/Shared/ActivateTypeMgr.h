@@ -131,7 +131,9 @@ class CActivateTypeHandler : public ILTObjRefReceiver
 		CActivateTypeHandler();
 		~CActivateTypeHandler();
 
-		void	Init( LPBASECLASS pObj );
+		// nSFXId: the special FX id of the messages. With an id other than SFX_ACTIVATEOBJECT_ID,
+		// the object owns its special FX message and calls WriteActivateTypeMsg() itself.
+		void	Init( LPBASECLASS pObj, uint8 nSFXId = SFX_ACTIVATEOBJECT_ID );
 
 		void	SetActivateType( uint8 nId );
 		void	SetActivateType( const char *pName );
@@ -159,6 +161,7 @@ class CActivateTypeHandler : public ILTObjRefReceiver
 		uint8					m_nId;					// Id of the ActivateType
 		bool					m_bDisabled;			// Is the object disabled
 		ACTIVATETYPE::State		m_eState;				// Which state are we in
+		uint8					m_nSFXId;				// Special FX id of the messages to the clients
 
 		ObjRefNotifierList		m_lstInheritedObjs;		// List of objects that inherit the ActivateType from m_pBase
 };

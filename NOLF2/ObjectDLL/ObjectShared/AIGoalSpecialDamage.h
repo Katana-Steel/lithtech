@@ -91,6 +91,10 @@ class CAIGoalSpecialDamage : public CAIGoalAbstractSearch
 		LTFLOAT				m_fRelaxTime;
 		LTBOOL				m_bInfinite;
 		bool				m_bNeedsClearState;
+#ifdef _TRONBUILD
+		// Not saved: the use object state reads it at the next update.
+		bool				m_bContinuousFireReleased;
+#endif
 };
 
 

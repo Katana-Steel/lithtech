@@ -55,6 +55,9 @@ class DisplayTimer : public GameBase
 		void	HandleEnd();
 		void	HandleAbort();
 		void	UpdateClients();
+#ifdef _TRONBUILD
+		void	ClearStaleSFXMessage();
+#endif
 
 		void	Save(ILTMessage_Write *pMsg);
 		void	Load(ILTMessage_Read *pMsg);

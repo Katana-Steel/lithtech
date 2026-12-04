@@ -17,7 +17,7 @@
 #include "TronInterfaceMgr.h"
 #include "TronVersionMgr.h"
 #include "TronPlayerMgr.h"
-#include "TronClientWeaponAllocator.h"
+#include "TRONClientWeaponAllocator.h"
 #include "TronMissionButeMgr.h"
 
 class CTronGameClientShell : public CGameClientShell

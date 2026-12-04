@@ -1,17 +1,21 @@
 // ScreenHostMission.cpp: implementation of the CScreenHostMission class.
 //
 //////////////////////////////////////////////////////////////////////
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenHostMission.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "ClientRes.h"
 #include "NetDefs.h"
-#include "profileMgr.h"
+#include "ProfileMgr.h"
 #include "ClientMultiplayerMgr.h"
 #include "WinUtil.h"
 
 #include "GameClientShell.h"
+#include "ProfileUtils.h"
+#ifdef __LINUX
+#include <filesystem>
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -27,26 +31,31 @@ namespace
 	{
 		CScreenHostMission *pThisScreen = (CScreenHostMission *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST_MISSION);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_DELETE);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_DELETE);
 	}
 	void CreateCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHostMission *pThisScreen = (CScreenHostMission *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST_MISSION);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_CREATE);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_CREATE);
 	}
 	void LoadCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHostMission *pThisScreen = (CScreenHostMission *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST_MISSION);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_CONFIRM,(uint32)pData,CMD_LOAD);
+			pThisScreen->SendCommand(CMD_CONFIRM,(uintptr_t)pData,CMD_LOAD);
 	}
 	void EditCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHostMission *pThisScreen = (CScreenHostMission *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST_MISSION);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_EDIT,(uint32)pData,0);
+			pThisScreen->SendCommand(CMD_EDIT,(uintptr_t)pData,0);
 	};
+
+	std::string GetCoopCampaignDir()
+	{
+		return GetCampaignDir( g_pProfileMgr->GetCurrentProfileName( ), eGameTypeCooperative );
+	}
 
 	int kDlgHt = 240;
 	int kDlgWd = 240;
@@ -104,9 +113,13 @@ LTBOOL CScreenHostMission::Build()
 	tmp.y += 24;
 
 	
-	// Make a list controller
+	CLTGUITextCtrl *pCancel = CreateTextItem(IDS_CANCEL, CMD_CANCEL, LTNULL);
+	pCancel->SetScale(1.0f);
+	LTIntPt cancelPos((kDlgWd - pCancel->GetWidth()) / 2, (kDlgHt - pCancel->GetHeight()) - 8);
+
+	// The list must end above Cancel. If they overlap, the list takes the clicks on Cancel.
 	m_pListCtrl = debug_new(CLTGUIListCtrl);
-    if (m_pListCtrl->Create(kDlgHt-64))
+    if (m_pListCtrl->Create(cancelPos.y - 8 - tmp.y))
 	{
 		HTEXTURE hUp = g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\arrowup.dtx");
 		HTEXTURE hUpH = g_pInterfaceResMgr->GetTexture("interface\\menu\\sprtex\\arrowup_h.dtx");
@@ -120,18 +133,14 @@ LTBOOL CScreenHostMission::Build()
 
 	}
 
-	pCtrl = CreateTextItem(IDS_CANCEL, CMD_CANCEL, LTNULL);
-	pCtrl->SetScale(1.0f);
-	tmp.x = (kDlgWd - pCtrl->GetWidth()) / 2;
-	tmp.y = (kDlgHt - pCtrl->GetHeight()) - 8;
-	m_pDlg->AddControl(pCtrl, tmp);
+	m_pDlg->AddControl(pCancel, cancelPos);
 
-	pos.x = 320 - m_pDlg->GetWidth() / 2;
-	pos.x = 240 - m_pDlg->GetHeight() / 2;
+	pos.x = 320 - m_pDlg->GetBaseWidth() / 2;
+	pos.y = 240 - m_pDlg->GetBaseHeight() / 2;
 
 
 	m_pDlg->SetBasePos(pos);
-	m_pDlg->SetScale(g_pInterfaceResMgr->GetXRatio());
+	m_pDlg->SetScale(g_pInterfaceResMgr->GetYRatio());
 	m_pDlg->Show(LTFALSE);
 
 	m_pDlg->SetSelection(1);
@@ -144,7 +153,7 @@ LTBOOL CScreenHostMission::Build()
 	return CBaseScreen::Build();
 }
 
-uint32 CScreenHostMission::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenHostMission::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch (dwCommand)
 	{
@@ -166,7 +175,7 @@ uint32 CScreenHostMission::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 d
 
 	case CMD_SET_LEVELS:
 		{
-			if (m_pProfile->m_sCampaignName.compare(DEFAULT_CAMPAIGN) == 0)
+			if (m_pProfile->m_ServerGameOptions.IsDefaultCampaign())
 				return 0;
 			else
 				g_pInterfaceMgr->SwitchToScreen(SCREEN_ID_HOST_LEVELS);
@@ -216,7 +225,7 @@ uint32 CScreenHostMission::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 d
 			}
 			else if (dwParam2 == CMD_CREATE)
 			{
-				m_sOldCampaign = m_pProfile->m_sCampaignName;
+				m_sOldCampaign = m_pProfile->m_ServerGameOptions.GetCampaignName();
 				std::string sNew = m_sOldCampaign;
 				if (sNew.compare(DEFAULT_CAMPAIGN) == 0)
 					sNew = m_pProfile->m_sName;
@@ -321,11 +330,23 @@ void CScreenHostMission::CreateCampaignList()
 	m_CampaignList.insert(DEFAULT_CAMPAIGN);
 
 	// Get new stuff
+#ifdef __LINUX
+	std::error_code ec;
+	for (const auto& entry : std::filesystem::directory_iterator(GetCoopCampaignDir(), ec))
+	{
+		std::string name = entry.path().filename().string();
+		if (name.size() > 4 && stricmp(name.c_str() + name.size() - 4, ".txt") == 0 &&
+			stricmp(name.c_str(), DEFAULT_CAMPAIGN_FILE) != 0)
+		{
+			m_CampaignList.insert(name.substr(0, name.find('.')));
+		}
+	}
+#else
 	struct _finddata_t file;
-	long hFile;
+	intptr_t hFile;
 
-	std::string directory = g_pProfileMgr->GetCurrentProfileDir();
-	directory += "\\Campaigns\\*.txt"; 
+	std::string directory = GetCoopCampaignDir();
+	directory += "*.txt"; 
 
 	// find first file
 	if((hFile = _findfirst(directory.c_str(), &file)) != -1L)
@@ -338,6 +359,7 @@ void CScreenHostMission::CreateCampaignList()
 		while(_findnext(hFile, &file) == 0);
 	}
 	_findclose(hFile);
+#endif
 
 	// add campaigns to the list control
 	for (StringSet::iterator iter = m_CampaignList.begin(); iter != m_CampaignList.end(); ++iter)
@@ -362,7 +384,7 @@ void CScreenHostMission::CreateCampaignList()
 		
 		
 
-		if (iter->compare(m_pProfile->m_sCampaignName) == 0)
+		if (iter->compare(m_pProfile->m_ServerGameOptions.GetCampaignName()) == 0)
 			m_pListCtrl->SetSelection(ndx);
 	}
 
@@ -370,14 +392,12 @@ void CScreenHostMission::CreateCampaignList()
 
 void CScreenHostMission::UpdateCampaignName()
 {
-	bool isDefault = (m_pProfile->m_sCampaignName.compare(DEFAULT_CAMPAIGN) == 0);
+	bool isDefault = m_pProfile->m_ServerGameOptions.IsDefaultCampaign();
 	if (!isDefault)
 	{
-		std::string sCampaignFile = g_pProfileMgr->GetCurrentCampaignFile();
-
-		if (!CWinUtil::FileExist(sCampaignFile.c_str()))
+		if (!CWinUtil::FileExist(GetCampaignFile(m_pProfile->m_ServerGameOptions)))
 		{
-			m_pProfile->m_sCampaignName = DEFAULT_CAMPAIGN;
+			m_pProfile->m_ServerGameOptions.SetCampaignName(DEFAULT_CAMPAIGN);
 			isDefault = true;
 		}
 	}
@@ -393,7 +413,7 @@ void CScreenHostMission::UpdateCampaignName()
 	}
 	else
 	{
-		m_pCurrent->SetString(FormatTempString(IDS_CURRENT_CAMPAIGN,m_pProfile->m_sCampaignName.c_str()));
+		m_pCurrent->SetString(FormatTempString(IDS_CURRENT_CAMPAIGN,m_pProfile->m_ServerGameOptions.GetCampaignName()));
 		m_pLevels->Enable(true);
 	}
 }
@@ -417,7 +437,7 @@ void CScreenHostMission::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 	{
 	case CMD_LOAD:
 		{
-			m_sOldCampaign = m_pProfile->m_sCampaignName;
+			m_sOldCampaign = m_pProfile->m_ServerGameOptions.GetCampaignName();
 			if (nIndex < m_pListCtrl->GetNumControls()) 
 			{
 				StringSet::iterator iter = m_CampaignList.begin();
@@ -426,13 +446,13 @@ void CScreenHostMission::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 				if (iter != m_CampaignList.end())
 				{
 					std::string sCampaign = *iter;
-					if (g_pLTClient->IsConnected() && stricmp(sCampaign.c_str(),m_pProfile->m_sCampaignName.c_str()) != 0)
+					if (g_pLTClient->IsConnected() && stricmp(sCampaign.c_str(),m_pProfile->m_ServerGameOptions.GetCampaignName()) != 0)
 					{
 
 						MBCreate mb;
 						mb.eType = LTMB_YESNO;
 						mb.pFn = LoadCallBack,
-						mb.pData = (void *)nIndex;
+						mb.pData = (void *)(uintptr_t)nIndex;
 						g_pInterfaceMgr->ShowMessageBox(IDS_CONFIRM_NEWPROFILE,&mb);
 					}
 					else
@@ -449,13 +469,13 @@ void CScreenHostMission::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 				MBCreate mb;
 				mb.eType = LTMB_YESNO;
 				mb.pFn = DeleteCallBack,
-				mb.pData = (void *)nIndex;
+				mb.pData = (void *)(uintptr_t)nIndex;
 				g_pInterfaceMgr->ShowMessageBox(IDS_CONFIRM_DELETE,&mb);
 			}
 		}
 		break;
 	case CMD_RENAME:
-		m_sOldCampaign = m_pProfile->m_sCampaignName;
+		m_sOldCampaign = m_pProfile->m_ServerGameOptions.GetCampaignName();
 		if (nIndex != m_nDefaultCampaign && nIndex < m_pListCtrl->GetNumControls()) 
 		{
 			StringSet::iterator iter = m_CampaignList.begin();
@@ -483,8 +503,7 @@ void CScreenHostMission::HandleDlgCommand(uint32 dwCommand, uint16 nIndex)
 
 void CScreenHostMission::DeleteCampaign(const std::string& campaignName)
 {
-	std::string fn = g_pProfileMgr->GetCurrentProfileDir();
-	fn += "\\Campaigns\\"; 
+	std::string fn = GetCoopCampaignDir();
 	fn += campaignName; 
 	fn += ".txt"; 
 
@@ -492,7 +511,7 @@ void CScreenHostMission::DeleteCampaign(const std::string& campaignName)
 	remove(fn.c_str());
 
 
-	if (stricmp(campaignName.c_str(),m_pProfile->m_sCampaignName.c_str()) == 0)
+	if (stricmp(campaignName.c_str(),m_pProfile->m_ServerGameOptions.GetCampaignName()) == 0)
 	{
 		SetCampaignName(DEFAULT_CAMPAIGN);
 	}
@@ -503,8 +522,7 @@ void CScreenHostMission::DeleteCampaign(const std::string& campaignName)
 
 void CScreenHostMission::NewCampaign(const std::string& campaignName)
 {
-	std::string fn = g_pProfileMgr->GetCurrentProfileDir();
-	fn += "\\Campaigns\\"; 
+	std::string fn = GetCoopCampaignDir();
 
 	if( !CWinUtil::DirExist( fn.c_str() ))
 	{
@@ -557,19 +575,17 @@ void CScreenHostMission::RenameCampaign(const std::string& oldName,const std::st
 {
 	if (!newName.length()) return;
 
-	std::string ofn = g_pProfileMgr->GetCurrentProfileDir();
-	ofn += "\\Campaigns\\"; 
+	std::string ofn = GetCoopCampaignDir();
 	ofn += oldName; 
 	ofn += ".txt"; 
 
-	std::string nfn = g_pProfileMgr->GetCurrentProfileDir();
-	nfn += "\\Campaigns\\"; 
+	std::string nfn = GetCoopCampaignDir();
 	nfn += newName; 
 	nfn += ".txt"; 
 
 	rename(ofn.c_str(),nfn.c_str());
 
-	if (oldName.compare(m_pProfile->m_sCampaignName) == 0)
+	if (oldName.compare(m_pProfile->m_ServerGameOptions.GetCampaignName()) == 0)
 	{
 		SetCampaignName(newName);
 	}
@@ -582,10 +598,10 @@ void CScreenHostMission::RenameCampaign(const std::string& oldName,const std::st
 
 void CScreenHostMission::SetCampaignName(const std::string& newName)
 {
-	if (m_pProfile->m_sCampaignName.compare(newName) == 0)
+	if (newName.compare(m_pProfile->m_ServerGameOptions.GetCampaignName()) == 0)
 		return;
 
-	m_pProfile->m_sCampaignName = newName;
+	m_pProfile->m_ServerGameOptions.SetCampaignName(newName.c_str());
 
 	UpdateCampaignName();
 

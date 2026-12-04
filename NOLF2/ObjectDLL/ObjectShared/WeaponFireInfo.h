@@ -4,6 +4,9 @@
 
 
 #include "MsgIDs.h"
+#ifdef _TRONBUILD
+#include "SubroutineFireFlags.h"
+#endif
 
 
 struct WeaponFireInfo
@@ -33,6 +36,15 @@ struct WeaponFireInfo
 		, fHorizontalPerturb( 0.0f )
 		, fVerticalSpread( 0.0f )
 		, nNumberOfShards( 0 )
+#ifdef _TRONBUILD
+		, fDamageMultiplier( 1.0f )
+		, nVectorsPerRound( 0 )
+		, nSubroutineVersion( 0xff )
+		, bSubroutineCorrupt( false )
+		, fRange( 0.0f )
+		, fChargeDamageMultiplier( 1.0f )
+		, bDiscAutoAim( false )
+#endif
 	{
 	}
 
@@ -96,6 +108,26 @@ struct WeaponFireInfo
 
 	// the number of shards
 	uint8 nNumberOfShards;
+
+#ifdef _TRONBUILD
+	// The subroutine of a player weapon changes its damage and, for some
+	// weapons, the number of vectors (0: the value of the weapon).
+	float fDamageMultiplier;
+	uint8 nVectorsPerRound;
+
+	// The installed version of the subroutine of the weapon (0-2), 0xff without one.
+	uint8 nSubroutineVersion;
+	bool  bSubroutineCorrupt;
+
+	// The vector range of the subroutine (Energy_claw), 0 for the range of the weapon.
+	float fRange;
+	// The Suffusion charge multiplies the instant damage (retail fire info +0x168).
+	float fChargeDamageMultiplier;
+	// The player option "Disc auto aims at enemies" (retail fire info +0x164).
+	bool  bDiscAutoAim;
+	// Retail fire info +0x68: the subroutine part of the fire message.
+	SubroutineFireData subroutineFire;
+#endif
 };
 
 

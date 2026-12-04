@@ -14,6 +14,9 @@
 
 #include "ltguimgr.h"
 #include "LTPoly.h"
+#ifdef _TRONBUILD
+#include "ClientUtilities.h"
+#endif
 
 enum MsgJustification
 {
@@ -128,6 +131,9 @@ protected:
 	float		m_fAlpha;
 
 	bool		m_bDropShadow;
+#ifdef _TRONBUILD
+	TextColorRuns	m_ColorRuns;
+#endif
 
 	MsgJustification	m_eJustify;
 };

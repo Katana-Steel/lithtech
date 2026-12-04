@@ -3597,7 +3597,7 @@ void CDx8SoundSys::Get3DOrientation( LH3DPOBJECT hObj, float* pfX_face, float* p
 	*pfZ_face = p3DObject->m_face.z;
 }
 
-S32	CDx8SoundSys::Get3DUserData( LH3DPOBJECT hObj, U32 uiIndex )
+uintptr_t	CDx8SoundSys::Get3DUserData( LH3DPOBJECT hObj, U32 uiIndex )
 {
 	if( hObj == NULL || uiIndex > MAX_USER_DATA_INDEX )
 		return 0;
@@ -4698,7 +4698,7 @@ void CDx8SoundSys::SetSampleMsPosition( LHSAMPLE hS, S32 siMilliseconds )
 	char* m_pcLastError = LastError( );
 }
 
-S32	CDx8SoundSys::GetSampleUserData( LHSAMPLE hS, U32 uiIndex )
+uintptr_t	CDx8SoundSys::GetSampleUserData( LHSAMPLE hS, U32 uiIndex )
 {
 //	LOG_WRITE( g_pLogFile, "GetSampleUserData( %x, %d )\n", hS, uiIndex );
 

@@ -11,6 +11,10 @@
 #include <iostream>
 #include <vector>
 #include <SDL_syswm.h>
+#include <csignal>
+#include <dlfcn.h>
+#include <execinfo.h>
+#include <ucontext.h>
 
 //holder for command line argument mgr interface.
 #include "icommandlineargs.h"
@@ -67,6 +71,15 @@ static bool StartClient(ClientGlob *pGlob)
     resTree.push_back("game2.rez");
     resTree.push_back("sound.rez");
 
+    // The file manager searches the last tree first, so a "-rez" archive overrides the default archives.
+    for (uint32 i = 0; i + 1 < command_line_args->Argc() && resTree.size() < MAX_RESTREES; i++)
+    {
+        if (strcasecmp(command_line_args->Argv(i), "-rez") == 0)
+        {
+            resTree.push_back(command_line_args->Argv(++i));
+        }
+    }
+
     if (command_line_args->FindArgDash("noinput"))
     {
         pGlob->m_bInputEnabled = false;
@@ -101,6 +114,70 @@ static bool StartClient(ClientGlob *pGlob)
 
     return true;
 }
+
+// Runs one iteration of the main loop. Returns false when the client must stop.
+static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
+{
+    if (g_pClientMgr->Update() != LT_OK)
+        return false;
+
+    // Give our process high priority?
+    if (g_CV_HighPriority != bPrevHighPriority) {
+        if (g_CV_HighPriority) {
+            dsi_PrintToConsole("Setting process to high priority");
+            setpriority(PRIO_PROCESS, 0, -10);
+        }
+        else {
+            dsi_PrintToConsole("Setting process to normal priority");
+            setpriority(PRIO_PROCESS, 0, 0);
+        }
+    }
+
+    if (g_bShowRunningTime) {
+        dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
+    }
+
+    // A VNC client sends absolute positions. A warp to the window center
+    // makes each move count from the center, and XInput2 relative mode
+    // gets no motion from XTEST. So use the plain motion deltas.
+    static const bool bAbsoluteMouse = getenv("LT_MOUSE_ABSOLUTE") != nullptr;
+    SDL_Rect wndRect;
+    if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus && !bAbsoluteMouse) {
+        SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
+        SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
+        SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+    else
+    {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+    }
+    return true;
+}
+
+static int EndClientApp(ClientGlob *pGlob, bool bOutOfMemory)
+{
+    if (pGlob->m_ExitMessage[0]) {
+        r_TermRender(2, true);
+        std::cout << pGlob->m_ExitMessage << '\n';
+    }
+    pGlob->m_bProcessWindowMessages = LTFALSE;
+
+    g_pClientMgr->Term();
+    delete g_pClientMgr;
+    g_pClientMgr = nullptr;
+
+    if(pGlob->m_window) {
+        SDL_DestroyWindow(pGlob->m_window);
+    }
+
+    if (bOutOfMemory) {
+        std::cout << "Error: Out Of Memory\n";
+    }
+
+    return 0;
+}
+
 
 int RunClientApp()
 {
@@ -164,72 +241,18 @@ int RunClientApp()
 	SDL_VERSION(&info.version);
 	SDL_GetWindowWMInfo(pGlob->m_window, &info);
 
-	bool bOutOfMemory = false;
-    bool bPrevHighPriority = false;
-    SDL_Rect wndRect;
     if(StartClient(pGlob)) {
+        if (getenv("LT_MOUSE_ABSOLUTE")) {
+            dsi_PrintToConsole("LT_MOUSE_ABSOLUTE: no relative mouse mode and no cursor warp");
+        }
         pGlob->m_bProcessWindowMessages = true;
-        // MainLoop
-        LTRESULT dResult = LT_OK;
-        for(;;)
+        bool bPrevHighPriority = false;
+        while (RunFrame(pGlob, bPrevHighPriority))
         {
-            dResult = g_pClientMgr->Update();
-            if(dResult != LT_OK)
-                break;
-
-            // Give our process high priority?
-            if (g_CV_HighPriority != bPrevHighPriority) {
-                if (g_CV_HighPriority) {
-                    dsi_PrintToConsole("Setting process to high priority");
-                    setpriority(PRIO_PROCESS, 0, -10);
-                }
-                else {
-                    dsi_PrintToConsole("Setting process to normal priority");
-                    setpriority(PRIO_PROCESS, 0, 0);
-                }
-            }
-
-            if (g_bShowRunningTime) {
-                dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
-            }
-
-            if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus) {
-                SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
-                SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
-#if 0
-                SDL_WarpMouseGlobal((screenRect.x - screenRect.w) / 2, (screenRect.h - screenRect.y) / 2);
-#else
-                SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
-#endif
-                SDL_SetRelativeMouseMode(SDL_TRUE);
-            }
-			else
-			{
-				SDL_SetRelativeMouseMode(SDL_FALSE);
-			}
-
         }
     }
 
-    if (pGlob->m_ExitMessage[0]) {
-        r_TermRender(2, true);
-        std::cout << pGlob->m_ExitMessage << '\n';
-    }
-    pGlob->m_bProcessWindowMessages = LTFALSE;
-
-    g_pClientMgr->Term();
-    delete g_pClientMgr;
-    g_pClientMgr = nullptr;
-
-    if(pGlob->m_window) {
-        SDL_DestroyWindow(pGlob->m_window);
-    }
-
-    if (bOutOfMemory) {
-        std::cout << "Error: Out Of Memory\n";
-    }
-
-    return 0;
+    return EndClientApp(pGlob, false);
 }
 
 bool SetupArgs(int argc, char *argv[])
@@ -239,9 +262,70 @@ bool SetupArgs(int argc, char *argv[])
     return true;
 }
 
+// Raises sig with the default action. Under Rosetta the raised signal can get lost,
+// so abort() then writes the core.
+static void EndAfterCrash(int sig)
+{
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigaddset(&set, SIGABRT);
+    signal(sig, SIG_DFL);
+    signal(SIGABRT, SIG_DFL);
+    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    abort();
+}
+
+// LT_DEBUG_CRASH=1 prints the faulting address and the stack of a fatal signal once.
+static void PrintCrash(int sig, siginfo_t *info, void *context)
+{
+    static volatile sig_atomic_t s_bCrashed = 0;
+    if (s_bCrashed)
+        _exit(128 + sig);
+    s_bCrashed = 1;
+
+    void *pc = nullptr;
+#if   defined(__x86_64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.gregs[REG_RIP]);
+#elif defined(__aarch64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.pc);
+#endif
+    Dl_info where = {};
+    dladdr(pc, &where);
+    fprintf(stderr, "LTCRASH signal=%d addr=%p pc=%s+%#lx\n", sig, info->si_addr,
+            where.dli_fname ? where.dli_fname : "?",
+            static_cast<unsigned long>(static_cast<char *>(pc) - static_cast<char *>(where.dli_fbase)));
+    void *frames[64];
+    backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
+
+    // After a real fault, return with the default action set. The instruction faults again,
+    // and the core then holds the faulting stack. A sent signal does not repeat, so raise it.
+    if (info->si_code > 0 && sig != SIGABRT)
+    {
+        signal(sig, SIG_DFL);
+        return;
+    }
+    EndAfterCrash(sig);
+}
+
+
+static void InstallCrashHandler()
+{
+    if (!getenv("LT_DEBUG_CRASH"))
+        return;
+    struct sigaction action = {};
+    action.sa_sigaction = PrintCrash;
+    action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT})
+        sigaction(sig, &action, nullptr);
+}
+
+
 int main(int p1, char *p2[])
 {
 	SDL_Init(SDL_INIT_EVERYTHING);
+    InstallCrashHandler();
     LTMemInit();
 
     g_EngineStartMS = timeGetTime();

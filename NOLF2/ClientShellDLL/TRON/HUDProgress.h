@@ -12,6 +12,7 @@
 #define __HUD_PROGRESS_H
 
 #include "HUDItem.h"
+#include "ClientUtilities.h"
 
 typedef enum {
 	// outer frame
@@ -72,6 +73,8 @@ private:
 	void		BuildProcRect(int iProc, LTRect rcProc);
 
 	void		SetUVWH(LT_POLYFT4 * pPrim, LTRect rect);
+	void		ClearObjectiveStrings();
+	CUIFormattedPolyString * CreateObjectiveString(uint32 nStringID, uint32 nColor, TextColorRuns &runs);
 
 	float		m_fScale;
 
@@ -102,6 +105,8 @@ private:
 
 	// Drawing elements
 	HTEXTURE	m_hProgressTex;
+	float		m_fTexWidth;
+	float		m_fTexHeight;
 
 	LT_POLYFT4	m_PrimArray[LAST_PRIM];
 	LTRect		m_rcPrimDims[LAST_PRIM];
@@ -134,6 +139,9 @@ private:
 	CUIFormattedPolyString * m_pObjectiveStr[10];
 	CUIFormattedPolyString * m_pSecondaryObjectiveStr[10];
 	CUIFormattedPolyString * m_pCompletedObjectiveStr[10];
+	TextColorRuns m_ObjectiveRuns[10];
+	TextColorRuns m_SecondaryObjectiveRuns[10];
+	TextColorRuns m_CompletedObjectiveRuns[10];
 };
 
 #endif

@@ -40,3 +40,6 @@ ADD_ANIM_PROP_GROUP(Mood)			// kAPG_Mood
 ADD_ANIM_PROP_GROUP(Evasive)		// kAPG_Evasive
 ADD_ANIM_PROP_GROUP(Awareness)		// kAPG_Awareness
 ADD_ANIM_PROP_GROUP(Action)			// kAPG_Action
+#ifdef _TRONBUILD
+ADD_ANIM_PROP_GROUP(Direction)		// kAPG_Direction
+#endif
