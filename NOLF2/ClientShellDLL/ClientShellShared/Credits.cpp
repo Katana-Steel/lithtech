@@ -17,7 +17,7 @@
 #include "StdAfx.h"
 #include "GameClientShell.h"
 #include "Credits.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 #include <stdio.h>
 #ifdef _WIN32
 #include <mbstring.h>
