@@ -11,7 +11,7 @@
 ****************************************************************************/
 
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "SkeletonObject.h"
 
 BEGIN_CLASS(SkeletonObject)

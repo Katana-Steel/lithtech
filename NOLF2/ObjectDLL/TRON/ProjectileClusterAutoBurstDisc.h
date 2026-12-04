@@ -52,6 +52,8 @@ class CClusterAutoBurstDisc : public CClusterDisc
 		// Protected members
 		virtual bool	UpdateDisc();
 		virtual LTBOOL	Setup(CWeapon const*,WeaponFireInfo const&);
+		virtual void	Save( ILTMessage_Write *pMsg, uint32 dwSaveFlags );
+		virtual void	Load( ILTMessage_Read *pMsg, uint32 dwLoadFlags );
 
 	private:
 		// Private members
