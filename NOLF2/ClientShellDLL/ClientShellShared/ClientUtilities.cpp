@@ -15,7 +15,7 @@
 #include "ClientUtilities.h"
 #include "GameClientShell.h"
 #include "VarTrack.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 #include "WeaponMgr.h"
 #include "ClientServerShared.h"
 #include "ClientMultiplayerMgr.h"

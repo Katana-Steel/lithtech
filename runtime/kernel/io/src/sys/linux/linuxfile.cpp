@@ -513,11 +513,11 @@ struct UnixTreeSearch
 	{
 		errno = 0;
 		bool found = false;
-		dirent64 *pEntry = readdir64(this->m_pDir);
+		dirent *pEntry = readdir(this->m_pDir);
 		while(pEntry != nullptr) {
 			if (pEntry->d_type == DT_DIR)
 				if (pEntry->d_name[0] == '.') { // skip hidden files, '.' and '..' directories
-					pEntry = readdir64(this->m_pDir);
+					pEntry = readdir(this->m_pDir);
 					continue;
 				}
 
@@ -526,24 +526,24 @@ struct UnixTreeSearch
 				found = true;
 				break;
 			}
-			pEntry = readdir64(this->m_pDir);
+			pEntry = readdir(this->m_pDir);
 		}
 		if(found)
 			fillFileInfo(pEntry, pInfo);
 		return found;
 	};
 	
-	void fillFileInfo(dirent64 *pEntry, LTFindInfo *pInfo)
+	void fillFileInfo(dirent *pEntry, LTFindInfo *pInfo)
 	{
 		char filePath[MAX_PATH];
-		struct stat64 st;
+		struct stat st;
 		strncpy(pInfo->m_Name, pEntry->d_name, sizeof(pInfo->m_Name)-1);
 		pInfo->m_Type = (pEntry->d_type == DT_DIR) ? DIRECTORY_TYPE : FILE_TYPE;
 		memset(filePath, 0, sizeof(filePath));
 		LTSNPrintF(filePath, sizeof(filePath)-1, "%s/%s", searchPath, pEntry->d_name);
-		stat64(filePath, &st);
+		stat(filePath, &st);
 		pInfo->m_Size = st.st_size;
-		pInfo->m_Date = st.st_ctim.tv_sec;
+		pInfo->m_Date = st.st_ctime;
 	};
 
 	~UnixTreeSearch()
