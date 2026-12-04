@@ -187,10 +187,14 @@ uint32 DisplayTimer::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fDat
 
 			uint32 dwRet = BaseClass::EngineMessageFn(messageID, pData, fData);
 
+			// Retail Tron sends the time only from Load, and only for a timer with a duration.
+			// The HUD has one timer: a send from an idle timer clears the time of a running timer.
+#ifndef _TRONBUILD
 			// We need to reset our sfx message since values
 			// could have changed across save versions.
 			
 			UpdateClients( );
+#endif
 			
 			return dwRet;
 		}
@@ -634,7 +638,27 @@ void DisplayTimer::Load(ILTMessage_Read *pMsg)
 	{
 		UpdateClients();
 	}
+#ifdef _TRONBUILD
+	else if( g_pVersionMgr->GetCurrentSaveVersion( ) < CVersionMgr::kSaveVersion__TronDisplayTimerLoad )
+	{
+		ClearStaleSFXMessage( );
+	}
+#endif
 }
+
+#ifdef _TRONBUILD
+// A build before the save version DisplayTimerLoad gave an idle timer an SFX message at each load,
+// and the engine saves it. After a load, that old message clears the HUD time of a running timer.
+void DisplayTimer::ClearStaleSFXMessage()
+{
+	char szName[64] = "";
+	g_pLTServer->GetObjectName( m_hObject, szName, sizeof( szName ));
+	g_pLTServer->CPrint( "DisplayTimer %s: save of an older build, the idle timer drops any HUD message", szName );
+
+	CAutoMessage cMsg;
+	g_pLTServer->SetObjectSFXMessage( m_hObject, cMsg.Read( ));
+}
+#endif
 
 // --------------------------------------------------------------------------- //
 //

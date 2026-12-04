@@ -102,6 +102,47 @@ LTBOOL CAIButeMgr::Init(const char* szAttributeFile)
 		sprintf(s_aTagName, "%s%d", "AttributeTemplate", m_cTemplateID);
 	}
 
+#ifdef _TRONBUILD
+	// Read the weapon sets before the templates, because the templates reference them.
+
+	m_aWeaponSets.clear();
+	for ( int iWeaponSet = 0 ; ; iWeaponSet++ )
+	{
+		sprintf(s_aTagName, "WeaponSet%d", iWeaponSet);
+		if ( !m_buteMgr.Exist(s_aTagName) )
+		{
+			break;
+		}
+
+		AIBM_WeaponSet WeaponSet;
+		char szValue[128];
+		CButeTools::GetValidatedString(m_buteMgr, s_aTagName, "Name", szValue, sizeof(szValue));
+		WeaponSet.sName = szValue;
+		for ( int iWeapon = 0 ; ; iWeapon++ )
+		{
+			sprintf(s_aAttName, "Weapon%d", iWeapon);
+			if ( !m_buteMgr.Exist(s_aTagName, s_aAttName) )
+			{
+				break;
+			}
+
+			AIBM_WeaponSetWeapon Weapon;
+			CButeTools::GetValidatedString(m_buteMgr, s_aTagName, s_aAttName, szValue, sizeof(szValue));
+			Weapon.sWeapon = szValue;
+			sprintf(s_aAttName, "NormalLock%d", iWeapon);
+			Weapon.bNormalLock = !!CButeTools::GetValidatedBool(m_buteMgr, s_aTagName, s_aAttName, LTFALSE);
+			sprintf(s_aAttName, "MovementLock%d", iWeapon);
+			Weapon.bMovementLock = !!CButeTools::GetValidatedBool(m_buteMgr, s_aTagName, s_aAttName, LTFALSE);
+			sprintf(s_aAttName, "UnlockAnimPostFireNormalLock%d", iWeapon);
+			Weapon.bUnlockAnimPostFireNormalLock = !!CButeTools::GetValidatedBool(m_buteMgr, s_aTagName, s_aAttName, LTFALSE);
+			sprintf(s_aAttName, "UnlockAnimPostFireWithMovementLock%d", iWeapon);
+			Weapon.bUnlockAnimPostFireWithMovementLock = !!CButeTools::GetValidatedBool(m_buteMgr, s_aTagName, s_aAttName, LTFALSE);
+			WeaponSet.aWeapons.push_back(Weapon);
+		}
+		m_aWeaponSets.push_back(WeaponSet);
+	}
+#endif
+
 	m_aTemplates = debug_newa(AIBM_Template, m_cTemplateID);
 	for ( int iTemplate = 0 ; iTemplate < m_cTemplateID ; iTemplate++ )
 	{
@@ -235,6 +276,26 @@ void CAIButeMgr::Term()
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef _TRONBUILD
+const AIBM_WeaponSetWeapon* CAIButeMgr::GetWeaponSetWeapon(const AIBM_Template* pTemplate, const char* szWeapon) const
+{
+	if ( !pTemplate || !szWeapon || pTemplate->nWeaponSetID < 0 || pTemplate->nWeaponSetID >= (int)m_aWeaponSets.size() )
+	{
+		return LTNULL;
+	}
+
+	const AIBM_WeaponSet& WeaponSet = m_aWeaponSets[pTemplate->nWeaponSetID];
+	for ( uint32 iWeapon = 0 ; iWeapon < WeaponSet.aWeapons.size() ; iWeapon++ )
+	{
+		if ( !stricmp(WeaponSet.aWeapons[iWeapon].sWeapon.c_str(), szWeapon) )
+		{
+			return &WeaponSet.aWeapons[iWeapon];
+		}
+	}
+	return LTNULL;
+}
+#endif
+
 int CAIButeMgr::GetTemplateIDByName(const char *szName)
 {
 	for ( int iTemplateID = 0 ; iTemplateID < m_cTemplateID ; iTemplateID++ )
@@ -354,6 +415,24 @@ void CAIButeMgr::SetTemplate(int iTemplate)
 	// Value defaulted
 
 	Template.fUpdateRate					= CButeTools::GetValidatedDouble(m_buteMgr, s_aTagName,   "UpdateRate", 0.1);
+
+#ifdef _TRONBUILD
+	Template.nWeaponSetID = -1;
+	char szWeaponSet[64];
+	CButeTools::GetValidatedString(m_buteMgr, s_aTagName, "WeaponSet", szWeaponSet, sizeof(szWeaponSet), "None");
+	for ( uint32 iWeaponSet = 0 ; iWeaponSet < m_aWeaponSets.size() ; iWeaponSet++ )
+	{
+		if ( !stricmp(m_aWeaponSets[iWeaponSet].sName.c_str(), szWeaponSet) )
+		{
+			Template.nWeaponSetID = (int)iWeaponSet;
+			break;
+		}
+	}
+	if ( Template.nWeaponSetID < 0 )
+	{
+		g_pLTServer->CPrint( "AIButes: template %s has an unknown WeaponSet %s", Template.szName, szWeaponSet );
+	}
+#endif
 	Template.fVerticalThreshold				= CButeTools::GetValidatedDouble(m_buteMgr, s_aTagName,   "VerticalThreshold", 100);
 
 	Template.fDefensePercentage				= CButeTools::GetValidatedDouble(m_buteMgr, s_aTagName,	"DefensePercentage", 1.0f);
@@ -417,7 +496,11 @@ void CAIButeMgr::SetBrain(int iBrain)
 	m_aBrains[iBrain].fDodgeProjectileCheckTime 		= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"DodgeProjectileCheckTime");
 	m_aBrains[iBrain].fDodgeProjectileCheckChance		= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"DodgeProjectileCheckChance");
 	m_aBrains[iBrain].fDodgeProjectileDelayTime 		= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"DodgeProjectileDelayTime");
+#ifdef _TRONBUILD
+	m_aBrains[iBrain].fDodgeProjectileFleeChance		= 0.0f;
+#else
 	m_aBrains[iBrain].fDodgeProjectileFleeChance		= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"DodgeProjectileFleeChance");
+#endif
 
 	m_aBrains[iBrain].fAttackRangedRangeMin 			= (LTFLOAT)CButeTools::GetValidatedRange (m_buteMgr, s_aTagName,"AttackRangedRange").GetMin();
 	m_aBrains[iBrain].fAttackRangedRangeMax 			= (LTFLOAT)CButeTools::GetValidatedRange (m_buteMgr, s_aTagName,"AttackRangedRange").GetMax();
@@ -433,7 +516,11 @@ void CAIButeMgr::SetBrain(int iBrain)
 	m_aBrains[iBrain].fAttackGrenadeThrowTime			= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"AttackGrenadeThrowTime");
 	m_aBrains[iBrain].fAttackGrenadeThrowChance 		= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"AttackGrenadeThrowChance");
 	m_aBrains[iBrain].fAttackCoverCheckTime 			= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"AttackCoverCheckTime");
+#ifdef _TRONBUILD
+	m_aBrains[iBrain].fAttackCoverCheckChance			= 0.0f;
+#else
 	m_aBrains[iBrain].fAttackCoverCheckChance			= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"AttackCoverCheckChance");
+#endif
 	m_aBrains[iBrain].fAttackSoundTimeMin				= CButeTools::GetValidatedDouble (m_buteMgr, s_aTagName,"AttackSoundTimeMin");
 	m_aBrains[iBrain].bAttackWhileMoving				= CButeTools::GetValidatedBool (m_buteMgr, s_aTagName,"AttackWhileMoving");
 
@@ -475,6 +562,9 @@ void CAIButeMgr::SetBrain(int iBrain)
 	char szTemp[64];
 	CButeTools::GetValidatedString(m_buteMgr, s_aTagName, "DamageMask", szTemp, sizeof(szTemp) );
 	m_aBrains[iBrain].nDamageMaskID = GetDamageMaskIDByName( szTemp );
+#ifdef _TRONBUILD
+	m_aBrains[iBrain].bOnlyDamagedByPlayer = m_buteMgr.GetBool( s_aTagName, "OnlyDamagedByPlayer", false );
+#endif
 
 
 	// Handle ammo generation limitations by setting flags corresponding to 
@@ -550,6 +640,15 @@ void CAIButeMgr::SetBrain(int iBrain)
 					break;
 				}
 			}
+#ifdef _TRONBUILD
+			// NOLF2 kept the type of the previous entry for an unknown name.
+			if( iAIDataType == kAIData_Count )
+			{
+				g_pLTServer->CPrint( "AIButeMgr: brain %s, %s: unknown AIData %s. It is ignored.", s_aTagName, s_aAttName, tok ? tok : "" );
+				++iAIData;
+				continue;
+			}
+#endif
 
 			tok = strtok(LTNULL, "");
 			fValue = (LTFLOAT)atof(tok);
@@ -608,6 +707,31 @@ void CAIButeMgr::SetSenseMask(int iSenseMask)
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef _TRONBUILD
+// Retail Tron damage mask names (AIBUTES.TXT) of the types that DamageTypesEnum.h
+// does not have. The index is the retail damage type number.
+static int TronDamageTypeFromMaskName( const char* szName )
+{
+	static const char* const s_aszTronNames[] =
+	{
+		"PROD", "CORRODE", "ENERGY CLAW", "KNUCKLESANDWICH", "DISC", "SEQUENCER",
+		"CLUSTER", "SUFFUSION", "LOL", "BALL", "BALLLAUNCHER", "DRUNKENDIMS", "BLASTER",
+		"PRANKSTERBIT", "CLUSTERSHARDAMMO", "ENEMYDISC", "CORRUPTICDIMS", "CLUSTERAUTOBURST",
+		"RIOTSHIELDAMMO", "OPTIMIZEREXPLOSION", "SWATBLOCKMELEEATTACK", "FINDERWEAPON",
+		"PRANKSTERBITIMPLODE", "POWERBLOCK", "BALLRADIUS", "BALLLAUNCHERRADIUS", "DRUNKENDIMSRADIUS",
+	};
+	const int kFirstType = 33;
+	for( int i = 0; i < (int)( sizeof( s_aszTronNames ) / sizeof( s_aszTronNames[0] )); ++i )
+	{
+		if( stricmp( szName, s_aszTronNames[i] ) == 0 )
+		{
+			return kFirstType + i;
+		}
+	}
+	return -1;
+}
+#endif
+
 void CAIButeMgr::SetDamageMask(int iDamageMask)
 {
 	sprintf(s_aTagName, "DamageMask%d", iDamageMask);
@@ -635,6 +759,20 @@ void CAIButeMgr::SetDamageMask(int iDamageMask)
 				break;
 			}
 		}
+#ifdef _TRONBUILD
+		if( iDT == kNumDamageTypes )
+		{
+			int nTronType = TronDamageTypeFromMaskName( szTemp );
+			if( nTronType >= 0 )
+			{
+				m_aDamageMasks[iDamageMask].dfDamageTypes |= DamageTypeToFlag( (DamageType)nTronType );
+			}
+			else
+			{
+				g_pLTServer->CPrint( "AIButeMgr: %s %s names the unknown damage type \"%s\"", s_aTagName, s_aAttName, szTemp );
+			}
+		}
+#endif
 
 		++iDamage;
 	}

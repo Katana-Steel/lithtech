@@ -29,8 +29,9 @@ inline void ParserError(const char* szFormat, ...)
 	static char szBuffer[1024];
 	va_list val;
 	va_start(val, szFormat);
-	vsprintf(szBuffer, szFormat, val);
+	vsnprintf(szBuffer, sizeof(szBuffer), szFormat, val);
 	va_end(val);
+	g_pLTServer->CPrint("Animation file error: %s", szBuffer);
 	yyanimationerror(szBuffer);
 }
 

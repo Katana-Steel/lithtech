@@ -86,7 +86,11 @@ const char* g_szArrowBackDeath = "DArrowBack";
 static const char* s_szArrowBackSlump = "arrowfallBack";
 
 CVarTrack g_vtBodyExplosionVelMultiplier;
+#ifdef _TRONBUILD
+float g_kfDefaultBodyExplosionVelocity = 1.0f;
+#else
 float g_kfDefaultBodyExplosionVelocity = 3.0f;
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -123,6 +127,9 @@ Body::Body() : Prop()
 
 	m_fLifetime		= -1.0f;
 	m_bFadeAfterLifetime = true;
+#ifdef _TRONBUILD
+	m_bInventoryDropped = false;
+#endif
 
 	m_cWeapons = 0;
 
@@ -172,7 +179,12 @@ Body::Body() : Prop()
 
 Body::~Body()
 {
+#ifdef _TRONBUILD
+	// Tron bodies derez with their weapons. A released weapon item stays in the world with no owner.
+	RemovePowerupObjects();
+#else
 	ReleasePowerups();
+#endif
 
 	if (m_pAttachments)
 	{
@@ -717,6 +729,16 @@ bool Body::HandleModelString(ArgList* pArgList)
 			LTFloat fDeathNoiseVolume = pSurf->fDeathNoiseModifier * (bLand ? 2.0f : 1.0f);
 			g_pAIStimulusMgr->RegisterStimulus( kStim_AllyDeathSound, 1, m_hObject, LTNULL, m_DeathScene.GetRelationData(), m_DeathScene.GetPosition(), fDeathNoiseVolume, 1.f );
 		}
+#ifdef _TRONBUILD
+		else if(!stricmp(pKey,"DEATHFX"))
+		{
+			// Retail shows the core dump when the derez effect of the death animation starts.
+			if( !IsPlayer( m_hCharacter ))
+			{
+				DropInventoryObject();
+			}
+		}
+#endif
 		else if(!stricmp(pKey,"LIFETIME"))
 		{
 			if(pArgList->argc > (i+1))
@@ -907,6 +929,10 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		default: break;
 	}
 
+#ifdef _TRONBUILD
+	m_PranksterImplode = bi.pCharacter->GetPranksterImplode();
+#endif
+
 	CDestructible* pDest = bi.pCharacter->GetDestructible();
 	if (pDest)
 	{
@@ -986,6 +1012,21 @@ void Body::Init(const BODYINITSTRUCT& bi)
 
     HMODELANIM hAni = g_pLTServer->GetModelAnimation(bi.pCharacter->m_hObject);
     g_pLTServer->SetModelAnimation(m_hObject, hAni);
+
+	// The body copies the animation by index. The index is only good if the body model has the same animations.
+	const char* szCharacterAni = g_pLTServer->GetAnimName(bi.pCharacter->m_hObject, hAni);
+	const char* szBodyAni = g_pLTServer->GetAnimName(m_hObject, g_pLTServer->GetModelAnimation(m_hObject));
+	if( !szCharacterAni || !szBodyAni || stricmp(szCharacterAni, szBodyAni) != 0 )
+	{
+		char szModelName[128] = { '\0' };
+		g_pModelLT->GetModelDBFilename(m_hObject, szModelName, sizeof(szModelName) - 1);
+		g_pLTServer->CPrint("Body %s (%s) has no animation %s at index %u. It plays %s.", GetObjectName(m_hObject), szModelName,
+			szCharacterAni ? szCharacterAni : "(none)", (unsigned)hAni, szBodyAni ? szBodyAni : "(none)");
+	}
+	else if( getenv("LT_DEBUG_ANIM") )
+	{
+		g_pLTServer->CPrint("LT_DEBUG_ANIM %s: body plays %s", GetObjectName(m_hObject), szBodyAni);
+	}
     g_pLTServer->SetModelLooping(m_hObject, LTFALSE);
 	g_pLTServer->SetModelPlaying( m_hObject, LTTRUE );
 
@@ -1058,20 +1099,21 @@ void Body::Init(const BODYINITSTRUCT& bi)
 
 	// General inventory
 	m_lstInventory = bi.pCharacter->GetInventory();
+#ifdef _TRONBUILD
+	m_aTronItems = bi.pCharacter->GetTronItems();
+#endif
 
 	// Set our state
 	SetState(bi.eBodyState);
 
-	if( IsPlayer( m_hCharacter) )
-	{
-		// Players can't be carried.
-
-		m_BCS.bCanBeCarried = m_bCanBeCarried = m_bCanCarry = false;
-	}
-	else
-	{
-		m_BCS.bCanBeCarried = m_bCanBeCarried = m_bCanCarry = !!(g_pModelButeMgr->CanModelBeCarried(m_eModelId));
-	}
+#ifdef _TRONBUILD
+	// Retail Tron does not let the player carry a body. The body derezzes into a core dump.
+	const bool bCanBeCarried = false;
+#else
+	// Players can't be carried.
+	const bool bCanBeCarried = !IsPlayer( m_hCharacter ) && !!(g_pModelButeMgr->CanModelBeCarried(m_eModelId));
+#endif
+	m_BCS.bCanBeCarried = m_bCanBeCarried = m_bCanCarry = bCanBeCarried;
 
 	m_BCS.eDeathDamageType = bi.pCharacter->GetDeathDamageType();	
 
@@ -1107,6 +1149,37 @@ CBodyState* Body::AI_FACTORY_NEW_State(EnumAIStateType eStateType)
 
 	return LTNULL;
 }
+
+#ifdef _TRONBUILD
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	Body::ReplaceNonRetailBodyState()
+//
+//	PURPOSE:	A save of an older build can hold a body in the stairs or
+//				ledge state, which retail does not have. That body shows the
+//				bind pose. It gets the normal state and the default death
+//				animation of its skeleton, whose DEATHFX key derezzes it.
+//
+// ----------------------------------------------------------------------- //
+
+void Body::ReplaceNonRetailBodyState()
+{
+	SetState( kState_BodyNormal, LTTRUE );
+
+	const char* szAni = g_pModelButeMgr->GetSkeletonDefaultFrontDeathAni( m_eModelSkeleton );
+	HMODELANIM hAni = szAni ? g_pLTServer->GetAnimIndex( m_hObject, const_cast< char* >( szAni )) : INVALID_ANI;
+	if ( INVALID_ANI == hAni )
+	{
+		g_pLTServer->CPrint( "Body %s: the saved body state is not in retail, and the model has no death animation %s. The body keeps its pose.",
+			GetObjectName( m_hObject ), szAni ? szAni : "(none)" );
+		return;
+	}
+
+	g_pLTServer->CPrint( "Body %s: the saved body state is not in retail. The body plays %s.", GetObjectName( m_hObject ), szAni );
+	g_pLTServer->SetModelLooping( m_hObject, LTFALSE );
+	g_pLTServer->SetModelAnimation( m_hObject, hAni );
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -1748,6 +1821,15 @@ void Body::Save(ILTMessage_Write *pMsg, uint32 dwSaveFlags)
 
 	SAVE_bool( m_bCanRevive );
 
+#ifdef _TRONBUILD
+	SaveTronItems(pMsg, m_aTronItems);
+	SAVE_DWORD((uint32)m_lstInventory.size());
+	for( GEN_INVENTORY_LIST::const_iterator iter = m_lstInventory.begin(); iter != m_lstInventory.end(); ++iter )
+	{
+		SAVE_BYTE(iter->nItemID);
+		SAVE_BYTE(iter->nCount);
+	}
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -1775,6 +1857,9 @@ void Body::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 
 	LOAD_DWORD_CAST(m_eBodyStatePrevious, EnumAIStateType);
 	LOAD_HOBJECT(m_hHitBox);
+#ifdef _TRONBUILD
+	m_bInventoryDropped = true;
+#endif
 	LOAD_VECTOR(m_vColor);
 	LOAD_VECTOR(m_vDeathDir);
 	 
@@ -1808,6 +1893,13 @@ void Body::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	{
 		m_pState->Load(pMsg);
 	}
+
+#ifdef _TRONBUILD
+	if ( kState_BodyStairs == m_eBodyState || kState_BodyLedge == m_eBodyState )
+	{
+		ReplaceNonRetailBodyState();
+	}
+#endif
 
 	LTBOOL bAttachments;
 	LOAD_BOOL(bAttachments);
@@ -1851,6 +1943,24 @@ void Body::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	{
 		LOAD_bool( m_bCanRevive );
 	}
+
+#ifdef _TRONBUILD
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronCharacterItems )
+		LoadTronItems(pMsg, m_aTronItems);
+	m_lstInventory.clear();
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronBodyInventory )
+	{
+		uint32 nItems;
+		LOAD_DWORD(nItems);
+		for( uint32 i = 0; i < nItems; ++i )
+		{
+			GEN_INVENTORY_ITEM item;
+			LOAD_BYTE(item.nItemID);
+			LOAD_BYTE(item.nCount);
+			m_lstInventory.push_back(item);
+		}
+	}
+#endif
 
 	g_pCharacterMgr->AddDeathScene(&m_DeathScene);
 
@@ -2031,6 +2141,11 @@ bool  Body::CanBeSearched() {return m_pSearch->IsEnabled();}
 // ----------------------------------------------------------------------- //
 void Body::DropInventoryObject()
 {
+#ifdef _TRONBUILD
+	if( m_bInventoryDropped )
+		return;
+	m_bInventoryDropped = true;
+#endif
 	// Go through the gameservershell since this is game specific
 	g_pGameServerShell->DropInventoryObject(this);
 }
