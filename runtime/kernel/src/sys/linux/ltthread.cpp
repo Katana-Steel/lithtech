@@ -22,7 +22,7 @@
 #include "ithread.h"
 #include "ltthread.h"
 #include <pthread.h>
-#include <linux/errno.h>
+#include <errno.h>
 
 // ------------------------------------------------------------------------- //
 // 

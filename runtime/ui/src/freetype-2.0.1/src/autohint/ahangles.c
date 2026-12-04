@@ -32,7 +32,7 @@
 
 
   /* the following table has been automatically generated with */
-  /* the `mather.py' Python script                             */
+  /* the `mather.mjs' Node.js script                           */
 
   const AH_Angle  ah_arctan[1L << AH_ATAN_BITS] =
   {

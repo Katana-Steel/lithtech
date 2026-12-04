@@ -78,8 +78,8 @@ BOOL CWinUtil::DirExist (char const* strPath)
 	SetErrorMode (oldErrorMode);
 	if (error != -1) bDirExists = TRUE;
 #else
-	struct stat64 statbuf;
-	int error = stat64(szPath, &statbuf);
+	struct stat statbuf;
+	int error = stat(szPath, &statbuf);
 	if (error != -1 && S_ISDIR(statbuf.st_mode)) bDirExists = TRUE;
 #endif
 
@@ -134,8 +134,8 @@ BOOL CWinUtil::FileExist (char const* strPath)
 #elif defined (__LINUX)
 	BOOL bFileExist = FALSE;
 
-	struct stat64 statbuf;
-	int error = stat64(strPath, &statbuf);
+	struct stat statbuf;
+	int error = stat(strPath, &statbuf);
 
 	if (error != -1 && S_ISREG(statbuf.st_mode)) bFileExist = TRUE;
 

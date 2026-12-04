@@ -327,7 +327,7 @@ uint16 CBaseMenu::AddControl (const char *pString, uint32 commandID, LTBOOL bSta
 
 }
 
-uint32 CBaseMenu::OnCommand(uint32 nCommand, uint32 nParam1, uint32 nParam2)
+uint32 CBaseMenu::OnCommand(uint32 nCommand, uintptr_t nParam1, uint32 nParam2)
 {
 	switch (nCommand)
 	{
