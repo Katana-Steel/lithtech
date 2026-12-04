@@ -9,7 +9,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenSingle.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
@@ -20,6 +20,18 @@
 #include "ClientButeMgr.h"
 #include "ClientMultiplayerMgr.h"
 
+
+namespace
+{
+	// Retail CRES string IDs of the single player screen (CSHELL 0x1007b8c0).
+	enum
+	{
+		kStrLightCycles = 3900,
+		kStrHelpLightCycles = 3901,
+		kStrInsane = 378,
+		kStrHelpEasy = 614,
+	};
+}
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -53,6 +65,9 @@ LTBOOL CScreenSingle::Build()
 
 	m_pLoadCtrl = AddTextItem(IDS_LOADGAME,	CMD_LOAD_GAME, IDS_HELP_LOAD);
 
+	AddTextItem(RetailString(kStrLightCycles).c_str(), CMD_LIGHT_CYCLES, kStrHelpLightCycles);
+	m_RetailHelp.Use(kStrHelpLightCycles);
+
 	CLTGUITextCtrl *pCustom = AddTextItem(IDS_CUSTOM_LEVEL, CMD_CUSTOM_LEVEL, IDS_HELP_CUSTOM);
 
 	LTRect diffRect = g_pLayoutMgr->GetScreenCustomRect((eScreenID)m_nScreenID,"DiffRect");
@@ -65,17 +80,20 @@ LTBOOL CScreenSingle::Build()
 		m_pDiff->Show(LTFALSE);
 
 
-		CLTGUITextCtrl *pCtrl = CreateTextItem(IDS_NEW_EASY,	CMD_EASY,	IDS_HELP_EASY);
+		// The retail help texts of the difficulties are the strings 614 to 617.
+		CLTGUITextCtrl *pCtrl = CreateTextItem(IDS_NEW_EASY,	CMD_EASY,	kStrHelpEasy);
 		m_pDiff->AddControl(pCtrl);
 
-		pCtrl = CreateTextItem(IDS_NEW_MEDIUM, CMD_MEDIUM, IDS_HELP_MEDIUM);
+		pCtrl = CreateTextItem(IDS_NEW_MEDIUM, CMD_MEDIUM, kStrHelpEasy + 1);
 		m_pDiff->AddControl(pCtrl);
 
-		pCtrl = CreateTextItem(IDS_NEW_HARD,	CMD_HARD,	IDS_HELP_HARD);
+		pCtrl = CreateTextItem(IDS_NEW_HARD,	CMD_HARD,	kStrHelpEasy + 2);
 		m_pDiff->AddControl(pCtrl);
 
-		pCtrl = CreateTextItem(IDS_NEW_INSANE, CMD_INSANE, IDS_HELP_INSANE);
+		pCtrl = CreateTextItem(RetailString(kStrInsane).c_str(), CMD_INSANE, kStrHelpEasy + 3);
 		m_pDiff->AddControl(pCtrl);
+		for (int i = 0; i < 4; i++)
+			m_RetailHelp.Use(kStrHelpEasy + i);
 	}
 	
 	LTRect customRect = g_pLayoutMgr->GetScreenCustomRect((eScreenID)m_nScreenID,"CustomRect");
@@ -107,7 +125,7 @@ LTBOOL CScreenSingle::Build()
 
 }
 
-uint32 CScreenSingle::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenSingle::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	if (dwCommand >= CMD_CUSTOM)
 	{
@@ -148,36 +166,42 @@ uint32 CScreenSingle::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPara
 
 			SetSelection(GetIndex(m_pDiff));
 			m_pDiff->SetSelection(g_pGameClientShell->GetDifficulty());
-
-			if( g_pClientMultiplayerMgr->SetupServerSinglePlayer( ))
-				g_pMissionMgr->StartGameNew( );
-
 			break;
 		}
+	// Retail (CSHELL 0x1007bd44): a difficulty item sets the difficulty and starts the new game.
 	case CMD_EASY:
 		{
 			g_pGameClientShell->SetDifficulty(GD_EASY);
+			StartNewGame();
 			break;
 		}
 	case CMD_MEDIUM:
 		{
 			g_pGameClientShell->SetDifficulty(GD_NORMAL);
+			StartNewGame();
 			break;
 		}
 	case CMD_HARD:
 		{
 			g_pGameClientShell->SetDifficulty(GD_HARD);
+			StartNewGame();
 			break;
 		}
 	case CMD_INSANE:
 		{
 			g_pGameClientShell->SetDifficulty(GD_VERYHARD);
+			StartNewGame();
 			break;
 		}
 
 	case CMD_LOAD_GAME:
 		{
 			g_pInterfaceMgr->SwitchToScreen(SCREEN_ID_LOAD);
+			break;
+		}
+	case CMD_LIGHT_CYCLES:
+		{
+			g_pInterfaceMgr->SwitchToScreen(SCREEN_ID_LIGHTCYCLE_CIRCUIT);
 			break;
 		}
 	case CMD_CUSTOM_LEVEL:
@@ -449,3 +473,15 @@ void CScreenSingle::ShowSFX(LTBOOL bShow, CBaseScaleFX *pSFX, float fBaseAlpha)
 }
 
 
+
+void CScreenSingle::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
+{
+	if (!m_RetailHelp.Get(dwHelpId, buffer, bufLen))
+		CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
+}
+
+void CScreenSingle::StartNewGame()
+{
+	if (g_pClientMultiplayerMgr->SetupServerSinglePlayer())
+		g_pMissionMgr->StartGameNew();
+}

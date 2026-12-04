@@ -8,13 +8,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenJoin.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "ClientRes.h"
 #include "ClientMultiplayerMgr.h"
-#include "msgids.h"
+#include "MsgIDs.h"
 #include "MissionMgr.h"
 
 #include "IServerDir.h"
@@ -36,14 +36,14 @@ namespace
 	{
 		CScreenJoin *pThisScreen = (CScreenJoin *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_JOIN);
 		if (pThisScreen)
-			pThisScreen->SendCommand(bReturn ? CMD_OK : CMD_CANCEL,(uint32)pData,CMD_EDIT_CDKEY);
+			pThisScreen->SendCommand(bReturn ? CMD_OK : CMD_CANCEL,(uintptr_t)pData,CMD_EDIT_CDKEY);
 	}
 
 	void JoinLanConfirmationCallback(LTBOOL bReturn, void *pData)
 	{
 		CScreenJoin *pThisScreen = (CScreenJoin*)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_JOIN);
 		if (pThisScreen)
-			pThisScreen->SendCommand(bReturn ? CMD_OK : CMD_CANCEL,(uint32)pData,CMD_JOIN);
+			pThisScreen->SendCommand(bReturn ? CMD_OK : CMD_CANCEL,(uintptr_t)pData,CMD_JOIN);
 	}
 }
 
@@ -101,7 +101,7 @@ LTBOOL CScreenJoin::Build()
 	return LTTRUE;
 }
 
-uint32 CScreenJoin::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenJoin::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -161,7 +161,7 @@ uint32 CScreenJoin::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 	return 1;
 }
 
-uint32 CScreenJoin::HandleCallback(uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenJoin::HandleCallback(uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch (dwParam2)
 	{
@@ -173,7 +173,7 @@ uint32 CScreenJoin::HandleCallback(uint32 dwParam1, uint32 dwParam2)
 		case CMD_EDIT_CDKEY :
 		{
 			IServerDirectory *pServerDir = g_pClientMultiplayerMgr->GetServerDir();
-			if (!pServerDir->SetCDKey((const char *)dwParam1))
+			if (!pServerDir || !pServerDir->SetCDKey((const char *)dwParam1))
 			{
 				// Tell them that's a bad CD key and exit this screen
 				// NYI
@@ -231,7 +231,7 @@ void    CScreenJoin::OnFocus(LTBOOL bFocus)
 void CScreenJoin::FindServers()
 {
 	IServerDirectory *pServerDir = g_pClientMultiplayerMgr->GetServerDir();
-	if (pServerDir->IsRequestPending(IServerDirectory::eRequest_Update_List))
+	if (!pServerDir || pServerDir->IsRequestPending(IServerDirectory::eRequest_Update_List))
 		return;
 
 	ChangeState(eState_UpdateDir);
@@ -320,7 +320,7 @@ LTBOOL CScreenJoin::Render(HSURFACE hDestSurf)
 
 LTBOOL CScreenJoin::HandleKeyDown(int key, int rep)
 {
-	if (key == VK_F5)
+	if (key == SDLK_F5)
 	{
 		FindServers();
         return LTTRUE;
@@ -403,7 +403,7 @@ void CScreenJoin::JoinCurGame()
 
 bool CScreenJoin::DoJoinGame(const CServerEntry &cServer)
 {
-	if( !g_pClientMultiplayerMgr->SetupClient( cServer.m_sAddress.c_str( )))
+	if( !g_pClientMultiplayerMgr->SetupClient( cServer.m_sAddress.c_str( ), cServer.m_sName.c_str( ), "" ))
 		return false;
 
 	if( !g_pMissionMgr->StartGameAsClient( ))
@@ -470,7 +470,9 @@ bool CScreenJoin::ChangeState(EState eNewState)
 void CScreenJoin::Update()
 {
 	char aTempBuffer[256];
-	sprintf(aTempBuffer, "Status: %s", g_pClientMultiplayerMgr->GetServerDir()->GetCurStatusString().c_str());
+	// The browser build has no server directory (no WONAPI).
+	IServerDirectory *pServerDir = g_pClientMultiplayerMgr->GetServerDir();
+	sprintf(aTempBuffer, "Status: %s", pServerDir ? pServerDir->GetCurStatusString() : "no server directory in this build");
 	m_pStatusCtrl->SetString(aTempBuffer);
 
 	switch (m_eCurState)
@@ -491,7 +493,8 @@ bool CScreenJoin::PreState_Inactive()
 	IServerDirectory *pServerDir = g_pClientMultiplayerMgr->GetServerDir();
 
 	// Make sure we're not doing anything...
-	pServerDir->ClearRequestList();
+	if (pServerDir)
+		pServerDir->ClearRequestList();
 
 	// Make sure we don't have anything lying around...
 	m_pServerListCtrl->RemoveAll();
@@ -511,17 +514,12 @@ bool CScreenJoin::PreState_Startup()
 	// NYI NYI NYI
 	if (!pServerDir)
 	{
-		pServerDir = Factory_Create_IServerDirectory_Titan();
-		g_pClientMultiplayerMgr->SetServerDir(pServerDir);
-		// Set the game's name
-		pServerDir->SetGameName("TheOperative2");
-		// Set the version
-		pServerDir->SetVersion(g_pVersionMgr->GetBuild());
-		// Set up the packet header
-		CAutoMessage cMsg;
-		cMsg.Writeuint8(11); // CMSG_MESSAGE
-		cMsg.Writeuint8(MID_MULTIPLAYER_SERVERDIR);
-		pServerDir->SetNetHeader(*cMsg.Read());
+		pServerDir = g_pClientMultiplayerMgr->CreateServerDir( );
+		if (!pServerDir)
+		{
+			ChangeState(eState_Error);
+			return false;
+		}
 	}
 
 	// Load the default CD key
@@ -530,7 +528,7 @@ bool CScreenJoin::PreState_Startup()
 
 	bool bResult = true;
 	bResult &= pServerDir->QueueRequest(IServerDirectory::eRequest_MOTD);
-	bResult &= pServerDir->QueueRequest(IServerDirectory::eRequest_Version);
+	bResult &= pServerDir->QueueRequest(IServerDirectory::eRequest_Validate_Version);
 	if (!bResult)
 	{
 		ChangeState(eState_Error);
@@ -555,6 +553,8 @@ bool CScreenJoin::PreState_UpdateDir()
 	m_pFindCtrl->Enable(LTFALSE);
 
 	IServerDirectory *pServerDir = g_pClientMultiplayerMgr->GetServerDir();
+	if (!pServerDir)
+		return false;
 
 	pServerDir->ClearPeerList();
 	if (!pServerDir->QueueRequest(IServerDirectory::eRequest_Update_List))
@@ -647,7 +647,7 @@ void CScreenJoin::Update_State_Startup()
 			// NYI
 			IServerDirectory::ERequest eErrorRequest = pServerDir->GetLastErrorRequest();
 			if ((eErrorRequest == IServerDirectory::eRequest_MOTD) || 
-				(eErrorRequest == IServerDirectory::eRequest_Version))
+				(eErrorRequest == IServerDirectory::eRequest_Validate_Version))
 			{
 				pServerDir->ProcessRequestList();
 				break;

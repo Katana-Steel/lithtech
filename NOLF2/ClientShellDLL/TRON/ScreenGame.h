@@ -16,6 +16,7 @@
 #endif // _MSC_VER > 1000
 
 #include "BaseScreen.h"
+#include "RetailStrings.h"
 
 class CScreenGame : public CBaseScreen
 {
@@ -26,12 +27,13 @@ public:
 	// Build the folder
     LTBOOL   Build();
     void    OnFocus(LTBOOL bFocus);
+	void	GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen);
 
 
 protected:
 
 
-    uint32  OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+    uint32  OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2);
 
 protected:
     uint8	            m_nSubtitles;
@@ -43,6 +45,12 @@ protected:
 	int					m_nWeaponSway;
 	int					m_nPickupMsgDur;
 	LTBOOL				m_bObjMessages;
+	LTBOOL				m_bLCThirdPersonCam;
+	int					m_nLCCamSpeed;
+	int					m_nLCCamLag;
+	LTBOOL				m_bLCDialog;
+	LTBOOL				m_bDiscAutoAim;
+	CRetailHelp			m_RetailHelp;
 
 	CLTGUICycleCtrl		*m_pDifficultyCtrl;			// The difficulty control
 

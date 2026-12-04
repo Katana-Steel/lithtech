@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenHost.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
@@ -19,10 +19,11 @@
 #include "WinUtil.h"
 #include "ClientSaveLoadMgr.h"
 #include "GameClientShell.h"
+#include "ProfileUtils.h"
 
 
 static const int kMaxPortStrLen = 5;
-static const int kMaxBandwidthStrLen = 7;
+static const int kMaxBandwidthStrLen = 8;
 
 
 namespace
@@ -31,25 +32,25 @@ namespace
 	{
 		CScreenHost *pThisScreen = (CScreenHost *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_OK,(uint32)pData,CMD_EDIT_NAME);
+			pThisScreen->SendCommand(CMD_OK,(uintptr_t)pData,CMD_EDIT_NAME);
 	};
 	void EditPassCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHost *pThisScreen = (CScreenHost *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_OK,(uint32)pData,CMD_EDIT_PASS);
+			pThisScreen->SendCommand(CMD_OK,(uintptr_t)pData,CMD_EDIT_PASS);
 	};
 	void EditPortCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHost *pThisScreen = (CScreenHost *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_OK,(uint32)pData,CMD_EDIT_PORT);
+			pThisScreen->SendCommand(CMD_OK,(uintptr_t)pData,CMD_EDIT_PORT);
 	};
 	void EditBandwidthCallBack(LTBOOL bReturn, void *pData)
 	{
 		CScreenHost *pThisScreen = (CScreenHost *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_HOST);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_OK,(uint32)pData,CMD_EDIT_BANDWIDTH);
+			pThisScreen->SendCommand(CMD_OK,(uintptr_t)pData,CMD_EDIT_BANDWIDTH);
 	};
 
 }
@@ -77,7 +78,7 @@ CScreenHost::CScreenHost()
 	m_pBandwidth		= LTNULL;
 	m_nBandwidth		= 0;
 
-	LoadString( IDS_HOST_NAME_DEFAULT, m_sSessionName.GetBuffer( MAX_SESSION_NAME ), MAX_SESSION_NAME );
+	LoadString( IDS_HOST_NAME_COOP_DEFAULT, m_sSessionName.GetBuffer( MAX_SESSION_NAME ), MAX_SESSION_NAME );
 	m_sSessionName.ReleaseBuffer( );
 	LoadString( IDS_PASSWORD_DEFAULT, m_sPassword.GetBuffer( MAX_PASSWORD ), MAX_PASSWORD );
 	m_sPassword.ReleaseBuffer( );
@@ -87,9 +88,6 @@ CScreenHost::CScreenHost()
 	m_sPort.Format( "%d", DEFAULT_PORT );
 	m_bUsePassword = LTFALSE;
 	m_bReadyToLaunch = LTFALSE;
-
-	// Read the persistant host settings.
-	ReadNetHostSettings( );
 }
 
 
@@ -128,10 +126,12 @@ LTBOOL CScreenHost::Build()
 	m_pPort->AddColumn(LoadTempString(IDS_PORT), kColumn0);
 	m_pPort->AddColumn("<port>", kColumn1, LTTRUE);
 
+	// The order must match the eBandwidth_ values that the server reads.
 	m_pBandwidthCycle = AddCycle(IDS_BANDWIDTH_CYCLE,IDS_HELP_BANDWIDTH_CYCLE,200,&m_nBandwidth);
 	m_pBandwidthCycle->AddString(LoadTempString(IDS_56K));
+	m_pBandwidthCycle->AddString(LoadTempString(IDS_DSL_LOW));
+	m_pBandwidthCycle->AddString(LoadTempString(IDS_DSL_HIGH));
 	m_pBandwidthCycle->AddString(LoadTempString(IDS_CABLE));
-	m_pBandwidthCycle->AddString(LoadTempString(IDS_DSL));
 	m_pBandwidthCycle->AddString(LoadTempString(IDS_T1));
 	m_pBandwidthCycle->AddString(LoadTempString(IDS_T3));
 	m_pBandwidthCycle->AddString(LoadTempString(IDS_CUSTOM));
@@ -150,7 +150,7 @@ LTBOOL CScreenHost::Build()
 	return CBaseScreen::Build();
 }
 
-uint32 CScreenHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenHost::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	if (dwCommand == CMD_OK)
 	{
@@ -173,7 +173,7 @@ uint32 CScreenHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 		{
 			// Setup the host info.
 			uint16 nPort = (uint16)atoi(m_sPort);
-			if( g_pClientMultiplayerMgr->SetupServerHost( nPort ))
+			if( g_pClientMultiplayerMgr->SetupServerHost( nPort, false ))
 				g_pInterfaceMgr->SwitchToScreen(SCREEN_ID_LOAD);
 			break;
 		}
@@ -249,38 +249,40 @@ uint32 CScreenHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 void    CScreenHost::OnFocus(LTBOOL bFocus)
 {
 	CUserProfile *pProfile = g_pProfileMgr->GetCurrentProfile();
+	ServerGameOptions& options = pProfile->m_ServerGameOptions;
 		
 	if (bFocus)
 	{
 //		m_pLoadCtrl->Enable( g_pClientSaveLoadMgr->ReloadSaveExists() );
 
-		m_sSessionName = pProfile->m_sSessionName.c_str();
+		g_pGameClientShell->SetGameType( eGameTypeCooperative );
+		options.m_eGameType = eGameTypeCooperative;
+
+		m_sSessionName = options.GetSessionName();
 		m_sSessionName = m_sSessionName.Left( MAX_SESSION_NAME );
 
 		
-		bool isDefault = (pProfile->m_sCampaignName.compare(DEFAULT_CAMPAIGN) == 0);
+		bool isDefault = options.IsDefaultCampaign();
 		if (!isDefault)
 		{
-			std::string sCampaignFile = g_pProfileMgr->GetCurrentCampaignFile();
-
-			if (!CWinUtil::FileExist(sCampaignFile.c_str()))
+			if (!CWinUtil::FileExist(GetCampaignFile(options)))
 			{
-				pProfile->m_sCampaignName = DEFAULT_CAMPAIGN;
+				options.SetCampaignName(DEFAULT_CAMPAIGN);
 				isDefault = true;
 			}
 		}
 		
-		m_sCampaignName = pProfile->m_sCampaignName.c_str();
+		m_sCampaignName = options.GetCampaignName();
 		m_sCampaignName = m_sCampaignName.Left( MAX_SESSION_NAME );
 
 
 
-		m_sPassword = pProfile->m_sPassword.c_str();
+		m_sPassword = options.m_sPassword.c_str();
 		m_sPassword = m_sPassword.Left( MAX_PASSWORD );
-		uint16 nPort = pProfile->m_nPort;
+		uint16 nPort = options.m_nPort;
 		m_sPort.Format( "%d", nPort );
-		m_nBandwidth = pProfile->m_nBandwidthSelection;
-		m_bUsePassword = !!(pProfile->m_bUsePassword);
+		m_nBandwidth = options.m_nBandwidthServer;
+		m_bUsePassword = options.m_bUsePassword;
 
 		m_pPassword->Enable(m_bUsePassword);
 
@@ -307,24 +309,19 @@ void    CScreenHost::OnFocus(LTBOOL bFocus)
 			m_pCampaign->SetString(1,m_sCampaignName);
 */
 
-		g_pGameClientShell->SetGameType( eGameTypeCooperative );
 	}
 	else
 	{
 		UpdateData();
 
-		pProfile->m_sSessionName = m_sSessionName;
-//		pProfile->m_sCampaignName = m_sCampaignName;
-		pProfile->m_sPassword = m_sPassword;
+		options.SetSessionName(m_sSessionName);
+		options.m_sPassword = m_sPassword;
 
-		pProfile->m_nPort = (uint16)atoi(m_sPort);
-		pProfile->m_nBandwidthSelection = m_nBandwidth;
-		pProfile->m_bUsePassword = !!m_bUsePassword;
+		options.m_nPort = (uint16)atoi(m_sPort);
+		options.m_nBandwidthServer = (uint8)m_nBandwidth;
+		options.m_bUsePassword = !!m_bUsePassword;
 
 		pProfile->Save();
-
-		// Write the persistant host settings.
-		WriteNetHostSettings( );
 	}
 	CBaseScreen::OnFocus(bFocus);
 }
@@ -335,9 +332,10 @@ LTBOOL CScreenHost::OnLeft()
 	if (pCtrl == m_pBandwidthCycle)
 	{
 		m_nBandwidth = m_pBandwidthCycle->GetSelIndex();
-		--m_nBandwidth;
-		if (m_nBandwidth < 0)
-			m_nBandwidth = 5;
+		if (m_nBandwidth == 0)
+			m_nBandwidth = eBandwidth_Custom;
+		else
+			--m_nBandwidth;
 		m_pBandwidthCycle->SetSelIndex(m_nBandwidth);
 		UpdateBandwidth();
         return LTTRUE;
@@ -352,7 +350,7 @@ LTBOOL CScreenHost::OnRight()
 	{
 		m_nBandwidth = m_pBandwidthCycle->GetSelIndex();
 		++m_nBandwidth;
-		if (m_nBandwidth > 5)
+		if (m_nBandwidth > eBandwidth_Custom)
 			m_nBandwidth = 0;
 		m_pBandwidthCycle->SetSelIndex(m_nBandwidth);
 		UpdateBandwidth();
@@ -399,14 +397,16 @@ void CScreenHost::HandleLaunch()
 	if (!IsValidPort(nPort))
 		return;
 	CUserProfile *pProfile = g_pProfileMgr->GetCurrentProfile();
+	ServerGameOptions& options = pProfile->m_ServerGameOptions;
 
-	pProfile->m_sSessionName = m_sSessionName;
-	pProfile->m_sCampaignName = m_sCampaignName;
-	pProfile->m_sPassword = m_sPassword;
-	pProfile->m_nPort = nPort;
-	pProfile->m_nBandwidthSelection = m_nBandwidth;
-	pProfile->m_nBandwidthTarget = (uint32)atol(m_sBandwidth);
-	pProfile->m_bUsePassword = !!m_bUsePassword;
+	options.SetSessionName(m_sSessionName);
+	options.SetCampaignName(m_sCampaignName);
+	options.m_sPassword = m_sPassword;
+	options.m_nPort = nPort;
+	options.m_nBandwidthServer = (uint8)m_nBandwidth;
+	if (m_nBandwidth >= eBandwidth_Custom)
+		options.m_nBandwidthServerCustom = (uint16)atol(m_sBandwidth);
+	options.m_bUsePassword = !!m_bUsePassword;
 
 	pProfile->Save();
 
@@ -423,7 +423,7 @@ LTBOOL CScreenHost::LaunchGame()
 	// Setup the host info.
 	uint16 nPort = (uint16)atoi(m_sPort);
 
-	if( !g_pClientMultiplayerMgr->SetupServerHost( nPort ))
+	if( !g_pClientMultiplayerMgr->SetupServerHost( nPort, false ))
         return LTFALSE;
 	if( !g_pMissionMgr->StartGameNew( ))
         return LTFALSE;
@@ -459,21 +459,19 @@ void CScreenHost::ReadyLaunch(LTBOOL bReady)
 void CScreenHost::UpdateBandwidth()
 {
 	CUserProfile *pProfile = g_pProfileMgr->GetCurrentProfile();
-	if ( m_nBandwidth == 5 )
+	if ( m_nBandwidth >= eBandwidth_Custom )
 	{
-		m_sBandwidth.Format( "%d", pProfile->m_nBandwidthTarget);
-		m_pBandwidth->SetString(1,m_sBandwidth);
+		m_sBandwidth.Format( "%d", pProfile->m_ServerGameOptions.m_nBandwidthServerCustom);
 	}
 	else
 	{
-	    static char* s_aszBandwidths[5] = { "56000", "256000", "512000", "1500000", "10000000" };
-		m_sBandwidth = s_aszBandwidths[m_nBandwidth];
-		m_pBandwidth->SetString(1,m_sBandwidth);
+		m_sBandwidth.Format( "%d", g_BandwidthServer[m_nBandwidth]);
 	}
+	m_pBandwidth->SetString(1,m_sBandwidth);
 }
 
 
-void CScreenHost::HandleCallback(uint32 dwParam1, uint32 dwParam2)
+void CScreenHost::HandleCallback(uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwParam2)
 	{
@@ -507,9 +505,9 @@ void CScreenHost::HandleCallback(uint32 dwParam1, uint32 dwParam2)
 			{
 				m_sBandwidth = pszBandwidth;
 				m_sBandwidth = m_sBandwidth.Left( kMaxBandwidthStrLen );
-				m_nBandwidth = 5;
+				m_nBandwidth = eBandwidth_Custom;
 				CUserProfile *pProfile = g_pProfileMgr->GetCurrentProfile();
-				pProfile->m_nBandwidthTarget = (uint32)atol(m_sBandwidth);
+				pProfile->m_ServerGameOptions.m_nBandwidthServerCustom = (uint16)atol(m_sBandwidth);
 				m_pBandwidthCycle->UpdateData(LTFALSE);
 				UpdateBandwidth();
 			}

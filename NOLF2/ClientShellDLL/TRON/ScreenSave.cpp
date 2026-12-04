@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "MissionButeMgr.h"
@@ -21,6 +21,7 @@
 
 
 #include "WinUtil.h"
+#include "RetailStrings.h"
 #include <stdio.h>
 #include <time.h>
 
@@ -39,7 +40,7 @@ namespace
 	{
 		CScreenSave *pThisScreen = (CScreenSave *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_SAVE);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_EDIT_NAME,(uint32)pData,0);
+			pThisScreen->SendCommand(CMD_EDIT_NAME,(uintptr_t)pData,0);
 	};
 
 
@@ -97,7 +98,7 @@ void CScreenSave::OnFocus(LTBOOL bFocus)
 	CBaseScreen::OnFocus(bFocus);
 }
 
-uint32 CScreenSave::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenSave::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	if (dwCommand >= CMD_CUSTOM && dwCommand <= CMD_CUSTOM+kMaxSave)
 	{
@@ -153,7 +154,8 @@ uint32 CScreenSave::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 
 void CScreenSave::BuildSavedLevelList()
 {
-	AddTextItem(IDS_QUICKSAVE,CMD_CUSTOM,IDS_HELP_QUICKSAVE);
+	// Retail "Quick save (F5)" (CRES 291): retail Tron quick saves with F5.
+	AddTextItem(RetailString(291).c_str(),CMD_CUSTOM,IDS_HELP_QUICKSAVE);
 
 	int nFirstEmpty = -1;
 	
@@ -287,7 +289,7 @@ LTBOOL CScreenSave::SaveGame(uint32 slot)
 LTBOOL CScreenSave::HandleKeyDown(int key, int rep)
 {
 
-	if (key == VK_F6)
+	if (key == SDLK_F5)
 	{
 		SendCommand(CMD_CUSTOM,0,0);
         return LTTRUE;
