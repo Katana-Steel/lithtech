@@ -11,7 +11,7 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientWeaponDisc.h"
 #include "MsgIDs.h"
 #include "PlayerMgr.h"
@@ -19,6 +19,11 @@
 #include "PlayerStats.h"
 #include "RatingMgr.h"
 #include "FXButeMgr.h"
+#include "ImpactType.h"
+#ifdef _TRONBUILD
+#include "SubroutineMgr.h"
+#include "ProfileMgr.h"
+#endif
 
 
 //
@@ -64,6 +69,8 @@ CClientWeaponDisc::CClientWeaponDisc() :
 	, m_bDiscNeedsUpdates( false )
 	, m_bIgnoreFireKeyframe( false )
 	, m_fTimeDiscActive( -1.0f )
+	, m_bSwatFireKey( false )
+	, m_bDefendKeyDownLastUpdate( false )
 {
 	// base class redefines
 	m_bAutoSwitchEnabled = false;
@@ -133,23 +140,29 @@ WeaponState CClientWeaponDisc::UpdateModelState( bool bFire )
 	// Determine what we should be doing...
 	// (mostly updates animations, also
 	// updates a couple supporting variables)
-	if ( bFire )
-	{
-		UpdateFiring();
-	}
-	else if ( g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND ) &&
-	          g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND_MODIFIER ) )
+	// Retail: fire with the DiscAttackModifier key is the swat (melee) attack,
+	// and the defend key alone is the hold block.
+	if ( bFire && g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND_MODIFIER ) )
 	{
 		UpdateSwatDefense();
 	}
-	else if ( g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND ) &&
-	          !g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND_MODIFIER ) )
+	else if ( bFire )
+	{
+		UpdateFiring();
+	}
+	else if ( g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND ) )
 	{
 		UpdateHoldDefense();
 	}
 	else
 	{
 		UpdateIdle();
+	}
+
+	if ( m_bSwatFireKey )
+	{
+		m_bSwatFireKey = false;
+		SendSwatMeleeAttack();
 	}
 
 	// this is reset here just in case it was set while the hold
@@ -651,6 +664,7 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 
 			// disc is no longer flying
 			m_bIsDiscActive = false;
+			TraceDisc( "returned" );
 
 			// stop sending updates to the disc
 			m_bDiscNeedsUpdates = false;
@@ -661,6 +675,9 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 			// give the disc back
 			IncrementAmmo();
 
+			// A Sequencer can have more discs away. The recall needs this flag for them.
+			m_bIsDiscActive = IsDiscAway();
+
 			// we handled message, return true
 			return true;
 		}
@@ -668,6 +685,32 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 
 		case MPROJ_BLOCKED:
 		{
+#ifdef _TRONBUILD
+			// Retail 0x10019340 and 0x1001a2f0: the server gives the impact type of the block.
+			uint8 nImpactType = pMsg->Readuint8( );
+			m_bPlayImpactHoldAnimation = true;
+
+			DISCCLASSDATA const *pDiscData = dynamic_cast< DISCCLASSDATA const * >( m_pAmmo->pProjectileFX->pClassData );
+			char const *pszFXName = LTNULL;
+			if ( pDiscData && IMPACT_TYPE_DEADLY_BLOCKED == nImpactType )
+			{
+				pszFXName = pDiscData->szDeadlyBlockedPVFXName;
+			}
+			else if ( pDiscData && IMPACT_TYPE_BLOCKED == nImpactType )
+			{
+				pszFXName = pDiscData->szHoldDefendPVFXName;
+			}
+			if ( pszFXName && pszFXName[0] )
+			{
+				CLIENTFX_LINK clientFXLink;
+				CLIENTFX_CREATESTRUCT fxInit( pszFXName, FXFLAG_REALLYCLOSE, m_hObject );
+				g_pClientFXMgr->CreateClientFX( &clientFXLink, fxInit, LTTRUE );
+				if ( clientFXLink.GetInstance() )
+				{
+					clientFXLink.GetInstance()->m_bPlayerView = LTTRUE;
+				}
+			}
+#else
 			// play a clientfx based on the defense type
 
 			// get the type of defense
@@ -682,7 +725,7 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 			ASSERT( MPROJ_START_ARM_BLOCK != nDefendType );
 
 			CLIENTFX_LINK clientFXLink;
-			uint32 dwFXFlags = FXFLAG_SMOOTHSHUTDOWN | FXFLAG_REALLYCLOSE;
+			uint32 dwFXFlags = FXFLAG_REALLYCLOSE;
 			if ( MPROJ_START_SWAT_BLOCK == nDefendType )
 			{
 				if ( pDiscData->fSwatCriticalDefendThreshold <= fDefendPercentage )
@@ -692,10 +735,10 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 
 					// create the client fx
 					g_pClientFXMgr->CreateClientFX( &clientFXLink, fxInit, LTTRUE );
-					if ( clientFXLink.m_pInstance ) 
+					if ( clientFXLink.GetInstance() ) 
 					{
 						// setup the flags
-						clientFXLink.m_pInstance->m_bPlayerView = LTFALSE;
+						clientFXLink.GetInstance()->m_bPlayerView = LTFALSE;
 					}
 				}
 				else
@@ -705,10 +748,10 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 
 					// create the client fx
 					g_pClientFXMgr->CreateClientFX( &clientFXLink, fxInit, LTTRUE );
-					if ( clientFXLink.m_pInstance ) 
+					if ( clientFXLink.GetInstance() ) 
 					{
 						// setup the flags
-						clientFXLink.m_pInstance->m_bPlayerView = LTTRUE;
+						clientFXLink.GetInstance()->m_bPlayerView = LTTRUE;
 					}
 				}
 			}
@@ -723,12 +766,13 @@ bool CClientWeaponDisc::HandleMessageProjectile( uint8 messageID,
 
 				// create the client fx
 				g_pClientFXMgr->CreateClientFX( &clientFXLink, fxInit, LTTRUE );
-				if ( clientFXLink.m_pInstance ) 
+				if ( clientFXLink.GetInstance() ) 
 				{
 					// setup the flags
-					clientFXLink.m_pInstance->m_bPlayerView = LTTRUE;
+					clientFXLink.GetInstance()->m_bPlayerView = LTTRUE;
 				}
 			}
+#endif
 		}
 		break;
 
@@ -771,6 +815,7 @@ bool CClientWeaponDisc::OnModelKey( HLOCALOBJ hObj, ArgList* pArgs )
 			{
 				// we've received a fire key, setup for throwing the disc
 				m_bFire = true;
+				TraceDisc( "thrown" );
 
 				// clear the fire message sent flag
 				m_bFireMessageSent = false;
@@ -783,6 +828,12 @@ bool CClientWeaponDisc::OnModelKey( HLOCALOBJ hObj, ArgList* pArgs )
 		// reset the ignore fire keyframe flag
 		m_bIgnoreFireKeyframe = false;
 
+		return true;
+	}
+
+	if ( 0 == stricmp( pKey, "SWAT_BLOCK_FIRE_KEY" ) )
+	{
+		m_bSwatFireKey = true;
 		return true;
 	}
 
@@ -814,14 +865,14 @@ WeaponState CClientWeaponDisc::Update( bool bFire,
 		LTVector vTargetPoint;
 		CalculatePointGuidedTarget( &vTargetPoint );
 		static CLIENTFX_LINK s_pTargetPoint;
-		if ( s_pTargetPoint.m_pInstance ) 
+		if ( s_pTargetPoint.GetInstance() ) 
 		{
 			// back it off just a little
 			LTVector vBackOff;
 			CalculateControlDirection( &vBackOff );
 			vBackOff *= -5.0f;
 			vTargetPoint += vBackOff;
-			s_pTargetPoint.m_pInstance->SetPos( vTargetPoint, vTargetPoint );
+			s_pTargetPoint.GetInstance()->SetPos( vTargetPoint, vTargetPoint );
 		}
 		else
 		{
@@ -829,9 +880,9 @@ WeaponState CClientWeaponDisc::Update( bool bFire,
 			CLIENTFX_CREATESTRUCT fxInit( "DISC_target", FXFLAG_LOOP , vTargetPoint ); 
 
 			g_pClientFXMgr->CreateClientFX( &s_pTargetPoint, fxInit, LTTRUE );
-			if ( s_pTargetPoint.m_pInstance ) 
+			if ( s_pTargetPoint.GetInstance() ) 
 			{
-				s_pTargetPoint.m_pInstance->m_bPlayerView = LTFALSE;
+				s_pTargetPoint.GetInstance()->m_bPlayerView = LTFALSE;
 			}
 		}
 	}
@@ -843,6 +894,15 @@ WeaponState CClientWeaponDisc::Update( bool bFire,
 	{
 		return W_IDLE;
 	}
+
+	// Retail recalls the disc when the defend key goes down.
+	bool bDefend = !!g_pLTClient->IsCommandOn( COMMAND_ID_DEFEND );
+	if ( bDefend && !m_bDefendKeyDownLastUpdate && m_bIsDiscActive )
+	{
+		m_bDiscNeedsUpdates = false;
+		SendReturnMessage();
+	}
+	m_bDefendKeyDownLastUpdate = bDefend;
 
 	if ( m_bDiscNeedsUpdates )
 	{
@@ -919,7 +979,7 @@ bool CClientWeaponDisc::PlayFireAnimation( bool bResetAni )
 	}
 	else
 	{
-		if ( ( dwPreFireAni == dwAni ) )
+		if ( dwPreFireAni == dwAni )
 		{
 			// Since the disc firing sequence and the related variables
 			// to esure we have a boomerang style weapon are pretty
@@ -939,7 +999,7 @@ bool CClientWeaponDisc::PlayFireAnimation( bool bResetAni )
 				//
 
 				// if bResetAni is true, the user wants to fire
-				if ( bResetAni || m_bIsDiscActive )
+				if ( bResetAni || !CanThrowDisc() )
 				{
 					// we are done playing the prefire animation, play the
 					// fire animation as looping
@@ -959,16 +1019,13 @@ bool CClientWeaponDisc::PlayFireAnimation( bool bResetAni )
 					// the user dosen't want to fire
 					//
 
-					if ( !m_bIsDiscActive )
+					if ( INVALID_ANI == dwPostFireAni )
 					{
-						if ( INVALID_ANI == dwPostFireAni )
-						{
-							// no valid fire animation
-							return false;
-						}
-
-						PlayAnimation( dwPostFireAni );
+						// no valid fire animation
+						return false;
 					}
+
+					PlayAnimation( dwPostFireAni );
 				}
 			}
 			// else, don't let anything happen until the prefire is done
@@ -993,8 +1050,7 @@ bool CClientWeaponDisc::PlayFireAnimation( bool bResetAni )
 			// no special animation playing
 			return false;
 		}
-		else if ( ( dwPostFireAni != dwAni ) && 
-		          ( !m_bIsDiscActive ) )
+		else if ( ( dwPostFireAni != dwAni ) && CanThrowDisc() )
 		{
 			// play the postfire animation immediately
 			if ( INVALID_ANI == dwPostFireAni )
@@ -1031,7 +1087,7 @@ bool CClientWeaponDisc::PlaySwatDefenseAnimation( bool bResetAni )
 		// start the defense animation
 		PlayAnimation( GetSwatDefenseAni(), false );
 
-		// let the server know
+		// let the server know: our server blocks a disc only after this message
 		SendDefendMessage( MPROJ_START_SWAT_BLOCK , GetSwatDefenseAni() );
 
 		// turn on accurate rotations on the server
@@ -1054,7 +1110,7 @@ bool CClientWeaponDisc::PlaySwatDefenseAnimation( bool bResetAni )
 				// start the defense animation
 				PlayAnimation( GetSwatDefenseAni(), false );
 
-				// let the server know
+				// let the server know: our server blocks a disc only after this message
 				SendDefendMessage( MPROJ_START_SWAT_BLOCK , GetSwatDefenseAni() );
 
 				// turn on accurate rotations on the server
@@ -1214,6 +1270,13 @@ bool CClientWeaponDisc::PlayHoldDefenseAnimation( bool bResetAni )
 //
 // ----------------------------------------------------------------------- //
 
+// Retail 0x10019c50 writes the profile option "Disc auto aims at enemies" after the tracking type.
+static void WriteDiscAutoAim( ILTMessage_Write *pMsg )
+{
+	CUserProfile const *pProfile = g_pProfileMgr->GetCurrentProfile();
+	pMsg->Writebool( pProfile && pProfile->m_bDiscAutoAim );
+}
+
 void CClientWeaponDisc::AddExtraFireMessageInfo( bool bFire, ILTMessage_Write *pMsg )
 {
 	ASSERT( pMsg );
@@ -1268,6 +1331,8 @@ void CClientWeaponDisc::AddExtraFireMessageInfo( bool bFire, ILTMessage_Write *p
 				static_cast< uint8 >( MPROJ_DISC_TRACKING_CONTROL_LINE )
 			);
 
+		WriteDiscAutoAim( pMsg );
+
 		// write the control vector
 		pMsg->WriteLTVector( vControlDirection );
 
@@ -1287,6 +1352,8 @@ void CClientWeaponDisc::AddExtraFireMessageInfo( bool bFire, ILTMessage_Write *p
 		pMsg->Writeuint8(
 				static_cast< uint8 >( MPROJ_DISC_TRACKING_STEADY )
 			);
+
+		WriteDiscAutoAim( pMsg );
 	}
 
 	// write if this is a cluster disc or not (blah)
@@ -1336,6 +1403,18 @@ void CClientWeaponDisc::SendDefendMessage( uint8 cBlockMsgType, uint32 nAni ) co
 
 	// write the length
 	cMsg.Writeuint32( nLength );
+
+#ifdef _TRONBUILD
+	// Retail: a hold block with the Shield_prism subroutine active sends a blocked disc back.
+	if ( MPROJ_START_HOLD_BLOCK == cBlockMsgType )
+	{
+		const PlayerSubroutine *pPrism = g_pSubroutineMgr ? g_pSubroutineMgr->FindInstalledSubroutine( "Shield_prism" ) : LTNULL;
+		bool bActive = pPrism && pPrism->bActive;
+		cMsg.Writeuint8( bActive ? 1 : 0 );
+		cMsg.Writeuint8( bActive ? static_cast< uint8 >( pPrism->eVersion ) : 0 );
+		cMsg.Writeuint8( ( bActive && SUBSTATE_CORRUPT == pPrism->eState ) ? 1 : 0 );
+	}
+#endif
 
 	// send the message
 	ltResult =
@@ -1527,39 +1606,83 @@ void CClientWeaponDisc::HandleFireKeyDownTransition()
 
 void CClientWeaponDisc::HandleFireKeyUpTransition()
 {
-	//
-	// There are 2 ways to fire a disc.  Either click-to-fire
-	// click-to-return, or hold-to-fire-release-to-return.
-	// The logic here supports both versions.  If the user
-	// is pressing the fire button when the fire key is
-	// received, we are considering that hold-to-fire.  If
-	// not, it is considered click-to-fire.
-	//
-
+	// Retail: while the fire key stays down, the thrown disc follows the
+	// control line. When the key goes up, the disc flies straight. The
+	// defend key brings it back.
 	if ( m_bDiscNeedsUpdates )
 	{
-		//
-		// tell the disc to return
-		//
-
-		// reset the fire message sent flag
 		m_bFireMessageSent = false;
-
-		// stop sending updates
 		m_bDiscNeedsUpdates = false;
+		TraceDisc( "stop control sent" );
 
 		CAutoMessage cMsg;
-		LTRESULT ltResult;
-
 		cMsg.Writeuint8( MID_PROJECTILE );
-
-		// tell the disc to return 
-		cMsg.Writeuint8( MPROJ_RETURN );
-
-		// send the message
-		ltResult = g_pLTClient->SendToServer( cMsg.Read(), MESSAGE_GUARANTEED );
+		cMsg.Writeuint8( MPROJ_STOP_CONTROL );
+		LTRESULT ltResult = g_pLTClient->SendToServer( cMsg.Read(), MESSAGE_GUARANTEED );
 		ASSERT( LT_OK == ltResult );
 	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CClientWeaponDisc::TraceDisc()
+//
+//	PURPOSE:	Log a disc event with the game time if LT_DEBUG_DISC is set
+//
+// ----------------------------------------------------------------------- //
+
+void CClientWeaponDisc::TraceDisc( char const *pszEvent ) const
+{
+	static bool const s_bTrace = ( getenv( "LT_DEBUG_DISC" ) != LTNULL );
+	if ( s_bTrace )
+	{
+		g_pLTClient->CPrint( "LTDISC %s t=%.2f", pszEvent, g_pLTClient->GetTime() );
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CClientWeaponDisc::SendReturnMessage()
+//
+//	PURPOSE:	Ask the server to bring the thrown disc back
+//
+// ----------------------------------------------------------------------- //
+
+void CClientWeaponDisc::SendReturnMessage()
+{
+	TraceDisc( "recall sent" );
+	CAutoMessage cMsg;
+	cMsg.Writeuint8( MID_PROJECTILE );
+	cMsg.Writeuint8( MPROJ_RETURN );
+	LTRESULT ltResult = g_pLTClient->SendToServer( cMsg.Read(), MESSAGE_GUARANTEED );
+	ASSERT( LT_OK == ltResult );
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CClientWeaponDisc::SendSwatMeleeAttack()
+//
+//	PURPOSE:	Send the fire position and path of the swat attack (retail 0x10019eb0)
+//
+// ----------------------------------------------------------------------- //
+
+void CClientWeaponDisc::SendSwatMeleeAttack()
+{
+	LTVector vU, vR, vF, vFirePos;
+	if ( !GetFireVectors( &vU, &vR, &vF, &vFirePos ) )
+	{
+		return;
+	}
+
+	CAutoMessage cMsg;
+	cMsg.Writeuint8( MID_SWAT_MELEE_ATTACK );
+	cMsg.WriteLTVector( vFirePos );
+	cMsg.WriteLTVector( vF );
+	LTRESULT ltResult = g_pLTClient->SendToServer( cMsg.Read(), MESSAGE_GUARANTEED );
+	ASSERT( LT_OK == ltResult );
 }
 
 
@@ -1604,6 +1727,25 @@ void CClientWeaponDisc::DoSpecialEndFire()
 }
 
 
+bool CClientWeaponDisc::HasDiscToThrow() const
+{
+	return g_pPlayerStats->GetAmmoCount( m_nAmmoId ) > 0;
+}
+
+bool CClientWeaponDisc::IsDiscAway() const
+{
+	return m_pAmmo && ( g_pPlayerStats->GetAmmoCount( m_nAmmoId ) != m_pAmmo->GetMaxAmount( LTNULL ) );
+}
+
+bool CClientWeaponDisc::IsDiscFireBlockedByEnergy() const
+{
+	if ( IsWeaponAvailable() && HasEnoughEnergy() && HasDiscToThrow() )
+	{
+		return false;
+	}
+	return !IsStateFreeOfEnergyBlock( false ) && !IsDiscAway();
+}
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CClientWeaponDisc::IncrementAmmo
@@ -1641,7 +1783,12 @@ void CClientWeaponDisc::IncrementAmmo( int nAmount /*=1*/ )
 	int nNewAmmoAmount = g_pPlayerStats->GetAmmoCount( m_nAmmoId );
 
 	// if we have more ammo than before and the clip is not full
+#ifdef _TRONBUILD
+	// Retail 0x1001a010 refills the clip also when the count reaches the maximum.
+	if ( ( nAmmo <= nNewAmmoAmount ) &&
+#else
 	if ( ( nAmmo < nNewAmmoAmount ) &&
+#endif
 	     ( m_nAmmoInClip < m_pWeapon->nShotsPerClip ) )
 	{
 		// add ammo to the clip

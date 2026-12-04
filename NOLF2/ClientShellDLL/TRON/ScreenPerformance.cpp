@@ -8,28 +8,49 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenPerformance.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
+#include "ClientRes.h"
+#include "RetailStrings.h"
 
 #include "GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
 
 namespace
 {
+	// Retail help strings (CRES) of the rows.
+	enum
+	{
+		kStrHelpTextureRes = 282,
+		kStrHelpPolyGridBump = 278,
+		kStrHelpPolyGridFresnel = 280,
+		kStrHelpAnisotropic = 315,
+		kStrHelpEnvironmentMap = 169,
+		kStrHelpDetailTextures = 167,
+		kStrHelpTripleBuffer = 173,
+		kStrHelpTracers = 330,
+		kStrHelpEnvDetail = 337,
+		kStrPrecache = 555,
+		kStrHelpPrecache = 561,
+		kStrDetailLow = 346,
+		kStrDetailMedium = 347,
+		kStrDetailHigh = 348,
+	};
+
 	int kGap = 200;
 	int kWidth = 0;
 	int kNumCfg;
 
-	int nInitVal[6];
+	int nInitVal[kNumTextureGroups];
 	int nInitTB;
 	int nInitEBM;
 	int nInitEM;
 	int nInitDT;
 
 
-	LTBOOL g_bSettingOverall = LTFALSE;
+
 }
 
 
@@ -40,15 +61,17 @@ namespace
 
 CScreenPerformance::CScreenPerformance()
 {
+	m_pPerformance = LTNULL;
+	m_pTextureRes = LTNULL;
+	m_pDisplayItem = LTNULL;
+	m_pSFXItem = LTNULL;
 	m_pDisplay = LTNULL;
 	m_pSFX = LTNULL;
-	m_pTexture = LTNULL;
 	m_pDisplayLabel = LTNULL;
 	m_pSFXLabel = LTNULL;
-	m_pTextureLabel = LTNULL;
 	m_pDisplayFrame = LTNULL;
 	m_pSFXFrame = LTNULL;
-	m_pTextureFrame = LTNULL;
+	m_nOverall = 0;
 
 	memset(&m_sCfg,0,sizeof(m_sCfg));
 
@@ -70,6 +93,15 @@ LTBOOL CScreenPerformance::Build()
 	int nListSpacing = g_pLayoutMgr->GetScreenCustomInt(SCREEN_ID_PERFORMANCE,"ListSpacing");
 
 	CreateTitle(IDS_TITLE_PERFORMANCE);
+	m_RetailHelp.Use(kStrHelpTextureRes);
+	m_RetailHelp.Use(kStrHelpPolyGridBump);
+	m_RetailHelp.Use(kStrHelpPolyGridFresnel);
+	m_RetailHelp.Use(kStrHelpAnisotropic);
+	m_RetailHelp.Use(kStrHelpEnvironmentMap);
+	m_RetailHelp.Use(kStrHelpDetailTextures);
+	m_RetailHelp.Use(kStrHelpTripleBuffer);
+	m_RetailHelp.Use(kStrHelpTracers);
+	m_RetailHelp.Use(kStrHelpEnvDetail);
 
 	m_pPerformance = AddCycle(IDS_PERFORMANCE,IDS_HELP_PERFORMANCE,kGap,&m_nOverall);
 	kNumCfg = g_pPerformanceMgr->m_ConfigList.size();
@@ -84,11 +116,20 @@ LTBOOL CScreenPerformance::Build()
 	m_pPerformance->AddString(szTmp);
 
 
-	CLTGUITextCtrl *pCtrl = AddTextItem(IDS_DISPLAY, CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
+	// Retail CScreenPerformance::Build (1006fbe0): the main rows are Performance, Texture resolution,
+	// Precache assets, Display and Special effects.
+	m_RetailHelp.Use(kStrHelpPrecache);
+	m_pTextureRes = AddCycle(IDS_TEXTURE_RES, kStrHelpTextureRes, kGap, &m_sCfg.nSettings[kPerform_DetailLevel]);
+	m_pTextureRes->AddString(RetailString(kStrDetailLow).c_str());
+	m_pTextureRes->AddString(RetailString(kStrDetailMedium).c_str());
+	m_pTextureRes->AddString(RetailString(kStrDetailHigh).c_str());
 
-	pCtrl = AddTextItem(IDS_SFX, CMD_SFX, IDS_HELP_SFX);
+	CLTGUICycleCtrl *pPrecache = AddCycle(RetailString(kStrPrecache).c_str(), kStrHelpPrecache, kGap, &m_sCfg.nSettings[kPerform_PreCacheAssets]);
+	pPrecache->AddString(LoadTempString(IDS_OFF));
+	pPrecache->AddString(LoadTempString(IDS_ON));
 
-	pCtrl = AddTextItem(IDS_TEXTURE_RES, CMD_TEXTURE, IDS_HELP_TEXTURE_RES);
+	m_pDisplayItem = AddTextItem(IDS_DISPLAY, CMD_DISPLAY, IDS_HELP_ADVDISPLAY);
+	m_pSFXItem = AddTextItem(IDS_SFX, CMD_SFX, IDS_HELP_SFX);
 
 	char szOn[32] = "";
 	char szOff[32] = "";
@@ -135,33 +176,30 @@ LTBOOL CScreenPerformance::Build()
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_SHADOWS, IDS_HELP_SHADOWS,listGap,&m_sCfg.nSettings[kPerform_ShadowDetail]);
+
+		// The retail CRES.DLL has the screen glow strings with these IDs.
+		const int kRetailScreenGlowString = 3265;
+		const int kRetailScreenGlowHelp = 3266;
+		pCtrl = CreateCycle(kRetailScreenGlowString, kRetailScreenGlowHelp, listGap, &m_sCfg.nSettings[kPerform_ScreenGlowEnable]);
 		pCtrl->AddString(szOff);
-		pCtrl->AddString(LoadTempString(IDS_LOW));
-		pCtrl->AddString(LoadTempString(IDS_MEDIUM));
-		pCtrl->AddString(LoadTempString(IDS_HIGH));
+		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_POLYGRIDBUMP, IDS_HELP_POLYGRIDBUMP,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
+		pCtrl = CreateCycle(IDS_POLYGRIDBUMP, kStrHelpPolyGridBump,listGap,&m_sCfg.nSettings[kPerform_PolyGridBumpmap]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_POLYGRIDFRES, IDS_HELP_POLYGRIDFRES,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
+		pCtrl = CreateCycle(IDS_POLYGRIDFRES, kStrHelpPolyGridFresnel,listGap,&m_sCfg.nSettings[kPerform_PolyGridFresnel]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_BUMPMAP, IDS_HELP_BUMPMAP,listGap,&m_sCfg.nSettings[kPerform_EnvironmentBumpMapping]);
-		pCtrl->AddString(szOff);
-		pCtrl->AddString(szOn);
-		pCtrl->SetFont(NULL,nListFontSize);
-		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_ANISOTROPIC, IDS_HELP_ANISOTROPIC,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
+		pCtrl = CreateCycle(IDS_ANISOTROPIC, kStrHelpAnisotropic,listGap,&m_sCfg.nSettings[kPerform_AnisotropicFiltering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -173,19 +211,19 @@ LTBOOL CScreenPerformance::Build()
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 		
-		pCtrl = CreateCycle(IDS_ENVIRONMENT_MAP, IDS_HELP_ENVIRONMENT_MAP,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
+		pCtrl = CreateCycle(IDS_ENVIRONMENT_MAP, kStrHelpEnvironmentMap,listGap,&m_sCfg.nSettings[kPerform_EnvironmentMapping]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_DETAILTEXTURES, IDS_HELP_DETAILTEXTURES,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
+		pCtrl = CreateCycle(IDS_DETAILTEXTURES, kStrHelpDetailTextures,listGap,&m_sCfg.nSettings[kPerform_DetailTextures]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pDisplay->AddControl(pCtrl);	
 
-		pCtrl = CreateCycle(IDS_TRIPLE_BUFF, IDS_HELP_TRIPLE_BUFF,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
+		pCtrl = CreateCycle(IDS_TRIPLE_BUFF, kStrHelpTripleBuffer,listGap, &m_sCfg.nSettings[kPerform_TripleBuffering]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
@@ -229,38 +267,21 @@ LTBOOL CScreenPerformance::Build()
 		m_pSFX->Show(LTFALSE);
 		m_pSFX->SetItemSpacing(nListSpacing);
 
-		CLTGUICycleCtrl *pCtrl = CreateCycle(IDS_TRACERS, IDS_HELP_TRACERS, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
+		CLTGUICycleCtrl *pCtrl = CreateCycle(IDS_TRACERS, kStrHelpTracers, listGap, &m_sCfg.nSettings[kPerform_Tracers]);
 		pCtrl->AddString(szOff);
 		pCtrl->AddString(szOn);
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_SHELLCASINGS, IDS_HELP_SHELLCASINGS, listGap, &m_sCfg.nSettings[kPerform_ShellCasings]);
-		pCtrl->AddString(szOff);
-		pCtrl->AddString(szOn);
-		pCtrl->SetFont(NULL,nListFontSize);
-		m_pSFX->AddControl(pCtrl);
-
-		pCtrl = CreateCycle(IDS_MUZZLELIGHT, IDS_HELP_MUZZLELIGHT, listGap, &m_sCfg.nSettings[kPerform_MuzzleLight]);
-		pCtrl->AddString(szOff);
-		pCtrl->AddString(szOn);
-		pCtrl->SetFont(NULL,nListFontSize);
-		m_pSFX->AddControl(pCtrl);
-
-		pCtrl = CreateCycle(IDS_WEATHER, IDS_HELP_WEATHER, listGap, &m_sCfg.nSettings[kPerform_WeatherFX]);
-		pCtrl->AddString(szOff);
-		pCtrl->AddString(szOn);
-		pCtrl->SetFont(NULL,nListFontSize);
-		m_pSFX->AddControl(pCtrl);
-
-		pCtrl = CreateCycle(IDS_IMPACT,IDS_HELP_IMPACTS, listGap, &m_sCfg.nSettings[kPerform_ImpactFX]);
+		pCtrl = CreateCycle(IDS_ENV_DETAIL, kStrHelpEnvDetail, listGap, &m_sCfg.nSettings[kPerform_EnvironmentalDetail]);
+		pCtrl->AddString(LoadTempString(IDS_OFF));
 		pCtrl->AddString(LoadTempString(IDS_LOW));
 		pCtrl->AddString(LoadTempString(IDS_MEDIUM));
 		pCtrl->AddString(LoadTempString(IDS_HIGH));
 		pCtrl->SetFont(NULL,nListFontSize);
 		m_pSFX->AddControl(pCtrl);
 
-		pCtrl = CreateCycle(IDS_DEBRIS,IDS_HELP_DEBRIS, listGap, &m_sCfg.nSettings[kPerform_DebrisFX]);
+		pCtrl = CreateCycle(IDS_FX_DETAIL, IDS_HELP_FX_DETAIL, listGap, &m_sCfg.nSettings[kPerform_FXDetail]);
 		pCtrl->AddString(LoadTempString(IDS_LOW));
 		pCtrl->AddString(LoadTempString(IDS_MEDIUM));
 		pCtrl->AddString(LoadTempString(IDS_HIGH));
@@ -268,60 +289,6 @@ LTBOOL CScreenPerformance::Build()
 		m_pSFX->AddControl(pCtrl);
 	}
 
-	rect = g_pLayoutMgr->GetScreenCustomRect((eScreenID)m_nScreenID,"TextureRect");
-
-	nHeight = (rect.bottom - rect.top) + 16;
-	nWidth = (rect.right - rect.left);
-	pos = LTIntPt(rect.left-8,rect.top-8);
-
-	m_pTextureFrame = debug_new(CLTGUIFrame);
-	m_pTextureFrame->Create(hFrame,nWidth,nHeight,LTTRUE);
-	m_pTextureFrame->SetBasePos(pos);
-	m_pTextureFrame->Show(LTFALSE);
-	AddControl(m_pTextureFrame);
-
-	pos.x += 8;
-	pos.y += 8;
-
-	m_pTextureLabel = AddTextItem(IDS_TEXTURE_RES, LTNULL, LTNULL, LTIntPt(rect.left,rect.top), LTTRUE);
-	m_pTextureLabel->Show(LTFALSE);
-	rect.top += (nFontSize+8);	
-
-	listGap = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"TextureColumn");
-	nWidth = (rect.right - rect.left) - 32;
-	int sliderWidth = g_pLayoutMgr->GetScreenCustomInt((eScreenID)m_nScreenID,"TextureSlider");
-	m_pTexture = AddList(LTIntPt(rect.left,rect.top),rect.bottom - rect.top, LTTRUE, nWidth);
-	if (m_pTexture)
-	{
-		m_pTexture->SetIndent(LTIntPt(8,8));
-		m_pTexture->SetFrameWidth(2);
-		m_pTexture->Show(LTFALSE);
-		m_pTexture->SetItemSpacing(nListSpacing);
-
-		m_pDetailLevel = CreateCycle(IDS_DETAILLEVEL,IDS_HELP_DETAILLEVEL,listGap,&m_sCfg.nSettings[kPerform_DetailLevel]);
-		m_pDetailLevel->AddString(LoadTempString(IDS_LOW));
-		m_pDetailLevel->AddString(LoadTempString(IDS_MEDIUM));
-		m_pDetailLevel->AddString(LoadTempString(IDS_HIGH));
-		m_pDetailLevel->AddString(LoadTempString(IDS_CUSTOMIZED));
-		m_pDetailLevel->SetFont(NULL,nListFontSize);
-		m_pTexture->AddControl(m_pDetailLevel);
-
-		m_pTexGroup[0]=CreateSlider(IDS_TEXTURE_WORLD, IDS_HELP_TEXTURE_WORLD, listGap, sliderWidth, -1, &m_nSliderVal[0]);
-		m_pTexGroup[1]=CreateSlider(IDS_TEXTURE_WEAPONS, IDS_HELP_TEXTURE_WEAPONS, listGap, sliderWidth, -1, &m_nSliderVal[1]);
-		m_pTexGroup[2]=CreateSlider(IDS_TEXTURE_CHARS, IDS_HELP_TEXTURE_CHARS, listGap, sliderWidth, -1, &m_nSliderVal[2]);
-		m_pTexGroup[3]=CreateSlider(IDS_TEXTURE_PROPS, IDS_HELP_TEXTURE_PROPS, listGap, sliderWidth, -1, &m_nSliderVal[3]);
-		m_pTexGroup[4]=CreateSlider(IDS_TEXTURE_SFX, IDS_HELP_TEXTURE_SFX, listGap, sliderWidth, -1, &m_nSliderVal[4]);
-		m_pTexGroup[5]=CreateSlider(IDS_TEXTURE_SKY, IDS_HELP_TEXTURE_SKY, listGap, sliderWidth, -1, &m_nSliderVal[5]);
-
-		for (int i = 0; i < 6; i++)
-		{
-			m_pTexGroup[i]->SetSliderRange(0,5);
-			m_pTexGroup[i]->SetSliderIncrement(1);
-			m_pTexGroup[i]->SetFont(NULL,nListFontSize);
-			m_pTexture->AddControl(m_pTexGroup[i]);
-		}
-
-	}
 	// Make sure to call the base class
 	if (! CBaseScreen::Build()) return LTFALSE;
 
@@ -329,74 +296,42 @@ LTBOOL CScreenPerformance::Build()
 	return LTTRUE;
 }
 
-uint32 CScreenPerformance::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+void CScreenPerformance::ShowSubList(CLTGUIListCtrl* pList)
+{
+	bool bDisplay = (pList == m_pDisplay);
+	bool bSFX = (pList == m_pSFX);
+
+	m_pDisplay->Show(bDisplay);
+	m_pDisplayLabel->Show(bDisplay);
+	m_pDisplayFrame->Show(bDisplay);
+	m_pSFX->Show(bSFX);
+	m_pSFXLabel->Show(bSFX);
+	m_pSFXFrame->Show(bSFX);
+
+	if (!bDisplay)
+		m_pDisplay->SetSelection(kNoSelection);
+	if (!bSFX)
+		m_pSFX->SetSelection(kNoSelection);
+}
+
+uint32 CScreenPerformance::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
 	case CMD_BACK:
-		m_pDisplay->Show(LTFALSE);
-		m_pDisplayLabel->Show(LTFALSE);
-		m_pDisplayFrame->Show(LTFALSE);
-
-		m_pSFX->Show(LTFALSE);
-		m_pSFXLabel->Show(LTFALSE);
-		m_pSFXFrame->Show(LTFALSE);
-
-		m_pTexture->Show(LTFALSE);
-		m_pTextureLabel->Show(LTFALSE);
-		m_pTextureFrame->Show(LTFALSE);
-
-
-		m_pDisplay->SetSelection(kNoSelection);
-		m_pSFX->SetSelection(kNoSelection);
+		ShowSubList(LTNULL);
 		m_pScreenMgr->EscapeCurrentScreen();
 		break;
 	case CMD_DISPLAY:
-	{
-		m_pSFX->Show(LTFALSE);
-		m_pDisplay->Show(LTTRUE);
-		m_pTexture->Show(LTFALSE);
-		m_pSFXLabel->Show(LTFALSE);
-		m_pDisplayLabel->Show(LTTRUE);
-		m_pTextureLabel->Show(LTFALSE);
-		m_pSFXFrame->Show(LTFALSE);
-		m_pDisplayFrame->Show(LTTRUE);
-		m_pTextureFrame->Show(LTFALSE);
-
+		ShowSubList(m_pDisplay);
 		SetSelection(GetIndex(m_pDisplay));
 		m_pDisplay->SetSelection(1);
-	}	break;
+		break;
 	case CMD_SFX:
-	{
-		m_pDisplay->Show(LTFALSE);
-		m_pSFX->Show(LTTRUE);
-		m_pTexture->Show(LTFALSE);
-		m_pDisplayLabel->Show(LTFALSE);
-		m_pSFXLabel->Show(LTTRUE);
-		m_pTextureLabel->Show(LTFALSE);
-		m_pDisplayFrame->Show(LTFALSE);
-		m_pSFXFrame->Show(LTTRUE);
-		m_pTextureFrame->Show(LTFALSE);
-
+		ShowSubList(m_pSFX);
 		SetSelection(GetIndex(m_pSFX));
 		m_pSFX->SetSelection(1);
-	}	break;
-	case CMD_TEXTURE:
-	{
-		m_pDisplay->Show(LTFALSE);
-		m_pSFX->Show(LTFALSE);
-		m_pTexture->Show(LTTRUE);
-		m_pDisplayLabel->Show(LTFALSE);
-		m_pSFXLabel->Show(LTFALSE);
-		m_pTextureLabel->Show(LTTRUE);
-		m_pDisplayFrame->Show(LTFALSE);
-		m_pSFXFrame->Show(LTFALSE);
-		m_pTextureFrame->Show(LTTRUE);
-
-		SetSelection(GetIndex(m_pTexture));
-		m_pTexture->SetSelection(1);
-	}	break;
-
+		break;
 	default:
 		return CBaseScreen::OnCommand(dwCommand,dwParam1,dwParam2);
 	}
@@ -412,12 +347,17 @@ void    CScreenPerformance::OnFocus(LTBOOL bFocus)
 	{
 		pProfile->SetPerformance();
 
-		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-		g_bSettingOverall = LTTRUE;
+		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg(true);
 		m_sCfg = pProfile->m_sPerformance;
 
-		
-		for (int i = 0; i < kNumDetailLevels; i++)
+		// The texture resolution row has only the three retail levels.
+		if (m_sCfg.nSettings[kPerform_DetailLevel] >= kNumDetailLevels)
+		{
+			g_pLTClient->CPrint("CScreenPerformance: the texture details (%d,%d,%d) match no level. The row shows High, and the screen sets the High details when it closes.",
+				m_sCfg.nDetails[0], m_sCfg.nDetails[1], m_sCfg.nDetails[2]);
+		}
+
+		for (int i = 0; i < kNumTextureGroups; i++)
 		{
 			nInitVal[i] = pProfile->m_sPerformance.nDetails[i];
 		}
@@ -426,8 +366,7 @@ void    CScreenPerformance::OnFocus(LTBOOL bFocus)
 		nInitDT = pProfile->m_sPerformance.nSettings[kPerform_DetailTextures];
 		nInitTB = pProfile->m_sPerformance.nSettings[kPerform_TripleBuffering];
 
-        UpdateData(LTFALSE);
-		g_bSettingOverall = LTFALSE;
+		UpdateData(LTFALSE);
 	}
 	else
 	{
@@ -443,9 +382,9 @@ void    CScreenPerformance::OnFocus(LTBOOL bFocus)
 		{
 			pProfile->m_sPerformance = m_sCfg;
 		}
-		
 
-		for (int i = 0; i < kNumDetailLevels; i++)
+
+		for (int i = 0; i < kNumTextureGroups; i++)
 		{
 			if (nInitVal[i] != pProfile->m_sPerformance.nDetails[i])
 			{
@@ -475,82 +414,50 @@ void    CScreenPerformance::OnFocus(LTBOOL bFocus)
 		}
 
 
-		pProfile->ApplyPerformance();
+		// The code above restarts the renderer when it is necessary.
+		pProfile->ApplyPerformance(false);
 		pProfile->Save();
 
-		m_pDisplay->Show(LTFALSE);
-		m_pSFX->Show(LTFALSE);
-		m_pTexture->Show(LTFALSE);
-
-		m_pDisplayLabel->Show(LTFALSE);
-		m_pSFXLabel->Show(LTFALSE);
-		m_pTextureLabel->Show(LTFALSE);
-
-		m_pDisplayFrame->Show(LTFALSE);
-		m_pSFXFrame->Show(LTFALSE);
-		m_pTextureFrame->Show(LTFALSE);
-
-		m_pDisplay->SetSelection(kNoSelection);
-		m_pSFX->SetSelection(kNoSelection);
-		m_pTexture->SetSelection(kNoSelection);
-
+		ShowSubList(LTNULL);
 	}
 	CBaseScreen::OnFocus(bFocus);
 }
 
+// Applies the overall configuration nOverall to the rows. The last index is "Custom".
+void CScreenPerformance::SetOverall(int nOverall)
+{
+	m_pPerformance->SetSelIndex(nOverall);
+	m_nOverall = nOverall;
+	if (m_nOverall != kNumCfg)
+	{
+		g_pPerformanceMgr->SetPerformanceCfg(m_nOverall);
+		g_pPerformanceMgr->GetPerformanceOptions(&m_sCfg);
+		UpdateData(LTFALSE);
+	}
+}
+
+void CScreenPerformance::OnSettingChanged()
+{
+	UpdateData(LTTRUE);
+	g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
+	m_nOverall = g_pPerformanceMgr->GetPerformanceCfg(true);
+	UpdateData(LTFALSE);
+}
 
 LTBOOL CScreenPerformance::OnLeft()
 {
 	if (GetSelectedControl() == m_pPerformance)
 	{
-		int nOverall = m_pPerformance->GetSelIndex();
-		--nOverall;
+		int nOverall = m_pPerformance->GetSelIndex() - 1;
 		if (nOverall < 0)
 			nOverall = kNumCfg-1;
-		m_pPerformance->SetSelIndex(nOverall);
-		m_nOverall = nOverall;
-		if (m_nOverall != kNumCfg)
-		{
-			g_pPerformanceMgr->SetPerformanceCfg(m_nOverall);
-			g_pPerformanceMgr->GetPerformanceOptions(&m_sCfg);
-			UpdateData(LTFALSE);
-		}
-        return LTTRUE;
-	}
-	if (GetSelectedControl() == m_pTexture)
-	{
-		if (m_pTexture->GetSelectedControl() == m_pDetailLevel)
-		{
-			int nDetail = m_pDetailLevel->GetSelIndex();
-			--nDetail;
-			if (nDetail < 0)
-				nDetail = 2;
-			m_pPerformance->SetSelIndex(nDetail);
-			m_sCfg.nSettings[kPerform_DetailLevel] = nDetail;
-
-			int nDetails[6];
-			g_pPerformanceMgr->SetDetailLevels(nDetail,nDetails);
-			for (int i = 0; i < 6; i++)
-			{
-				m_sCfg.nDetails[i] = nDetails[i];
-			}
-
-		}
-		g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-		UpdateData(LTFALSE);
-        return LTTRUE;
+		SetOverall(nOverall);
+		return LTTRUE;
 	}
 
 	LTBOOL bHandled = CBaseScreen::OnLeft();
 	if (bHandled)
-	{
-		UpdateData(LTTRUE);
-		g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-		UpdateData(LTFALSE);
-
-	}
+		OnSettingChanged();
 	return bHandled;
 }
 
@@ -558,150 +465,45 @@ LTBOOL CScreenPerformance::OnRight()
 {
 	if (GetSelectedControl() == m_pPerformance)
 	{
-		int nOverall = m_pPerformance->GetSelIndex();
-		++nOverall;
+		int nOverall = m_pPerformance->GetSelIndex() + 1;
 		if (nOverall > kNumCfg-1)
 			nOverall = 0;
-		m_pPerformance->SetSelIndex(nOverall);
-		m_nOverall = nOverall;
-		if (m_nOverall != kNumCfg)
-		{
-			g_pPerformanceMgr->SetPerformanceCfg(m_nOverall);
-			g_pPerformanceMgr->GetPerformanceOptions(&m_sCfg);
-			UpdateData(LTFALSE);
-		}
-
+		SetOverall(nOverall);
 		return LTTRUE;
 	}
-	if (GetSelectedControl() == m_pTexture)
-	{
-		if (m_pTexture->GetSelectedControl() == m_pDetailLevel)
-		{
-			int nDetail = m_pDetailLevel->GetSelIndex();
-			++nDetail;
-			if (nDetail > 2)
-				nDetail = 0;
-			m_pPerformance->SetSelIndex(nDetail);
-			m_sCfg.nSettings[kPerform_DetailLevel] = nDetail;
 
-			int nDetails[6];
-			g_pPerformanceMgr->SetDetailLevels(nDetail,nDetails);
-			for (int i = 0; i < 6; i++)
-			{
-				m_sCfg.nDetails[i] = nDetails[i];
-			}
-
-		}
-		g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-		UpdateData(LTFALSE);
-        return LTTRUE;
-	}
 	LTBOOL bHandled = CBaseScreen::OnRight();
 	if (bHandled)
-	{
-		UpdateData(LTTRUE);
-		g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-		m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-		UpdateData(LTFALSE);
-	}
+		OnSettingChanged();
 	return bHandled;
-	
 }
 
 
 LTBOOL CScreenPerformance::OnLButtonUp(int x, int y)
 {
 	uint16 nControlIndex=0;
-	if (GetControlUnderPoint(x, y, &nControlIndex))
+	if (GetControlUnderPoint(x, y, &nControlIndex) && GetControl(nControlIndex) == m_pPerformance)
 	{
-		CLTGUICtrl* pCtrl = GetControl(nControlIndex);
-		if (pCtrl == m_pPerformance )
-		{
-
-			m_pDisplay->Show(LTFALSE);
-			m_pDisplay->SetSelection(kNoSelection);
-			m_pSFX->Show(LTFALSE);
-			m_pSFX->SetSelection(kNoSelection);
-			m_pTexture->Show(LTFALSE);
-			m_pTexture->SetSelection(kNoSelection);
-
-			m_pDisplayFrame->Show(LTFALSE);
-			m_pSFXFrame->Show(LTFALSE);
-			m_pTextureFrame->Show(LTFALSE);
-
-
-			return OnRight();
-		}
-		if (pCtrl == m_pTexture && m_pTexture->GetSelectedControl() == m_pDetailLevel)
-		{
-			return OnRight();
-		}
+		ShowSubList(LTNULL);
+		return OnRight();
 	}
 	LTBOOL bHandled = CBaseScreen::OnLButtonUp(x, y);
-	if (bHandled)
-	{
-		CLTGUICtrl* pCtrl = GetControl(nControlIndex);
-		if (pCtrl == m_pDisplay ||
-			pCtrl == m_pSFX ||
-			pCtrl == m_pTexture)
-		{
-			UpdateData(LTTRUE);
-			g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-			m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-			UpdateData(LTFALSE);
-		}
-	}
+	if (bHandled && GetControl(nControlIndex) != m_pDisplayItem && GetControl(nControlIndex) != m_pSFXItem)
+		OnSettingChanged();
 	return bHandled;
-
 }
 
 LTBOOL CScreenPerformance::OnRButtonUp(int x, int y)
 {
 	uint16 nControlIndex=0;
-	if (GetControlUnderPoint(x, y, &nControlIndex))
+	if (GetControlUnderPoint(x, y, &nControlIndex) && GetControl(nControlIndex) == m_pPerformance)
 	{
-		CLTGUICtrl* pCtrl = GetControl(nControlIndex);
-		if (pCtrl == m_pPerformance )
-		{
-
-			m_pDisplay->Show(LTFALSE);
-			m_pDisplay->SetSelection(kNoSelection);
-			m_pSFX->Show(LTFALSE);
-			m_pSFX->SetSelection(kNoSelection);
-			m_pTexture->Show(LTFALSE);
-			m_pTexture->SetSelection(kNoSelection);
-
-			m_pDisplayLabel->Show(LTFALSE);
-			m_pSFXLabel->Show(LTFALSE);
-			m_pTextureLabel->Show(LTFALSE);
-
-			m_pDisplayFrame->Show(LTFALSE);
-			m_pSFXFrame->Show(LTFALSE);
-			m_pTextureFrame->Show(LTFALSE);
-
-			return OnLeft();
-		}
-		if (pCtrl == m_pTexture && m_pTexture->GetSelectedControl() == m_pDetailLevel)
-		{
-			return OnLeft();
-		}
+		ShowSubList(LTNULL);
+		return OnLeft();
 	}
 	LTBOOL bHandled = CBaseScreen::OnRButtonUp(x, y);
-	if (bHandled)
-	{
-		CLTGUICtrl* pCtrl = GetControl(nControlIndex);
-		if (pCtrl == m_pDisplay ||
-			pCtrl == m_pSFX ||
-			pCtrl == m_pTexture)
-		{
-			UpdateData(LTTRUE);
-			g_pPerformanceMgr->SetPerformanceOptions(&m_sCfg);
-			m_nOverall = g_pPerformanceMgr->GetPerformanceCfg();
-			UpdateData(LTFALSE);
-		}
-
-	}
+	if (bHandled && GetControl(nControlIndex) != m_pDisplayItem && GetControl(nControlIndex) != m_pSFXItem)
+		OnSettingChanged();
 	return bHandled;
 }
 
@@ -710,24 +512,13 @@ void CScreenPerformance::Escape()
 {
 	if (m_pDisplay->IsVisible())
 	{
-		m_pDisplay->Show(LTFALSE);
-		m_pDisplayLabel->Show(LTFALSE);
-		m_pDisplayFrame->Show(LTFALSE);
-		SetSelection(1);
+		ShowSubList(LTNULL);
+		SetSelection(GetIndex(m_pDisplayItem));
 	}
 	else if (m_pSFX->IsVisible())
 	{
-		m_pSFX->Show(LTFALSE);
-		m_pSFXLabel->Show(LTFALSE);
-		m_pSFXFrame->Show(LTFALSE);
-		SetSelection(2);
-	}
-	else if (m_pTexture->IsVisible())
-	{
-		m_pTexture->Show(LTFALSE);
-		m_pTextureLabel->Show(LTFALSE);
-		m_pTextureFrame->Show(LTFALSE);
-		SetSelection(3);
+		ShowSubList(LTNULL);
+		SetSelection(GetIndex(m_pSFXItem));
 	}
 	else
 	{
@@ -735,30 +526,28 @@ void CScreenPerformance::Escape()
 	}
 }
 
-// Calls UpdateData on each control in the screen
+// Calls UpdateData on each control in the screen.
+// The texture resolution row sets the level. The level gives the texture details.
 void CScreenPerformance::UpdateData(LTBOOL bSaveAndValidate)
 {
-	
+	if (!bSaveAndValidate && m_sCfg.nSettings[kPerform_DetailLevel] >= kNumDetailLevels)
+		m_sCfg.nSettings[kPerform_DetailLevel] = kNumDetailLevels - 1;
+
+	CBaseScreen::UpdateData(bSaveAndValidate);
 
 	if (bSaveAndValidate)
 	{
-		CBaseScreen::UpdateData(bSaveAndValidate);
-		int nDetails[6];
-		for (int i = 0; i < 6; i++)
+		int nDetails[kNumTextureGroups];
+		g_pPerformanceMgr->SetDetailLevels(m_sCfg.nSettings[kPerform_DetailLevel], nDetails);
+		for (int i = 0; i < kNumTextureGroups; i++)
 		{
-			nDetails[i] = 3 - m_nSliderVal[i];
 			m_sCfg.nDetails[i] = nDetails[i];
 		}
-		m_sCfg.nSettings[kPerform_DetailLevel] = g_pPerformanceMgr->GetDetailLevel(nDetails);
 	}
-	else
-	{
-		for (int i = 0; i < 6; i++)
-		{
-			m_nSliderVal[i] = 3 - m_sCfg.nDetails[i];
-		}
-		CBaseScreen::UpdateData(bSaveAndValidate);
-	}
+}
 
-
+void CScreenPerformance::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
+{
+	if (!m_RetailHelp.Get(dwHelpId, buffer, bufLen))
+		CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
 }

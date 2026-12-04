@@ -10,12 +10,13 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "TronGameServerShell.h"
 #include "GameStartPoint.h"
 #include "TronPlayerObj.h"
 #include "CoreDump.h"
 #include "Body.h"
+#include "TestBotServer.h"
 
 // ----------------------------------------------------------------------- //
 //
@@ -50,6 +51,8 @@ CTronGameServerShell::~CTronGameServerShell()
 LTRESULT CTronGameServerShell::OnServerInitialized()
 {
 	LTRESULT res = CGameServerShell::OnServerInitialized();
+
+	g_pLTServer->CPrint( "Tron server: commit %s, save version %u", CTronVersionMgr::GetBuildCommit( ), m_VersionMgr.GetSaveVersion( ));
 	
 	m_LightCycleMgr.Init();
 
@@ -63,7 +66,7 @@ LTRESULT CTronGameServerShell::OnServerInitialized()
 //	PURPOSE:	Create the player object, and associated it with the client.
 //
 // ----------------------------------------------------------------------- //
-CPlayerObj* CTronGameServerShell::CreatePlayer(HCLIENT hClient)
+CPlayerObj* CTronGameServerShell::CreatePlayer(HCLIENT hClient, ModelId ePlayerModelId)
 {
 	ObjectCreateStruct theStruct;
 	INIT_OBJECTCREATESTRUCT(theStruct);
@@ -83,6 +86,7 @@ CPlayerObj* CTronGameServerShell::CreatePlayer(HCLIENT hClient)
 	CTronPlayerObj* pPlayer = NULL;
 	if (hClass)
 	{
+		theStruct.m_UserData = ePlayerModelId;
         pPlayer = (CTronPlayerObj*) g_pLTServer->CreateObject(hClass, &theStruct);
 	}
 
@@ -104,6 +108,10 @@ void CTronGameServerShell::OnMessage(HCLIENT hSender, ILTMessage_Read *pMsg)
 	switch (messageID)
 	{
 		case MID_COMPILE:	HandlePlayerCompile	(hSender, pMsg);	break;
+		case MID_SWAT_MELEE_ATTACK:	HandleSwatMeleeAttack	(hSender, pMsg);	break;
+		case MID_PLAYER_USE_ENERGY:	HandleUseEnergy	(hSender, pMsg);	break;
+		case MID_LIGHT_CYCLE_INFO:	m_LightCycleMgr.HandleClientMessage(hSender, pMsg);	break;
+		case MID_TESTBOT:	TestBotServer::OnMessage(hSender, pMsg);	break;
 		default: CGameServerShell::OnMessage(hSender,pMsg);
 	}
 }
@@ -135,6 +143,40 @@ void CTronGameServerShell::HandlePlayerCompile(HCLIENT hSender, ILTMessage_Read 
 	}
 }
 
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronGameServerShell::HandleSwatMeleeAttack
+//
+//	PURPOSE:	The swat block of the client hits
+//
+// ----------------------------------------------------------------------- //
+void CTronGameServerShell::HandleSwatMeleeAttack(HCLIENT hSender, ILTMessage_Read *pMsg)
+{
+	CTronPlayerObj* pPlayer = (CTronPlayerObj*)g_pLTServer->GetClientUserData(hSender);
+
+	if (pPlayer)
+	{
+		pPlayer->HandleSwatMeleeAttack(pMsg);
+	}
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CTronGameServerShell::HandleUseEnergy
+//
+//	PURPOSE:	A weapon of the client uses energy
+//
+// ----------------------------------------------------------------------- //
+void CTronGameServerShell::HandleUseEnergy(HCLIENT hSender, ILTMessage_Read *pMsg)
+{
+	CTronPlayerObj* pPlayer = (CTronPlayerObj*)g_pLTServer->GetClientUserData(hSender);
+
+	if (pPlayer)
+	{
+		pPlayer->UseEnergy(pMsg->Readfloat());
+	}
+}
+
 bool CTronGameServerShell::DropInventoryObject(Body* pBody)
 {
 	// Sanity check
@@ -162,7 +204,8 @@ bool CTronGameServerShell::DropInventoryObject(Body* pBody)
 		{
 			// Fill out the inventory
 			pObj->SetInventory(pBody->GetInventory());
-			pObj->Init(pBody->GetEnergy());
+			pObj->SetTronItems(pBody->GetTronItems());
+			pObj->Init(pBody->GetEnergy(), g_pModelButeMgr->GetModelHitpointsDropped(pBody->GetModelId()));
 			return true;
 		}
 		else

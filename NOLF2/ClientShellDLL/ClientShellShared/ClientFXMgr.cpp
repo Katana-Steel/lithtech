@@ -947,6 +947,11 @@ bool CClientFXMgr::UpdateAllActiveFX(LTBOOL bAppHasFocus)
 		//see if we are done with this effect
 		if( pInst->m_collActiveFX.GetSize() == 0 )
 		{				
+			static const bool s_bDebugClientFX = getenv("LT_DEBUG_CLIENTFX") != nullptr;
+			if( s_bDebugClientFX )
+			{
+				g_pLTClient->CPrint("LT_DEBUG_CLIENTFX end id=%u", pInst->m_dwID);
+			}
 			// Destroy the instance
 			g_pCLIENTFX_INSTANCE_Bank->Delete( pInst );
 			m_collActiveGroupFX.Remove(pInstNode);
@@ -1282,6 +1287,14 @@ CLIENTFX_INSTANCE* CClientFXMgr::CreateClientFX(const CLIENTFX_CREATESTRUCT &fxI
 		pNewInst->m_rRot = fxInit.m_rRot;
 	}
 	pNewInst->m_tmElapsed = 0.0f;
+
+	static const bool s_bDebugClientFX = getenv("LT_DEBUG_CLIENTFX") != nullptr;
+	if( s_bDebugClientFX )
+	{
+		g_pLTClient->CPrint("LT_DEBUG_CLIENTFX create %s id=%u loop=%d parent=%p pos=(%.0f %.0f %.0f) duration=%.2f",
+			fxInit.m_sName, pNewInst->m_dwID, (int)pNewInst->m_bLoop, (void*)fxInit.m_hParent,
+			VEC_EXPAND(pNewInst->m_vPos), pNewInst->m_fDuration);
+	}
 
 	//now go through and actually create all of our keys
 	for(uint32 nCurrKey = 0; nCurrKey < pRef->m_nNumKeys; nCurrKey++)

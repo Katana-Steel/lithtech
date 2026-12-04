@@ -41,6 +41,9 @@ protected:
 
     LTIntPt					m_BasePos;
 	CUIFormattedPolyString*	m_pText;
+#ifdef _TRONBUILD
+	TextColorRuns			m_ColorRuns;
+#endif
 
 	CUIRECT		m_DisplayRect;
 

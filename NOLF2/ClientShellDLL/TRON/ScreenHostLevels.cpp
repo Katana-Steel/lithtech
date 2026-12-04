@@ -8,14 +8,14 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenHostLevels.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "ClientRes.h"
 #include "VarTrack.h"
 #include "NetDefs.h"
-#include "profileMgr.h"
+#include "ProfileMgr.h"
 #include "ClientMultiplayerMgr.h"
 #include "WinUtil.h"
 
@@ -128,7 +128,7 @@ void CScreenHostLevels::Escape()
 
 
 
-uint32 CScreenHostLevels::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenHostLevels::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -229,7 +229,7 @@ void    CScreenHostLevels::OnFocus(LTBOOL bFocus)
 	if (bFocus)
 	{
 	
-		m_sCampaignFile = g_pProfileMgr->GetCurrentCampaignFile();
+		m_sCampaignFile = GetCampaignFile( g_pProfileMgr->GetCurrentProfile()->m_ServerGameOptions );
 		
 		if(!CWinUtil::FileExist( m_sCampaignFile.c_str() ) )
 		{

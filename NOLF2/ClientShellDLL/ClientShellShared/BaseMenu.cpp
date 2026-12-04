@@ -11,6 +11,7 @@
 
 #include "StdAfx.h"
 #include "BaseMenu.h"
+#include <algorithm>
 #include "InterfaceMgr.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -199,6 +200,17 @@ LTBOOL CBaseMenu::Init()
 	CUIFont* pFont = g_pInterfaceResMgr->GetFont(m_TitleFontFace);
 	if (!pFont) return LTFALSE;
 
+	m_Resume.Create(LoadTempString(IDS_RESUME),MC_CLOSE,0,pFont,m_TitleFontSize,this);
+	int nResumeY = 12;
+#ifdef _TRONBUILD
+	m_Resume.SetColors(m_SelectedColor,m_NonSelectedColor,m_DisabledColor);
+	// This menu bar has six tabs, and the retail bar had four. The wider bar reaches the
+	// Resume position, so Resume goes below the bar and the title goes below Resume.
+	m_Resume.SetScale(1.0f);
+	nResumeY = g_pLayoutMgr->GetPoint("Menu","BarSize").y + 4;
+	pos.y = std::max<int>(pos.y, nResumeY + m_Resume.GetBaseHeight() + 2);
+#endif
+
     if (!m_Title.Create("X", LTNULL, LTNULL, pFont, m_TitleFontSize, this))
 	{
         return LTFALSE;
@@ -220,10 +232,8 @@ LTBOOL CBaseMenu::Init()
 	m_List.UseArrows(nOffset ,1.0f,s_Up,s_UpH,s_Down,s_DownH);
 	CLTGUIWindow::AddControl(&m_List,pos);
 
-	m_Resume.Create(LoadTempString(IDS_RESUME),MC_CLOSE,0,pFont,m_TitleFontSize,this);
-
 	pos.x = s_Size.x - m_Indent.x - m_Resume.GetWidth();
-	pos.y = 12;
+	pos.y = nResumeY;
 	CLTGUIWindow::AddControl(&m_Resume,pos);
 
 	pos.x = s_Pos;
@@ -327,7 +337,7 @@ uint16 CBaseMenu::AddControl (const char *pString, uint32 commandID, LTBOOL bSta
 
 }
 
-uint32 CBaseMenu::OnCommand(uint32 nCommand, uint32 nParam1, uint32 nParam2)
+uint32 CBaseMenu::OnCommand(uint32 nCommand, uintptr_t nParam1, uint32 nParam2)
 {
 	switch (nCommand)
 	{

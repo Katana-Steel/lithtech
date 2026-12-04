@@ -226,6 +226,12 @@ LTBOOL CBaseScreen::Init(int nScreenID)
 	m_nAlignment = g_pLayoutMgr->GetScreenItemAlign((eScreenID)nScreenID);
 
 
+#ifdef _TRONBUILD
+	m_HelpRect = s_HelpRect;
+	if (g_pLayoutMgr->HasCustomValue((eScreenID)nScreenID, "HelpRect"))
+		m_HelpRect = g_pLayoutMgr->GetScreenCustomRect((eScreenID)nScreenID, "HelpRect");
+#endif
+
 	m_SelectedColor		= g_pLayoutMgr->GetScreenSelectedColor((eScreenID)nScreenID);
 	m_NonSelectedColor	= g_pLayoutMgr->GetScreenNonSelectedColor((eScreenID)nScreenID);
 	m_DisabledColor		= g_pLayoutMgr->GetScreenDisabledColor((eScreenID)nScreenID);
@@ -234,8 +240,8 @@ LTBOOL CBaseScreen::Init(int nScreenID)
 	{
 		
 		uint16 nWidth = (uint16)( (LTFLOAT)s_HelpWidth * g_pInterfaceResMgr->GetYRatio());
-		float helpX = (float)s_HelpRect.left * g_pInterfaceResMgr->GetXRatio();
-		float helpY = (float)s_HelpRect.top * g_pInterfaceResMgr->GetYRatio();
+		float helpX = (float)HelpRect().left * g_pInterfaceResMgr->GetXRatio();
+		float helpY = (float)HelpRect().top * g_pInterfaceResMgr->GetYRatio();
 		uint8 nFont = g_pLayoutMgr->GetHelpFont();
 		uint8 nSize = (uint8)((LTFLOAT)s_HelpSize * g_pInterfaceResMgr->GetYRatio());
 
@@ -1579,6 +1585,10 @@ void CBaseScreen::OnFocus(LTBOOL bFocus)
 
 		
 		ForceMouseUpdate();
+#ifdef _TRONBUILD
+		// The help text is shared by all screens. Place it in the HelpRect of this one.
+		m_dwCurrHelpID = 0;
+#endif
 		UpdateHelpText();
 		m_pScreenMgr->GetTransitionFXMgr()->EnterScreen(m_nScreenID);
 		CreateInterfaceSFX();
@@ -2069,8 +2079,8 @@ void CBaseScreen::UpdateHelpText()
 			{
 				s_pHelpStr->SetText(szHelpText);
 				uint16 nWidth = (uint16)( (LTFLOAT)s_HelpWidth * g_pInterfaceResMgr->GetYRatio());
-				float helpX = (float)s_HelpRect.left * g_pInterfaceResMgr->GetXRatio();
-				float helpY = (float)s_HelpRect.top * g_pInterfaceResMgr->GetYRatio();
+				float helpX = (float)HelpRect().left * g_pInterfaceResMgr->GetXRatio();
+				float helpY = (float)HelpRect().top * g_pInterfaceResMgr->GetYRatio();
 				uint8 nSize = (uint8)((LTFLOAT)s_HelpSize * g_pInterfaceResMgr->GetYRatio());
 
 				s_pHelpStr->SetPosition(helpX,helpY);
@@ -2105,8 +2115,8 @@ void CBaseScreen::ScreenDimsChanged()
 	if (s_pHelpStr)
 	{
 		uint16 nWidth = (uint16)( (LTFLOAT)s_HelpWidth * g_pInterfaceResMgr->GetYRatio());
-		float helpX = (float)s_HelpRect.left * g_pInterfaceResMgr->GetXRatio();
-		float helpY = (float)s_HelpRect.top * g_pInterfaceResMgr->GetYRatio();
+		float helpX = (float)HelpRect().left * g_pInterfaceResMgr->GetXRatio();
+		float helpY = (float)HelpRect().top * g_pInterfaceResMgr->GetYRatio();
 		uint8 nSize = (uint8)((LTFLOAT)s_HelpSize * g_pInterfaceResMgr->GetYRatio());
 
 		s_pHelpStr->SetPosition(helpX,helpY);

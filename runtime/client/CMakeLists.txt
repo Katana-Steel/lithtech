@@ -313,8 +313,8 @@ if (ENABLE_OPENAL)
 		${OPENAL_INCLUDEDIR}
 		${MPG123_INCLUDEDIR})
 	set(libs ${libs}
-		${OPENAL_LIBRARIES}
-		${MPG123_LIBRARIES})
+		${OPENAL_LINK_LIBRARIES}
+		${MPG123_LINK_LIBRARIES})
 endif (ENABLE_OPENAL)
 
 if(ENABLE_DIRECTX)	# FIXME: set to find DirectX path
@@ -375,15 +375,29 @@ endif(ENABLE_VULKAN)
 if(ENABLE_D3D)
 	include_directories(../render_a/src/sys/d3d)
 	set(libs ${libs} LIB_D3DRender)
-	if (ENABLE_DXVK)
+	if (APPLE)
+		set(libs ${libs} LIB_D3D9GLES)
+	elseif (ENABLE_DXVK)
 		set(libs ${libs} dxvk_d3d9)
 	endif()
 endif(ENABLE_D3D)
+
+if(LT_VIDEO_FFMPEG)
+	set(exec_src ${exec_src} ../kernel/src/sys/linux/ffmpegvideomgr.cpp)
+	set_source_files_properties(../kernel/src/sys/linux/ffmpegvideomgr.cpp ../kernel/src/sys/linux/videomgr.cpp
+		PROPERTIES COMPILE_DEFINITIONS LT_VIDEO_FFMPEG COMPILE_OPTIONS "-Werror")
+	include_directories(SYSTEM ${FFMPEG_BINK_INCLUDE_DIR})
+	set(libs ${libs} ${FFMPEG_BINK_LIBRARIES})
+endif()
 
 add_executable(${PROJECT_NAME} ${exec_src})
 set_target_properties(${PROJECT_NAME}
 	PROPERTIES OUTPUT_NAME Lithtech)
 target_link_libraries(${PROJECT_NAME} ${libs})
+if(APPLE)
+	# libEGL.dylib and libGLESv2.dylib (ANGLE) sit next to the executable.
+	set_target_properties(${PROJECT_NAME} PROPERTIES BUILD_RPATH "@executable_path")
+endif()
 
 if(LINUX)
     set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS "-g -fpermissive")

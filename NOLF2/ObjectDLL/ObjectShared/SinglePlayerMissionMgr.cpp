@@ -47,9 +47,14 @@ bool CSinglePlayerMissionMgr::StartGame( ILTMessage_Read& msg )
 
 bool CSinglePlayerMissionMgr::EndGame( )
 {
+#ifndef _TRONBUILD
 	// Call base.
 	if( !CServerMissionMgr::EndGame( ))
 		return false;
+#else
+	// Retail Tron does not call the base here. The last world (fin) has no WorldProperties,
+	// so the base call fails, and the game never ends after the credits.
+#endif
 
 	// Tell the players to prepare to exit a level.
 	CPlayerObj::PlayerObjList::const_iterator iter = CPlayerObj::GetPlayerObjList( ).begin( );

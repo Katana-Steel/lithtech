@@ -29,8 +29,9 @@ inline void ParserError(const char* szFormat, ...)
 	static char szBuffer[1024];
 	va_list val;
 	va_start(val, szFormat);
-	vsprintf(szBuffer, szFormat, val);
+	vsnprintf(szBuffer, sizeof(szBuffer), szFormat, val);
 	va_end(val);
+	g_pLTServer->CPrint("Animation file error: %s", szBuffer);
 	yyanimationerror(szBuffer);
 }
 
@@ -294,9 +295,11 @@ void CAnimationParser::AddPropertyToCurrentTransitionInitialSet(const std::strin
 		return;
 	}
 
-	EnumAnimProp eProp;
-	EnumAnimPropGroup eGroup;
+	EnumAnimProp eProp = kAP_Invalid;
+	EnumAnimPropGroup eGroup = kAPG_Invalid;
 	GetPropertyAndGroupEnums(sProperty, &eGroup, &eProp);
+	if ( eGroup == kAPG_Invalid )
+		return;
 	m_pTransitionCurrent->eAnimPropInitialSet[eGroup] = eProp;
 }
 
@@ -308,9 +311,11 @@ void CAnimationParser::AddPropertyToCurrentTransitionAddSet(const std::string& s
 		return;
 	}
 
-	EnumAnimProp eProp;
-	EnumAnimPropGroup eGroup;
+	EnumAnimProp eProp = kAP_Invalid;
+	EnumAnimPropGroup eGroup = kAPG_Invalid;
 	GetPropertyAndGroupEnums(sProperty, &eGroup, &eProp);
+	if ( eGroup == kAPG_Invalid )
+		return;
 	m_pTransitionCurrent->eAnimPropAddSet[eGroup] = eProp;
 }
 
@@ -322,9 +327,11 @@ void CAnimationParser::AddPropertyToCurrentTransitionRemoveSet(const std::string
 		return;
 	}
 
-	EnumAnimProp eProp;
-	EnumAnimPropGroup eGroup;
+	EnumAnimProp eProp = kAP_Invalid;
+	EnumAnimPropGroup eGroup = kAPG_Invalid;
 	GetPropertyAndGroupEnums(sProperty, &eGroup, &eProp);
+	if ( eGroup == kAPG_Invalid )
+		return;
 	m_pTransitionCurrent->eAnimPropRemoveSet[eGroup] = eProp;
 }
 
@@ -336,9 +343,11 @@ void CAnimationParser::AddPropertyToCurrentTransitionConstantSet(const std::stri
 		return;
 	}
 
-	EnumAnimProp eProp;
-	EnumAnimPropGroup eGroup;
+	EnumAnimProp eProp = kAP_Invalid;
+	EnumAnimPropGroup eGroup = kAPG_Invalid;
 	GetPropertyAndGroupEnums(sProperty, &eGroup, &eProp);
+	if ( eGroup == kAPG_Invalid )
+		return;
 	m_pTransitionCurrent->eAnimPropConstantSet[eGroup] = eProp;
 }
 
@@ -350,9 +359,11 @@ void CAnimationParser::AddPropertyToCurrentTransitionNotSet(const std::string& s
 		return;
 	}
 
-	EnumAnimProp eProp;
-	EnumAnimPropGroup eGroup;
+	EnumAnimProp eProp = kAP_Invalid;
+	EnumAnimPropGroup eGroup = kAPG_Invalid;
 	GetPropertyAndGroupEnums(sProperty, &eGroup, &eProp);
+	if ( eGroup == kAPG_Invalid )
+		return;
 	m_pTransitionCurrent->eAnimPropNotSet[eGroup] = eProp;
 }
 

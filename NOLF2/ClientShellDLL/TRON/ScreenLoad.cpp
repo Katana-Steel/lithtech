@@ -9,7 +9,7 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "MissionButeMgr.h"
@@ -78,7 +78,7 @@ void CScreenLoad::OnFocus(LTBOOL bFocus)
 	CBaseScreen::OnFocus(bFocus);
 }
 
-uint32 CScreenLoad::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenLoad::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	if (dwCommand >= CMD_CUSTOM && dwCommand <= CMD_CUSTOM+1+kMaxSave)
 	{
@@ -268,7 +268,7 @@ void CScreenLoad::ParseSaveString(char const* pszWorldName, char const* pszTitle
 LTBOOL CScreenLoad::HandleKeyDown(int key, int rep)
 {
 
-	if (key == VK_F9)
+	if (key == SDLK_F9)
 	{
 		SendCommand(CMD_CUSTOM,0,0);
         return LTTRUE;

@@ -18,6 +18,9 @@
 #define __IHITBOXUSER_H__
 
 #include "GameBase.h"
+#ifdef _TRONBUILD
+#include <vector>
+#endif
 
 class CAttachments;
 class CAnimator;
@@ -43,6 +46,12 @@ struct IHitBoxUser
 		virtual float GetNodeRadius( ModelSkeleton, ModelNode ) = 0;
 		virtual void UpdateClientHitBox() = 0;
 		virtual CAnimator*	GetAnimator() { return LTNULL; }
+
+#ifdef _TRONBUILD
+		// Retail Tron: the users that cover this one. Their nodes can take a shot at the hit box of this user.
+		virtual void GetOccluders( std::vector<IHitBoxUser*>& /*aOccluders*/ ) {}
+		virtual HOBJECT GetHitBoxObject() const { return LTNULL; }
+#endif
 };
 
 #endif // __IHITBOXUSER_H__

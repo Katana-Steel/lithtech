@@ -144,6 +144,16 @@ bool CScanner::DefaultFilterFn(HOBJECT hObj, void *pUserData)
         return false;
 	}
 
+#ifdef _TRONBUILD
+	// Retail 0x100ec668: a projectile does not block the sight of a scanner.
+	static HCLASS hProjectile = g_pLTServer->GetClass("CProjectile");
+
+	if (g_pLTServer->IsKindOf(g_pLTServer->GetObjectClass(hObj), hProjectile))
+	{
+		return false;
+	}
+#endif
+
 	return LiquidFilterFn(hObj, pUserData);
 }
 
@@ -163,6 +173,16 @@ bool CScanner::BodyFilterFn(HOBJECT hObj, void *pUserData)
 	{
         return false;
 	}
+
+#ifdef _TRONBUILD
+	// Retail 0x100ec76c: a projectile does not block the sight of a scanner.
+	static HCLASS hProjectile = g_pLTServer->GetClass("CProjectile");
+
+	if (g_pLTServer->IsKindOf(g_pLTServer->GetObjectClass(hObj), hProjectile))
+	{
+		return false;
+	}
+#endif
 
 	return LiquidFilterFn(hObj, pUserData);
 }
@@ -263,6 +283,13 @@ CScanner::CScanner() : Prop()
 
 CScanner::~CScanner()
 {
+#ifdef _TRONBUILD
+	// A "remove" message deletes the object without a death: leave the sensing list here.
+	if (g_pLTServer && g_pAIStimulusMgr && m_bSensing)
+	{
+		EnableSensing(LTFALSE);
+	}
+#endif
 	FREE_HSTRING(m_hstrDestroyedFilename);
 	FREE_HSTRING(m_hstrDestroyedSkin);
 	FREE_HSTRING(m_hstrSpotCommand);

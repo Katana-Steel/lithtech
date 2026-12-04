@@ -22,6 +22,7 @@
 
 // forward define to reduce header dependancies
 struct WeaponFireInfo;
+struct DISCCLASSDATA;
 
 
 ///
@@ -46,10 +47,32 @@ protected:
 	virtual void		HandleOwnerDeath();
 
 	virtual void RemoveObject();
+#ifdef _TRONBUILD
+	virtual void HandleTouchSky( HOBJECT hObj );
+	void         CatchDisc( char const *pszReason );
+	virtual void AddImpact( HOBJECT hObj, const LTVector &vFirePos, const LTVector &vImpactPos,
+	                        const LTVector &vNormal, SurfaceType eSurfaceType = ST_UNKNOWN,
+	                        IMPACT_TYPE eImpactType = IMPACT_TYPE_IMPACT, bool bDeflected = false );
+	void         RestartClientFX();
+	void         TestReturnPath();
+	void         StopBlockable();
+	virtual void Save( ILTMessage_Write *pMsg, uint32 dwSaveFlags );
+	virtual void Load( ILTMessage_Read *pMsg, uint32 dwLoadFlags );
+	void         SendBlockedMessage( HOBJECT hBlocker, IMPACT_TYPE eImpactType );
+	void         RegisterBlockStimuli( HOBJECT hBlocker, LTVector const &vPos );
+	void         DestroyInFlight();
+	// Retail 0x1003bf41..0x1003c14f: the turn step and the new direction of a steered disc.
+	void         SteerToward( LTVector const &vDiscPos, LTVector const &vDiscDir, LTVector const &vDesiredDir );
+	bool         ApplyMagneticPull( LTVector &vDir ) const;
+#endif
 
 	virtual bool        UpdateDisc();
 
 	virtual void        Detonate( HOBJECT );
+	virtual bool        CanCollide( HOBJECT hObj );
+	virtual void        ProcessCollisions();
+	virtual bool        HandleCollision( CollisionRecord const& rec );
+	bool                DeadlyHit( HOBJECT hObj );
 
 	LTVector			GetReturnToPosition(const LTVector& vOffset);
 
@@ -62,12 +85,14 @@ protected:
 	bool				IsDiscReturning();
 
 	// code to handle state changing information on ReturnMode
-	virtual void        EnterReturnMode( bool bImpact );
+	virtual void        EnterReturnMode( HOBJECT hObj );
 
 	// handles everything necessary to send request to the owner
 	// to stop or start sending projectile messages
 	void                RequestStartSendingMessages();
 	void                RequestStopSendingMessages();
+
+	void                SendReturnedMessages();
 
 	// current state...what is the disc doing?
 	// NOTE: these are enumerated states, the enumerations
@@ -136,6 +161,43 @@ protected:
 
 	// time at which the deflection started
 	int                 m_nDeflectServerTimeStart;
+
+#ifdef _TRONBUILD
+	// Retail deflection after a blocked hit (a normal block, or a deadly block with Shield_prism).
+	enum EDiscBlock
+	{
+		kDiscBlock_None,
+		kDiscBlock_Blocked,
+		kDiscBlock_Deadly,
+	};
+
+	EDiscBlock          GetBlockType( HOBJECT hObj, float &fDamage, float &fVelocity, LTVector &vDir ) const;
+	DISCCLASSDATA*      GetDiscClassData() const;
+	void                EnterDeflectMode( HOBJECT hBlocker );
+	void                EnterDeadlyDeflectMode( HOBJECT hBlocker, float fDamage, float fVelocity, LTVector const &vDir );
+	void                SmiteObject( HOBJECT hObj );
+
+	float               m_fDeflectStartTime;
+	float               m_fDeflectTotalTime;
+	LTObjRef            m_hDeflector;
+	float               m_fDeadlyDamage;
+	bool                m_bDeadlyDeflect;
+	int                 m_nDeflectUpdateNum;
+	// Retail auto aim of a player disc (0x1003a500) and homing flight (0x1003bab8).
+	bool                IsAutoAimTarget( HOBJECT hObj ) const;
+	void                UpdateAutoAimTarget();
+	LTVector            GetHomingControlPosition() const;
+	LTVector            GetHomingTargetPosition() const;
+	bool                UpdateHoming();
+	bool                m_bAutoAim;
+	bool                m_bNearTarget;
+	LTVector            m_vNearTargetDirection;
+	float               m_fCosTargetAngleTrack;
+	// Retail +0x989: during the return, the disc hits the objects on its path.
+	bool                m_bTestReturnPath;
+	// Retail +0xa14: the disc position at the end of the last return update.
+	LTVector            m_vLastReturnPos;
+#endif
 };
 
 

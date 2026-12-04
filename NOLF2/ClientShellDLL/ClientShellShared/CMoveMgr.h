@@ -58,6 +58,11 @@ class CMoveMgr
 
 	void		SetGravity(LTFLOAT fGravity) { m_fGravity = fGravity; }
 
+#ifdef _TRONBUILD
+	// pDims replaces the animation dims of the mover. NULL gives the animation dims back.
+	void		SetDimsOverride(const LTVector* pDims);
+#endif
+
     LTFLOAT     GetMovementPercent() const;
     LTFLOAT     GetVelMagnitude();
 
@@ -197,6 +202,11 @@ class CMoveMgr
 
 
     LTVector	m_vWantedDims;
+#ifdef _TRONBUILD
+	LTVector	m_vAnimDims;
+	LTVector	m_vDimsOverride;
+	bool		m_bDimsOverride;
+#endif
 
 	// Movement state.
     uint32      m_dwControlFlags;

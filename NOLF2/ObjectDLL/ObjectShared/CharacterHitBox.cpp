@@ -20,7 +20,14 @@
 #include "MsgIDs.h"
 #include "ObjectMsgs.h"
 #include "Attachments.h"
+#ifdef _TRONBUILD
+#include "PowerArmor.h"
+#endif
 #include "GameServerShell.h"
+#ifdef _TRONBUILD
+#include <algorithm>
+#include <cfloat>
+#endif
 
 LINKFROM_MODULE( CharacterHitBox );
 
@@ -66,6 +73,9 @@ CCharacterHitBox::CCharacterHitBox() : GameBase(OT_NORMAL)
 	m_bAnimControlsDims = false;
 	m_bAnimControlsOffset = false;
 	m_hControllingAnim = INVALID_ANI;
+#ifdef _TRONBUILD
+	m_pImpactUser = NULL;
+#endif
 
     m_NodeRadiusList.Init(LTTRUE);
 }
@@ -101,6 +111,9 @@ LTBOOL CCharacterHitBox::Init(HOBJECT hModel, IHitBoxUser* pUser)
 
 	m_hModel = hModel;
 	m_pHitBoxUser = pUser;
+#ifdef _TRONBUILD
+	InitOBBs();
+#endif
 
 	// Set my flags...
 
@@ -179,6 +192,17 @@ uint32 CCharacterHitBox::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT 
 			Load((ILTMessage_Read*)pData);
 		}
 		break;
+
+#ifdef _TRONBUILD
+		case MID_ALLOBJECTSCREATED:
+		{
+			if( m_hModel )
+			{
+				InitOBBs();
+			}
+		}
+		break;
+#endif
 
 		default : break;
 	}
@@ -281,6 +305,9 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo& iInfo, 
 		bHitSomething = LTTRUE;
 		iInfo.m_hObject = m_hModel;
 		eModelNode = (ModelNode)0;
+#ifdef _TRONBUILD
+		m_pImpactUser = m_pHitBoxUser;
+#endif
 	}
 	else
 	{
@@ -297,14 +324,24 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo& iInfo, 
 
 		if (eModelNode != eModelNodeInvalid)
 		{
-			m_pHitBoxUser->SetModelNodeLastHit(eModelNode);
+#ifdef _TRONBUILD
+			IHitBoxUser* pHitUser = m_pImpactUser ? m_pImpactUser : m_pHitBoxUser;
+#else
+			IHitBoxUser* pHitUser = m_pHitBoxUser;
+#endif
+			pHitUser->SetModelNodeLastHit(eModelNode);
 
 			// Don't adjust damage on players (unless it is
 			// multiplayer?)...
 
+#ifdef _TRONBUILD
+			// Retail 0x101391ee: the node damage factor is for an AI in a single player game only.
+			if( IsCharacter( iInfo.m_hObject ) && !IsMultiplayerGame() && !IsPlayer( iInfo.m_hObject ))
+#else
 			if( IsCharacter( iInfo.m_hObject ))
+#endif
 			{
-				pProj->AdjustDamage( m_pHitBoxUser->ComputeDamageModifier( eModelNode ));
+				pProj->AdjustDamage( pHitUser->ComputeDamageModifier( eModelNode ));
 			}
 		}
 	}
@@ -400,6 +437,213 @@ ModelNode CCharacterHitBox::FindHitNode( LTVector const& vDir, LTVector const& v
 	return eModelNode;
 }
 
+#ifdef _TRONBUILD
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CCharacterHitBox::FindNearestNode()
+//
+//	PURPOSE:	Retail Tron (0x10137810): the node sphere that the ray
+//				enters first. fEntry is the distance along the ray.
+//
+// ----------------------------------------------------------------------- //
+
+ModelNode CCharacterHitBox::FindNearestNode( LTVector const& vDir, LTVector const& vFrom, LTFLOAT& fEntry )
+{
+	ModelNode eModelNode = eModelNodeInvalid;
+	ModelSkeleton eModelSkeleton = m_pHitBoxUser->GetModelSkeleton();
+
+	int cNodes = g_pModelButeMgr->GetSkeletonNumNodes(eModelSkeleton);
+	for (int iNode = 0; iNode < cNodes; iNode++)
+	{
+		ModelNode eCurrentNode = (ModelNode)iNode;
+		LTFLOAT fNodeRadius = GetNodeRadius(eModelSkeleton, eCurrentNode);
+		const char* szNodeName = g_pModelButeMgr->GetSkeletonNodeName(eModelSkeleton, eCurrentNode);
+		LTransform transform;
+		if( fNodeRadius <= 0.0f || !szNodeName || !GetNodeTransform( szNodeName, transform ) )
+		{
+			continue;
+		}
+
+		const LTVector vRelativeNodePos = transform.m_Pos - vFrom;
+		const LTFLOAT fRayDist = vDir.Dot( vRelativeNodePos );
+		const LTFLOAT fOutside = vRelativeNodePos.MagSqr() - fNodeRadius*fNodeRadius;
+		const LTFLOAT fDiscriminant = fRayDist*fRayDist - fOutside;
+		if( ( fOutside > 0.0f && fRayDist < 0.0f ) || fDiscriminant < 0.0f )
+		{
+			continue;
+		}
+
+		const LTFLOAT fNodeEntry = ( fOutside > 0.0f ) ? fRayDist - (LTFLOAT)sqrt( fDiscriminant ) : 0.0f;
+		if( eModelNode == eModelNodeInvalid || fNodeEntry < fEntry )
+		{
+			eModelNode = eCurrentNode;
+			fEntry = fNodeEntry;
+		}
+	}
+	return eModelNode;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CCharacterHitBox::InitOBBs()
+//
+//	PURPOSE:	Retail Tron (0x101381a0): copy the collision boxes of the
+//				model and find the skeleton node of each box.
+//
+// ----------------------------------------------------------------------- //
+
+void CCharacterHitBox::InitOBBs()
+{
+	m_aOBBs.clear();
+	m_aOBBNodes.clear();
+
+	uint32 nNumOBBs = 0;
+	if( !m_hModel || !m_pHitBoxUser || g_pModelLT->GetNumModelOBBs( m_hModel, nNumOBBs ) != LT_OK || nNumOBBs == 0 )
+	{
+		return;
+	}
+
+	m_aOBBs.resize( nNumOBBs );
+	if( g_pModelLT->GetModelOBBCopy( m_hModel, &m_aOBBs[0] ) != LT_OK )
+	{
+		g_pLTServer->CPrint( "CCharacterHitBox: cannot copy the %u collision boxes of %s. The hit test uses the nodes.", nNumOBBs, GetObjectName( m_hModel ) );
+		m_aOBBs.clear();
+		return;
+	}
+
+	ModelSkeleton eModelSkeleton = m_pHitBoxUser->GetModelSkeleton();
+	m_aOBBNodes.resize( nNumOBBs, eModelNodeInvalid );
+	for( uint32 iOBB = 0; iOBB < nNumOBBs; ++iOBB )
+	{
+		char szNodeName[256];
+		if( g_pModelLT->GetNodeName( m_hModel, (HMODELNODE)m_aOBBs[iOBB].m_iNode, szNodeName, sizeof( szNodeName ) ) == LT_OK )
+		{
+			m_aOBBNodes[iOBB] = g_pModelButeMgr->GetSkeletonNode( eModelSkeleton, szNodeName );
+		}
+	}
+}
+
+// Retail Tron (0x101378f0): the distance along vDir where the ray enters the box.
+static bool RayEntersOBB( ModelOBB const& obb, LTVector const& vFrom, LTVector const& vDir, LTFLOAT& fEntry )
+{
+	const LTVector vToBox = obb.m_Pos - vFrom;
+	LTFLOAT fNear = -FLT_MAX;
+	LTFLOAT fFar = FLT_MAX;
+	for( int iAxis = 0; iAxis < 3; ++iAxis )
+	{
+		const LTVector& vAxis = obb.m_Basis[iAxis];
+		const LTFLOAT fHalfSize = obb.m_Size[iAxis] * 0.5f;
+		const LTFLOAT fCenter = vAxis.Dot( vToBox );
+		const LTFLOAT fSpeed = vAxis.Dot( vDir );
+		if( (LTFLOAT)fabs( fSpeed ) > 1.0e-6f )
+		{
+			LTFLOAT fIn = ( fCenter - fHalfSize ) / fSpeed;
+			LTFLOAT fOut = ( fCenter + fHalfSize ) / fSpeed;
+			if( fIn > fOut )
+			{
+				std::swap( fIn, fOut );
+			}
+			fNear = LTMAX( fNear, fIn );
+			fFar = LTMIN( fFar, fOut );
+			if( fNear > fFar || fFar < 0.0f )
+			{
+				return false;
+			}
+		}
+		else if( -fCenter - fHalfSize > 0.0f || -fCenter + fHalfSize < 0.0f )
+		{
+			return false;
+		}
+	}
+
+	fEntry = ( fNear > 0.0f ) ? fNear : fFar;
+	return true;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CCharacterHitBox::FindOBBHitNode()
+//
+//	PURPOSE:	Retail Tron (0x10138bc0): the node of the nearest collision
+//				box on the ray. A box without a skeleton node takes no hit.
+//
+// ----------------------------------------------------------------------- //
+
+ModelNode CCharacterHitBox::FindOBBHitNode( LTVector const& vDir, LTVector const& vFrom )
+{
+	g_pModelLT->UpdateModelOBB( m_hModel, &m_aOBBs[0] );
+
+	ModelNode eModelNode = eModelNodeInvalid;
+	LTFLOAT fNearest = FLT_MAX;
+	for( size_t iOBB = 0; iOBB < m_aOBBs.size(); ++iOBB )
+	{
+		LTFLOAT fEntry = 0.0f;
+		if( m_aOBBNodes[iOBB] == eModelNodeInvalid || !RayEntersOBB( m_aOBBs[iOBB], vFrom, vDir, fEntry ) || fEntry > fNearest )
+		{
+			continue;
+		}
+		eModelNode = m_aOBBNodes[iOBB];
+		fNearest = fEntry;
+	}
+
+	return eModelNode;
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CCharacterHitBox::FindOccludedHitNode()
+//
+//	PURPOSE:	Retail Tron (0x101389a0): if the user has occluders, the node
+//				of the user or of an occluder that the ray enters first takes
+//				the hit. The result goes to m_pImpactUser and m_hImpactObject.
+//
+// ----------------------------------------------------------------------- //
+
+ModelNode CCharacterHitBox::FindOccludedHitNode( LTVector const& vDir, LTVector const& vFrom )
+{
+	m_pImpactUser = m_pHitBoxUser;
+	m_hImpactObject = m_hModel;
+
+	if( !m_aOBBs.empty() )
+	{
+		return FindOBBHitNode( vDir, vFrom );
+	}
+
+	std::vector<IHitBoxUser*> aOccluders;
+	m_pHitBoxUser->GetOccluders( aOccluders );
+	if( aOccluders.empty() )
+	{
+		return FindHitNode( vDir, vFrom );
+	}
+
+	LTFLOAT fEntry = 0.0f;
+	ModelNode eModelNode = FindNearestNode( vDir, vFrom, fEntry );
+
+	for( std::vector<IHitBoxUser*>::iterator it = aOccluders.begin(); it != aOccluders.end(); ++it )
+	{
+		IHitBoxUser* pOccluder = *it;
+		HOBJECT hOccluderHitBox = pOccluder ? pOccluder->GetHitBoxObject() : LTNULL;
+		CCharacterHitBox* pHitBox = hOccluderHitBox ? dynamic_cast<CCharacterHitBox*>( g_pLTServer->HandleToObject( hOccluderHitBox ) ) : LTNULL;
+		if( !pHitBox )
+		{
+			continue;
+		}
+
+		LTFLOAT fOccluderEntry = 0.0f;
+		ModelNode eOccluderNode = pHitBox->FindNearestNode( vDir, vFrom, fOccluderEntry );
+		if( eOccluderNode != eModelNodeInvalid && ( eModelNode == eModelNodeInvalid || fOccluderEntry < fEntry ) )
+		{
+			eModelNode = eOccluderNode;
+			fEntry = fOccluderEntry;
+			m_pImpactUser = pOccluder;
+			m_hImpactObject = pHitBox->GetModelObject();
+		}
+	}
+
+	return eModelNode;
+}
+#endif
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CCharacterHitBox::HandleVectorImpact()
@@ -413,13 +657,21 @@ ModelNode CCharacterHitBox::FindHitNode( LTVector const& vDir, LTVector const& v
 LTBOOL CCharacterHitBox::HandleVectorImpact(CProjectile* pProj, IntersectInfo& iInfo, LTVector& vDir, LTVector& vFrom, ModelNode& eModelNode)
 {
 	// See if we hit any nodes.
+#ifdef _TRONBUILD
+	eModelNode = FindOccludedHitNode( vDir, iInfo.m_Point );
+	IHitBoxUser* pHitUser = m_pImpactUser;
+	HOBJECT hHitObject = m_hImpactObject;
+#else
 	eModelNode = FindHitNode( vDir, iInfo.m_Point );
+	IHitBoxUser* pHitUser = m_pHitBoxUser;
+	HOBJECT hHitObject = m_hModel;
+#endif
 
 	// Did we hit something?
 
 	if (eModelNode != eModelNodeInvalid)
 	{
-		ModelSkeleton eModelSkeleton = m_pHitBoxUser->GetModelSkeleton();
+		ModelSkeleton eModelSkeleton = pHitUser->GetModelSkeleton();
 		if ( g_HitDebugTrack.GetFloat(0.0f) == 1.0f )
 		{
             g_pLTServer->CPrint("...........using ''%s''", g_pModelButeMgr->GetSkeletonNodeName(eModelSkeleton, eModelNode));
@@ -427,13 +679,13 @@ LTBOOL CCharacterHitBox::HandleVectorImpact(CProjectile* pProj, IntersectInfo& i
 
 		// Set the hit object as us ... attachments may change this
 
-		iInfo.m_hObject = m_hModel;
+		iInfo.m_hObject = hHitObject;
 
 		// Let the character/body prop's attachments handle the impact...
 
-		if (m_pHitBoxUser->GetAttachments())
+		if (pHitUser->GetAttachments())
 		{
-			m_pHitBoxUser->GetAttachments()->HandleProjectileImpact(pProj, iInfo, vDir, vFrom, eModelSkeleton, eModelNode);
+			pHitUser->GetAttachments()->HandleProjectileImpact(pProj, iInfo, vDir, vFrom, eModelSkeleton, eModelNode);
 		}
 
         return LTTRUE;
@@ -500,13 +752,23 @@ LTBOOL CCharacterHitBox::DidProjectileImpact(CProjectile* pProjectile)
 
 	// AI can always hit the player in singleplayer.  You don't
 	// need hit detection.
+#ifdef _TRONBUILD
+	m_hImpactObject = m_hModel;
+	m_pImpactUser = m_pHitBoxUser;
+#endif
 	if (!IsMultiplayerGame() && IsPlayer(m_hModel))
 	{
 		return LTTRUE;
 	}
 
 	// See if we hit a node.
+#ifdef _TRONBUILD
+	ModelNode eModelNode = FindOccludedHitNode( pProjectile->GetFireDir(), pProjectile->GetFirePos() );
+	IHitBoxUser* pHitUser = m_pImpactUser;
+#else
 	ModelNode eModelNode = FindHitNode( pProjectile->GetFireDir(), pProjectile->GetFirePos() );
+	IHitBoxUser* pHitUser = m_pHitBoxUser;
+#endif
 
 	// Did we hit something?
 
@@ -514,15 +776,23 @@ LTBOOL CCharacterHitBox::DidProjectileImpact(CProjectile* pProjectile)
 	{
 		if ( g_HitDebugTrack.GetFloat(0.0f) == 1.0f )
 		{
-            g_pLTServer->CPrint("...........using ''%s''", g_pModelButeMgr->GetSkeletonNodeName(m_pHitBoxUser->GetModelSkeleton(), eModelNode));
+            g_pLTServer->CPrint("...........using ''%s''", g_pModelButeMgr->GetSkeletonNodeName(pHitUser->GetModelSkeleton(), eModelNode));
 		}
 
 		// Set our last hit node
 
-		m_pHitBoxUser->SetModelNodeLastHit(eModelNode);
+		pHitUser->SetModelNodeLastHit(eModelNode);
+
+#ifdef _TRONBUILD
+		if ( pHitUser->GetAttachments() )
+		{
+			PowerArmor::HandleProjectileImpact( pProjectile, pHitUser->GetAttachments(), m_hImpactObject,
+				pHitUser->GetModelSkeleton(), eModelNode );
+		}
+#endif
 
 		// Adjust damage
-		pProjectile->AdjustDamage( m_pHitBoxUser->ComputeDamageModifier(eModelNode) );
+		pProjectile->AdjustDamage( pHitUser->ComputeDamageModifier(eModelNode) );
 
         return LTTRUE;
 	}
@@ -788,9 +1058,15 @@ LTBOOL CCharacterHitBox::GetNodeTransform( const char* const pszNodeName, LTrans
 			return LTFALSE;
 		}
 
+#ifdef _TRONBUILD
+		// Retail Tron (0x10137bf0) takes the node of the attached model, not a socket of the parent.
+		HMODELNODE hSocket;
+		ltResult = g_pModelLT->GetNode(hChild, const_cast<char*>(pszNodeName), hSocket);
+#else
 		// Get the Parents socket where this attachment is attached.
 		HMODELSOCKET hSocket;
 		ltResult = g_pModelLT->GetSocket(hParent, const_cast<char*>(pszNodeName), hSocket);
+#endif
 //		UBER_ASSERT1( ltResult == LT_OK, "Unable to find Socket %s", pszNodeName );
 		if ( ltResult != LT_OK )
 		{

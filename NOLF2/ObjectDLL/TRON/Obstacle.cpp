@@ -11,7 +11,7 @@
 ****************************************************************************/
 
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "Obstacle.h"
 #include "PSets.h"
 #include "PlayerObj.h"
