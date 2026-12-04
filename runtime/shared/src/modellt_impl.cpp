@@ -205,6 +205,28 @@ LTRESULT ILTModel::GetSocket(HOBJECT hObj, const char *pSocketName, HMODELSOCKET
 }
 
 
+LTRESULT ILTModel::GetSocketNode(HOBJECT hObj, HMODELSOCKET hSocket, HMODELNODE &hNode)
+{
+    hNode = INVALID_MODEL_NODE;
+
+    CHECK_PARAMS(hObj && hObj->m_ObjectType == OT_MODEL, ILTModel::GetSocketNode);
+
+    Model *pModel = ((ModelInstance*)hObj)->GetModelDB();
+    if (!pModel)
+    {
+        RETURN_ERROR(1, ILTModel::GetSocketNode, LT_NOTINITIALIZED);
+    }
+
+    if (hSocket >= pModel->NumSockets())
+    {
+        RETURN_ERROR(1, ILTModel::GetSocketNode, LT_NOTFOUND);
+    }
+
+    hNode = pModel->GetSocket(hSocket)->m_iNode;
+    return LT_OK;
+}
+
+
 LTRESULT ILTModel::GetNode(HOBJECT hObj, const char *pNodeName, HMODELNODE &hNode)
 {
     ModelInstance *pInst;
