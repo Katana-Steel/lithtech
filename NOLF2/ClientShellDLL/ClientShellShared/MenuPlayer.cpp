@@ -80,6 +80,31 @@ LTBOOL CMenuPlayer::Init()
 
 	int nNameWidth = g_pLayoutMgr->GetMenuCustomInt(m_MenuID,"NameWidth");
 	int nLevelWidth = g_pLayoutMgr->GetMenuCustomInt(m_MenuID,"LevelWidth");
+#ifdef _TRONBUILD
+	{
+		// Retail Tron has no text for these labels, so the retail NameWidth does not fit them.
+		// AddColumn takes half the font size from each column width.
+		int nLabelWidth = 0;
+		const int aLabels[] = { IDS_RANK, IDS_SCORE, IDS_SKILL_PTS };
+		CUIFont* pFont = g_pInterfaceResMgr->GetFont(m_FontFace);
+		CUIFormattedPolyString* pStr = pFont ? g_pFontManager->CreateFormattedPolyString(pFont, " ", 0.0f, 0.0f) : LTNULL;
+		if (pStr)
+		{
+			pStr->SetCharScreenHeight(m_FontSize);
+			for (int nLabel : aLabels)
+			{
+				pStr->SetText(LoadTempString(nLabel));
+				nLabelWidth = std::max(nLabelWidth, (int)pStr->GetWidth() + m_FontSize / 2 + 2);
+			}
+			g_pFontManager->DestroyPolyString(pStr);
+		}
+		if (nLabelWidth > nNameWidth)
+		{
+			g_pLTClient->CPrint("CMenuPlayer: NameWidth %d is too narrow for the labels, using %d", nNameWidth, nLabelWidth);
+			nNameWidth = nLabelWidth;
+		}
+	}
+#endif
 	int nUpgradeWidth = s_Size.x - ( (m_Indent.x * 2) + nNameWidth + nLevelWidth);
 
 
@@ -171,9 +196,16 @@ LTBOOL CMenuPlayer::Init()
 	g_pInterfaceMgr->GetMenuMgr()->RegisterCommand(COMMAND_ID_STATUS,MENU_ID_PLAYER);
 
 	//Rank control
+#ifdef _TRONBUILD
+	// Retail SKILLS.TXT names rank strings 2800-2802, but the retail CRES.DLL
+	// has no strings with these IDs. Hide the row.
+	m_pRank = LTNULL;
+	g_pLTClient->CPrint("CMenuPlayer: the retail data has no rank strings, the Rank row is hidden");
+#else
 	m_pRank = AddColumnCtrl();
 	m_pRank->AddColumn(LoadTempString(IDS_RANK),nNameWidth);
 	m_pRank->AddColumn("Novice",nNameWidth);
+#endif
 
 	//Total points control
 	m_pTotal = AddColumnCtrl();
@@ -196,6 +228,9 @@ LTBOOL CMenuPlayer::Init()
 		{
 			m_pSkills[i] = debug_new(CSkillCtrl);
 			m_pSkills[i]->Create(skl,(MC_CUSTOM+i),pFont,m_FontSize,this,nNameWidth);
+#ifdef _TRONBUILD
+			m_pSkills[i]->SetColors(m_SelectedColor,m_NonSelectedColor,m_DisabledColor);
+#endif
 			m_List.AddControl(m_pSkills[i]);
 		}
 
@@ -277,11 +312,14 @@ void CMenuPlayer::OnFocus(LTBOOL bFocus)
 
 void CMenuPlayer::UpdateControls()
 {
-	const RANK* pRank = g_pPlayerStats->GetRank();
-	if (pRank)
-		m_pRank->GetColumn(1)->SetString(LoadTempString(pRank->nNameId));
-	else
-		m_pRank->GetColumn(1)->SetString("<error>");
+	if (m_pRank)
+	{
+		const RANK* pRank = g_pPlayerStats->GetRank();
+		if (pRank)
+			m_pRank->GetColumn(1)->SetString(LoadTempString(pRank->nNameId));
+		else
+			m_pRank->GetColumn(1)->SetString("<error>");
+	}
 
 	char szTmp[32];
 	sprintf(szTmp,"%d",g_pPlayerStats->GetTotalSkillPoints());

@@ -16,6 +16,9 @@
 #include "InterfaceMgr.h"
 #include "WinUtil.h"
 #include "ClientResShared.h"
+#ifdef _TRONBUILD
+#include "ClientRes.h"
+#endif
 #include "GameClientShell.h"
 #include "GameSettings.h"
 #include "MenuMgr.h"
@@ -57,6 +60,13 @@ VarTrack	g_vtMouseMaxInputRate;
 
 CProfileMgr* g_pProfileMgr = LTNULL;
 
+#ifdef _TRONBUILD
+// The retail Tron profile has no "MessageDur" key. This port assumes that "PickupMessage = 10" is the duration.
+static const char* const kMessageDurationKey = "PickupMessage";
+#else
+static const char* const kMessageDurationKey = "MessageDur";
+#endif
+
 namespace
 {
     uint32 devices[3] =
@@ -92,6 +102,47 @@ namespace
 
 CommandData g_CommandArray[] =
 {
+#ifdef _TRONBUILD
+	// The retail command table (CSHELL.DLL 0x10225eb0): its rows, order, groups and names.
+	{ IDS_CONTROL_FORWARD,			COMMAND_ID_FORWARD,			IDS_ACTIONSTRING_FORWARD,			COM_MOVE },
+	{ IDS_CONTROL_BACKWARD,			COMMAND_ID_REVERSE,			IDS_ACTIONSTRING_BACKWARD,			COM_MOVE },
+	{ IDS_TRON_CONTROL_STRAFELEFT,	COMMAND_ID_STRAFE_LEFT,		IDS_ACTIONSTRING_STRAFELEFT,		COM_MOVE },
+	{ IDS_TRON_CONTROL_STRAFERIGHT,	COMMAND_ID_STRAFE_RIGHT,	IDS_ACTIONSTRING_STRAFERIGHT,		COM_MOVE },
+	{ IDS_CONTROL_LEANLEFT,			COMMAND_ID_LEAN_LEFT,		IDS_ACTIONSTRING_LEANLEFT,			COM_MOVE },
+	{ IDS_CONTROL_LEANRIGHT,		COMMAND_ID_LEAN_RIGHT,		IDS_ACTIONSTRING_LEANRIGHT,			COM_MOVE },
+	{ IDS_CONTROL_TURNLEFT,			COMMAND_ID_LEFT,			IDS_ACTIONSTRING_TURNLEFT,			COM_MOVE },
+	{ IDS_CONTROL_TURNRIGHT,		COMMAND_ID_RIGHT,			IDS_ACTIONSTRING_TURNRIGHT,			COM_MOVE },
+	{ IDS_CONTROL_STRAFE,			COMMAND_ID_STRAFE,			IDS_ACTIONSTRING_STRAFE,			COM_MOVE },
+	{ IDS_CONTROL_JUMP,				COMMAND_ID_JUMP,			IDS_ACTIONSTRING_JUMP,				COM_MOVE },
+	{ IDS_CONTROL_DUCK,				COMMAND_ID_DUCK,			IDS_ACTIONSTRING_DUCK,				COM_MOVE },
+	{ IDS_TRON_CONTROL_CROUCHTOGGLE,	COMMAND_ID_DUCKLOCK,		IDS_ACTIONSTRING_CROUCHTOGGLE,		COM_MOVE },
+	{ IDS_TRON_CONTROL_WALK,		COMMAND_ID_RUN,				IDS_ACTIONSTRING_RUN,				COM_MOVE },
+	{ IDS_TRON_CONTROL_WALKTOGGLE,	COMMAND_ID_RUNLOCK,			IDS_ACTIONSTRING_RUNLOCKTOGGLE,		COM_MOVE },
+	{ IDS_CONTROL_TURNAROUND,		COMMAND_ID_TURNAROUND,		IDS_ACTIONSTRING_TURNAROUND,		COM_MOVE },
+
+	{ IDS_CONTROL_FIRE,				COMMAND_ID_FIRING,			IDS_ACTIONSTRING_FIRE,				COM_INV },
+	{ IDS_CONTROL_DEFEND,			COMMAND_ID_DEFEND,			IDS_ACTIONSTRING_DEFEND,			COM_INV },
+	{ IDS_CONTROL_DEFEND_MODIFIER,	COMMAND_ID_DEFEND_MODIFIER,	IDS_ACTIONSTRING_DEFEND_MODIFIER,	COM_INV },
+	{ IDS_CONTROL_ACTIVATE,			COMMAND_ID_ACTIVATE,		IDS_ACTIONSTRING_ACTIVATE,			COM_INV },
+	{ IDS_CONTROL_NEXTWEAPON,		COMMAND_ID_NEXT_WEAPON,		IDS_ACTIONSTRING_NEXTWEAPON,		COM_INV },
+	{ IDS_CONTROL_PREVIOUSWEAPON,	COMMAND_ID_PREV_WEAPON,		IDS_ACTIONSTRING_PREVIOUSWEAPON,	COM_INV },
+	{ IDS_CONTROL_HOLSTERWEAPON,	COMMAND_ID_HOLSTER,			IDS_ACTIONSTRING_HOLSTERWEAPON,		COM_INV },
+
+	{ IDS_CONTROL_LOOKUP,			COMMAND_ID_LOOKUP,			IDS_ACTIONSTRING_LOOKUP,			COM_VIEW },
+	{ IDS_CONTROL_LOOKDOWN,			COMMAND_ID_LOOKDOWN,		IDS_ACTIONSTRING_LOOKDOWN,			COM_VIEW },
+	{ IDS_CONTROL_CENTERVIEW,		COMMAND_ID_CENTERVIEW,		IDS_ACTIONSTRING_CENTERVIEW,		COM_VIEW },
+	{ IDS_TRON_CONTROL_ZOOMIN,		COMMAND_ID_ZOOM_IN,			IDS_ACTIONSTRING_ZOOMIN,			COM_VIEW },
+	{ IDS_CONTROL_ZOOM_OUT,			COMMAND_ID_ZOOM_OUT,		IDS_ACTIONSTRING_ZOOMOUT,			COM_VIEW },
+	{ IDS_CONTROL_MANUAL_LC_CAM,	COMMAND_ID_MANUAL_LC_CAM,	IDS_ACTIONSTRING_MANUAL_LC_CAM,		COM_VIEW },
+	{ IDS_CONTROL_TOGGLE_LC_CAMERA,	COMMAND_ID_TOGGLE_LC_CAMERA,	IDS_ACTIONSTRING_TOGGLE_LC_CAMERA,	COM_VIEW },
+
+	{ IDS_CONTROL_TOGGLE_PROGRESS,	COMMAND_ID_TOGGLE_PROGRESS,	IDS_ACTIONSTRING_TOGGLE_PROGRESS,	COM_MISC },
+	{ IDS_TRON_CONTROL_TOGGLE_MATCHES,	COMMAND_ID_TOGGLE_MATCHES,	IDS_ACTIONSTRING_TOGGLE_MATCHES,	COM_MISC },
+	{ IDS_TRON_CONTROL_VIEW_HELP,	COMMAND_ID_VIEW_HELP,		IDS_ACTIONSTRING_VIEW_HELP,			COM_MISC },
+	{ IDS_TRON_CONTROL_VIEW_EMAIL,	COMMAND_ID_VIEW_EMAIL,		IDS_ACTIONSTRING_VIEW_EMAIL,		COM_MISC },
+	{ IDS_CONTROL_SAY,				COMMAND_ID_MESSAGE,			IDS_ACTIONSTRING_SAY,				COM_MISC },
+	{ IDS_TRON_CONTROL_TEAM_TALK,	COMMAND_ID_TEAM_MESSAGE,	IDS_ACTIONSTRING_SEND_TEAM_MESSAGE,	COM_MISC },
+#else
 	{ IDS_CONTROL_FORWARD,			COMMAND_ID_FORWARD,			IDS_ACTIONSTRING_FORWARD,			COM_MOVE },
 	{ IDS_CONTROL_BACKWARD,			COMMAND_ID_REVERSE,			IDS_ACTIONSTRING_BACKWARD,			COM_MOVE },
 	{ IDS_CONTROL_STRAFELEFT,		COMMAND_ID_STRAFE_LEFT,		IDS_ACTIONSTRING_STRAFELEFT,		COM_MOVE },
@@ -136,6 +187,7 @@ CommandData g_CommandArray[] =
 
 	{ IDS_CONTROL_SAY,				COMMAND_ID_MESSAGE,			IDS_ACTIONSTRING_SAY,				COM_MISC },
 	{ IDS_CONTROL_TEAM_SAY,			COMMAND_ID_TEAM_MESSAGE,	IDS_ACTIONSTRING_TEAM_SAY,			COM_MISC },
+#endif
 
 	// This control must always remain as the last one in the array
 	{ IDS_CONTROL_UNASSIGNED,		COMMAND_ID_UNASSIGNED,		IDS_ACTIONSTRING_UNASSIGNED,		COM_MISC }
@@ -216,6 +268,11 @@ CUserProfile::CUserProfile()
 	m_bInitted		= LTFALSE;
 	m_pCryptKey		= LTNULL;
 
+#ifdef _TRONBUILD
+	for (int i = 0; i < kNumWeaponSlots; ++i)
+		m_nWpnActions[i] = (uint8)(COMMAND_ID_WEAPON_BASE + i);
+#endif
+
 	//controls
     m_bInvertY = LTFALSE;
     m_bMouseLook = LTFALSE;
@@ -237,6 +294,9 @@ CUserProfile::CUserProfile()
     m_nSubtitles  = 0;
     m_bGore = LTFALSE;
 	m_bAlwaysRun = LTTRUE;
+#ifdef _TRONBUILD
+	m_bAlwaysShowToolTip = LTTRUE;
+#endif
 	m_nLayout = 0;
 	m_nHeadBob = 0;
 	m_nWeaponSway = 0;
@@ -244,6 +304,20 @@ CUserProfile::CUserProfile()
 	m_bAutoWeaponSwitch = LTFALSE;
 	m_bLoadScreenTips = LTFALSE;
 	m_bVehicleContour = LTFALSE;
+#ifdef _TRONBUILD
+	m_bObjMessages = LTTRUE;
+	m_bLCThirdPersonCam = LTTRUE;
+	m_bLCManualCam = LTTRUE;
+	m_nLCCamLag = 5;
+	m_nLCCamSpeed = 2;
+	m_bLCDialog = LTTRUE;
+	m_bDiscAutoAim = LTFALSE;
+	m_fLCCamZoom = 1000.0f;
+	m_fLCCamPitch = 55.0f;
+	m_fLCCamYaw = 94.0f;
+	m_fLCPlayerPitch = 0.0f;
+	m_bInvertLCMouse = LTFALSE;
+#endif
 
 	m_bCrosshair = LTTRUE;
 	m_CrosshairR = 0x1F;
@@ -259,6 +333,9 @@ CUserProfile::CUserProfile()
 	m_nMusicVolume=MUSIC_DEFAULT_VOL;
     m_bSoundQuality=LTFALSE;
     m_bMusicQuality=LTFALSE;
+#ifdef _TRONBUILD
+	m_bSoundFilters=LTFALSE;
+#endif
 
 
 	//display
@@ -274,6 +351,10 @@ CUserProfile::CUserProfile()
 	//multi player
 	m_nCPPlayerModel = 0;
 	m_nDMPlayerModel = 0;
+#ifdef _TRONBUILD
+	m_nPlayerColor = 0;
+	m_sServerConfig = "";
+#endif
 	memset(m_nPlayerSkills,0,sizeof(m_nPlayerSkills));
 	m_nBandwidthClient = 3;
 	m_nBandwidthClientCustom = g_BandwidthClient[m_nBandwidthClient];
@@ -423,6 +504,21 @@ void CUserProfile::Load()
 	LoadMultiplayer();
 	LoadGameOptions();
 	LoadSound(true);
+
+#ifdef _TRONBUILD
+	for (int i = 0; i < kNumWeaponSlots; ++i)
+	{
+		char szAttribute[16];
+		snprintf(szAttribute, sizeof(szAttribute), "Weapon%d", i);
+		if (m_buteMgr.Exist("WeaponBindings", szAttribute))
+			m_nWpnActions[i] = (uint8)m_buteMgr.GetInt("WeaponBindings", szAttribute, COMMAND_ID_WEAPON_BASE + i);
+		else
+		{
+			m_nWpnActions[i] = (uint8)(COMMAND_ID_WEAPON_BASE + i);
+			g_pLTClient->CPrint("ERROR CUserProfile: [WeaponBindings] has no %s, slot %d uses command %d", szAttribute, i, m_nWpnActions[i]);
+		}
+	}
+#endif
 }
 
 void CUserProfile::LoadControls()
@@ -476,6 +572,9 @@ void CUserProfile::LoadControls()
 
 	strcpy(s_aTagName,"Controls");
     m_bInvertY = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"InvertMouse",0);
+#ifdef _TRONBUILD
+	m_bInvertLCMouse = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"InvertLCMouse",0);
+#endif
     m_bMouseLook = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"MouseLook",1);
 	m_nInputRate = m_buteMgr.GetInt(s_aTagName,"InputRate",12);
 	m_nSensitivity = m_buteMgr.GetInt(s_aTagName,"Sensitivity",5);
@@ -542,6 +641,10 @@ void CUserProfile::LoadMultiplayer()
 
 	m_nCPPlayerModel = (uint8)m_buteMgr.GetInt(s_aTagName,"PlayerModel",0);
 	m_nDMPlayerModel = (uint8)m_buteMgr.GetInt(s_aTagName,"DMPlayerModel",0);
+#ifdef _TRONBUILD
+	m_nPlayerColor = (uint8)m_buteMgr.GetInt(s_aTagName,"PlayerColor",0);
+	m_sServerConfig = m_buteMgr.GetString(s_aTagName,"ServerConfig","");
+#endif
 
 
 	//see if the MP skills settings are valid
@@ -612,13 +715,30 @@ void CUserProfile::LoadGameOptions()
     m_nSubtitles  = (uint8)m_buteMgr.GetInt(s_aTagName,"Subtitles",0);
     m_bGore = (!g_pVersionMgr->IsLowViolence() && (m_buteMgr.GetInt(s_aTagName,"Gore",0) > 0));
 	m_bAlwaysRun = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"AlwaysRun",1);
+#ifdef _TRONBUILD
+	m_bAlwaysShowToolTip = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"AlwaysShowToolTip",1);
+#endif
 	m_nLayout = m_buteMgr.GetInt(s_aTagName,"HUDLayout",0);
 	m_nHeadBob = m_buteMgr.GetInt(s_aTagName,"HeadBob",0);
 	m_nWeaponSway = m_buteMgr.GetInt(s_aTagName,"WeaponSway",0);
-	m_nMsgDur = m_buteMgr.GetInt(s_aTagName,"MessageDur",0);
+	m_nMsgDur = m_buteMgr.GetInt(s_aTagName,kMessageDurationKey,0);
 	m_bAutoWeaponSwitch = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"AutoWeaponSwitch",1);
 	m_bLoadScreenTips = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"LoadScreenTips",1);
 	m_bVehicleContour = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"VehicleContour",1);
+#ifdef _TRONBUILD
+	m_bObjMessages = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"ObjectiveMessages",1);
+	// The defaults are those of the retail profile load (CSHELL 0x100ecc74).
+	m_bLCThirdPersonCam = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"LCThirdPersonCam",1);
+	m_bLCManualCam = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"LCManualCam",1);
+	m_nLCCamLag = m_buteMgr.GetInt(s_aTagName,"LCCamLag",5);
+	m_nLCCamSpeed = m_buteMgr.GetInt(s_aTagName,"LCCamSpeed",2);
+	m_bLCDialog = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"LCDialog",1);
+	m_bDiscAutoAim = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"DiscAutoAim",0);
+	m_fLCCamZoom = m_buteMgr.GetFloat(s_aTagName,"LCCamZoom",1000.0f);
+	m_fLCCamPitch = m_buteMgr.GetFloat(s_aTagName,"LCCamPitch",55.0f);
+	m_fLCCamYaw = m_buteMgr.GetFloat(s_aTagName,"LCCamYaw",94.0f);
+	m_fLCPlayerPitch = m_buteMgr.GetFloat(s_aTagName,"LCPlayerPitch",0.0f);
+#endif
 
 	m_bCrosshair = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"UseCrosshair",1);
 	m_CrosshairR = (uint32)m_buteMgr.GetInt(s_aTagName,"CrosshairRed",0x1F);
@@ -648,6 +768,9 @@ void CUserProfile::LoadSound(bool bApply)
 
 	m_bSoundQuality = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"sound16bit",0);
 	m_bMusicQuality = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"MusicQuality",0);
+#ifdef _TRONBUILD
+	m_bSoundFilters = (LTBOOL)m_buteMgr.GetInt(s_aTagName,"eaxenabled",0);
+#endif
 
 	uint32 dwAdvancedOptions = g_pInterfaceMgr->GetAdvancedOptions();
 	if (!(dwAdvancedOptions & AO_MUSIC))
@@ -731,6 +854,9 @@ void CUserProfile::SaveControls()
 
 	//save mouse
 	m_buteMgr.SetInt(s_aTagName,"InvertMouse",(int)m_bInvertY);
+#ifdef _TRONBUILD
+	m_buteMgr.SetInt(s_aTagName,"InvertLCMouse",(int)m_bInvertLCMouse);
+#endif
 	m_buteMgr.SetInt(s_aTagName,"MouseLook",(int)m_bMouseLook);
     m_buteMgr.SetInt(s_aTagName,"InputRate",m_nInputRate);
     m_buteMgr.SetInt(s_aTagName,"Sensitivity",m_nSensitivity);
@@ -762,6 +888,10 @@ void CUserProfile::SaveMultiplayer()
 	m_buteMgr.SetString( s_aTagName, "Guid", m_sPlayerGuid.c_str( ));
 	m_buteMgr.SetInt(s_aTagName,"PlayerModel",(int)m_nCPPlayerModel);
 	m_buteMgr.SetInt(s_aTagName,"DMPlayerModel",(int)m_nDMPlayerModel);
+#ifdef _TRONBUILD
+	m_buteMgr.SetInt(s_aTagName,"PlayerColor",(int)m_nPlayerColor);
+	m_buteMgr.SetString(s_aTagName,"ServerConfig",m_sServerConfig.c_str());
+#endif
 
 	for (uint8 i = 0; i < kNumSkills; i++)
 	{
@@ -785,13 +915,32 @@ void CUserProfile::SaveGameOptions()
     m_buteMgr.SetInt(s_aTagName,"Subtitles",m_nSubtitles);
     m_buteMgr.SetInt(s_aTagName,"Gore",(int)(!g_pVersionMgr->IsLowViolence() && m_bGore));
 	m_buteMgr.SetInt(s_aTagName,"AlwaysRun",(int)m_bAlwaysRun);
+#ifdef _TRONBUILD
+	m_buteMgr.SetInt(s_aTagName,"AlwaysShowToolTip",(int)m_bAlwaysShowToolTip);
+#endif
 	m_buteMgr.SetInt(s_aTagName,"HUDLayout",m_nLayout);
 	m_buteMgr.SetInt(s_aTagName,"HeadBob",m_nHeadBob);
 	m_buteMgr.SetInt(s_aTagName,"WeaponSway",m_nWeaponSway);
-	m_buteMgr.SetInt(s_aTagName,"MessageDur",m_nMsgDur);
+	m_buteMgr.SetInt(s_aTagName,kMessageDurationKey,m_nMsgDur);
 	m_buteMgr.SetInt(s_aTagName,"AutoWeaponSwitch",(int)m_bAutoWeaponSwitch);
 	m_buteMgr.SetInt(s_aTagName,"LoadScreenTips",(int)m_bLoadScreenTips);
 	m_buteMgr.SetInt(s_aTagName,"VehicleContour",(int)m_bVehicleContour);
+#ifdef _TRONBUILD
+	m_buteMgr.SetInt(s_aTagName,"ObjectiveMessages",(int)m_bObjMessages);
+
+	// Retail saves the camera values of the game (CSHELL 0x100f0b60): the in-game toggles and zoom persist.
+	SetLightCycleOptions();
+	m_buteMgr.SetInt(s_aTagName,"LCThirdPersonCam",(int)m_bLCThirdPersonCam);
+	m_buteMgr.SetInt(s_aTagName,"LCManualCam",(int)m_bLCManualCam);
+	m_buteMgr.SetInt(s_aTagName,"LCCamLag",m_nLCCamLag);
+	m_buteMgr.SetInt(s_aTagName,"LCCamSpeed",m_nLCCamSpeed);
+	m_buteMgr.SetInt(s_aTagName,"LCDialog",(int)m_bLCDialog);
+	m_buteMgr.SetInt(s_aTagName,"DiscAutoAim",(int)m_bDiscAutoAim);
+	m_buteMgr.SetFloat(s_aTagName,"LCCamZoom",m_fLCCamZoom);
+	m_buteMgr.SetFloat(s_aTagName,"LCCamPitch",m_fLCCamPitch);
+	m_buteMgr.SetFloat(s_aTagName,"LCCamYaw",m_fLCCamYaw);
+	m_buteMgr.SetFloat(s_aTagName,"LCPlayerPitch",m_fLCPlayerPitch);
+#endif
 
 	
 	m_buteMgr.SetInt(s_aTagName,"UseCrosshair",m_bCrosshair);
@@ -818,6 +967,9 @@ void CUserProfile::SaveSound()
 	
 	m_buteMgr.SetInt(s_aTagName,"sound16bit",(int)m_bSoundQuality);
 	m_buteMgr.SetInt(s_aTagName,"MusicQuality",(int)m_bMusicQuality);
+#ifdef _TRONBUILD
+	m_buteMgr.SetInt(s_aTagName,"eaxenabled",(int)m_bSoundFilters);
+#endif
 }
 
 void CUserProfile::SavePerformance()
@@ -921,6 +1073,9 @@ void CUserProfile::ApplyBindings()
 void CUserProfile::ApplyMouse()
 {
 	WriteConsoleInt("MouseInvertY",m_bInvertY);
+#ifdef _TRONBUILD
+	WriteConsoleInt("MouseInvertLCY",m_bInvertLCMouse);
+#endif
 	WriteConsoleInt("MouseLook",m_bMouseLook);
 	WriteConsoleFloat("MouseSensitivity",(float)m_nSensitivity);
 	WriteConsoleFloat("InputRate",(float)m_nInputRate);
@@ -990,7 +1145,54 @@ void CUserProfile::ApplyGameOptions()
 	g_pMoveMgr->SetRunLock(m_bAlwaysRun);
 
 	g_pGameClientShell->UpdateGoreSettings();
+#ifdef _TRONBUILD
+	ApplyLightCycleOptions();
+#endif
 }
+
+#ifdef _TRONBUILD
+// Retail CSHELL 0x100ee88c: a camera pitch out of [0, 90] degrees or a yaw out of [0, 360] goes back to the default.
+void CUserProfile::ApplyLightCycleOptions()
+{
+	float fTotalPitch = m_fLCCamPitch + RAD2DEG(m_fLCPlayerPitch);
+	if (fTotalPitch < 0.0f || fTotalPitch > 90.0f)
+	{
+		g_pLTClient->CPrint("CUserProfile: light cycle camera pitch %.1f + %.1f is out of range, reset to 45", m_fLCCamPitch, RAD2DEG(m_fLCPlayerPitch));
+		m_fLCCamPitch = 45.0f;
+		m_fLCPlayerPitch = 0.0f;
+	}
+	if (m_fLCCamYaw < 0.0f || m_fLCCamYaw > 360.0f)
+	{
+		g_pLTClient->CPrint("CUserProfile: light cycle camera yaw %.1f is out of range, reset to 94", m_fLCCamYaw);
+		m_fLCCamYaw = 94.0f;
+		m_fLCPlayerPitch = 0.0f;
+	}
+
+	WriteConsoleInt("LCThirdPersonCam",(int)m_bLCThirdPersonCam);
+	WriteConsoleInt("LCManualCam",(int)m_bLCManualCam);
+	WriteConsoleInt("LCCamLag",m_nLCCamLag);
+	WriteConsoleInt("LCCamSpeed",m_nLCCamSpeed);
+	WriteConsoleInt("LCDialog",(int)m_bLCDialog);
+	WriteConsoleFloat("LCCamZoom",m_fLCCamZoom);
+	WriteConsoleFloat("LCCamPitch",m_fLCCamPitch);
+	WriteConsoleFloat("LCCamYaw",m_fLCCamYaw);
+	WriteConsoleFloat("LCPlayerPitch",m_fLCPlayerPitch);
+	WriteConsoleInt("DiscAutoAim",(int)m_bDiscAutoAim);
+}
+
+void CUserProfile::SetLightCycleOptions()
+{
+	m_bLCThirdPersonCam = (LTBOOL)(GetConsoleInt("LCThirdPersonCam",(int)m_bLCThirdPersonCam) != 0);
+	m_bLCManualCam = (LTBOOL)(GetConsoleInt("LCManualCam",(int)m_bLCManualCam) != 0);
+	m_nLCCamLag = GetConsoleInt("LCCamLag",m_nLCCamLag);
+	m_nLCCamSpeed = GetConsoleInt("LCCamSpeed",m_nLCCamSpeed);
+	m_bLCDialog = (LTBOOL)(GetConsoleInt("LCDialog",(int)m_bLCDialog) != 0);
+	m_fLCCamZoom = GetConsoleFloat("LCCamZoom",m_fLCCamZoom);
+	m_fLCCamPitch = GetConsoleFloat("LCCamPitch",m_fLCCamPitch);
+	m_fLCCamYaw = GetConsoleFloat("LCCamYaw",m_fLCCamYaw);
+	m_fLCPlayerPitch = GetConsoleFloat("LCPlayerPitch",m_fLCPlayerPitch);
+}
+#endif
 
 void CUserProfile::ApplyCrosshair()
 {
@@ -1015,7 +1217,20 @@ void CUserProfile::ApplySound()
 
 	LTBOOL bOldSoundQuality = GetConsoleInt("sound16bit",0);
 	WriteConsoleInt("sound16bit",(int)m_bSoundQuality);
+#if defined(_TRONBUILD) && defined(USE_EAX20_HARDWARE_FILTERS)
+	// Retail ApplySound (100eeab0): turn the filters off at once, and restart the sound if the setting changes.
+	LTBOOL bOldSoundFilters = GetConsoleInt("SoundFilters",0);
+	WriteConsoleInt("SoundFilters",(int)m_bSoundFilters);
+	if (!m_bSoundFilters)
+		((ILTClientSoundMgr *)g_pLTClient->SoundMgr())->EnableSoundFilter(false);
+	if (m_bSoundQuality != bOldSoundQuality || !m_bSoundFilters != !bOldSoundFilters)
+#else
+#ifdef _TRONBUILD
+	// This build has no sound filters, so the sound does not restart for this setting.
+	WriteConsoleInt("SoundFilters",(int)m_bSoundFilters);
+#endif
 	if (m_bSoundQuality != bOldSoundQuality)
+#endif
 	{
 		g_pGameClientShell->InitSound();
 	}
@@ -1479,6 +1694,9 @@ void CUserProfile::SetMouse()
 
 	m_bMouseLook = GetConsoleInt("MouseLook",1);
 	m_bInvertY = GetConsoleInt("MouseInvertY",0);
+#ifdef _TRONBUILD
+	m_bInvertLCMouse = GetConsoleInt("MouseInvertLCY",0);
+#endif
 
 	m_nInputRate = GetConsoleInt("InputRate",20);
 	
@@ -1557,6 +1775,9 @@ void CUserProfile::SetGameOptions()
 
 	m_bAutoWeaponSwitch = (LTBOOL)GetConsoleInt("AutoWeaponSwitch",1);
 	m_bVehicleContour = (LTBOOL)GetConsoleInt("VehicleContour",1);
+#ifdef _TRONBUILD
+	SetLightCycleOptions();
+#endif
 }
 
 
@@ -1583,6 +1804,9 @@ void CUserProfile::SetSound()
 
 	m_bSoundQuality = (LTBOOL)GetConsoleInt("sound16bit",0);
 	m_bMusicQuality = (LTBOOL)GetConsoleInt("MusicQuality",0);
+#ifdef _TRONBUILD
+	m_bSoundFilters = (LTBOOL)GetConsoleInt("SoundFilters",0);
+#endif
 
 	if (!GetConsoleInt("MusicEnable",0) || !GetConsoleInt("MusicActive",0))
 		m_nMusicVolume = MUSIC_MIN_VOL;

@@ -33,6 +33,7 @@ public:
 
 private:
 	void RemoveObjectives();
+	uint8 GetFontSize(const char* pszAttribute);
 
 	CLTGUITextCtrl* m_pNameCtrl;
 	CLTGUITextCtrl* m_pLevelCtrl;

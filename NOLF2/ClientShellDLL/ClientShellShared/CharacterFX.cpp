@@ -31,6 +31,10 @@
 #include "PlayerCamera.h"
 #include "ClientWeaponBase.h"
 #include "ClientWeaponMgr.h"
+#include "ClientFXDB.h"
+#ifdef _TRONBUILD
+#include "../TRON/UtilitySubroutines.h"
+#endif
 
 
 extern CGameClientShell* g_pGameClientShell;
@@ -292,6 +296,12 @@ CCharacterFX::~CCharacterFX()
 	{
 		g_pClientFXMgr->ShutdownClientFX( &m_linkChatFX );
 	}
+#ifdef _TRONBUILD
+	if( m_linkTalkIconFX.IsValid() )
+	{
+		g_pClientFXMgr->ShutdownClientFX( &m_linkTalkIconFX );
+	}
+#endif
 
 	CharFXList::iterator iter = m_lstPlayersInGame.begin();
 	while( iter != m_lstPlayersInGame.end() )
@@ -543,6 +553,17 @@ LTBOOL CCharacterFX::Update()
 		RemoveFlashLightFX();
 	}
 
+#ifdef _TRONBUILD
+	if ( m_cs.byFXFlags & CHARCREATESTRUCT::eTalkIcon )
+	{
+		ShowTalkIconFX();
+	}
+	else
+	{
+		HideTalkIconFX();
+	}
+#endif
+
 	// Update node controller...
 
 	m_NodeController.Update();
@@ -664,6 +685,13 @@ void CCharacterFX::UpdateDamageFX()
 		return;
 	}
 
+#ifdef _TRONBUILD
+	// As retail CSHELL.DLL: an instant damage also starts the DamageFX of the local player,
+	// and only a progressive flag that goes away stops a DamageFX.
+	const DamageFlags nPrevDamageFlags = m_nLastDamageFlags;
+#else
+	const DamageFlags nStartFlags = m_cs.nDamageFlags;
+#endif
 	m_nLastDamageFlags = m_cs.nDamageFlags;
    	
 	DAMAGEFX *pDamageFX = g_pDamageFXMgr->GetFirstDamageFX();
@@ -671,7 +699,11 @@ void CCharacterFX::UpdateDamageFX()
 	{
 		// Test the damage flags against the DamageFX...
 
-		if( m_nLastDamageFlags & pDamageFX->m_nDamageFlag || pDamageFX->m_vtTestFX.GetFloat() > 0.0f )
+#ifdef _TRONBUILD
+		// A DamageFX that is not instant does not stop by itself, so an instant damage starts only an instant DamageFX.
+		const DamageFlags nStartFlags = pDamageFX->m_bInstantEffect ? (m_cs.nDamageFlags | m_nInstantDamageFlags) : m_cs.nDamageFlags;
+#endif
+		if( nStartFlags & pDamageFX->m_nDamageFlag || pDamageFX->m_vtTestFX.GetFloat() > 0.0f )
 		{
 			// Start this DamageFX if necessary
 
@@ -698,7 +730,11 @@ void CCharacterFX::UpdateDamageFX()
 		{
 			// Stop any current DamageFX
 			
+#ifdef _TRONBUILD
+			if( !bPlayingAni && (nPrevDamageFlags & pDamageFX->m_nDamageFlag) )
+#else
 			if( !bPlayingAni )
+#endif
 			{
 				if( bLocal )
 				{
@@ -1097,6 +1133,41 @@ void CCharacterFX::RemoveZzzFX()
 	}
 }
 
+#ifdef _TRONBUILD
+// Retail creates the looped FX once and then only shows or hides it.
+// It puts the icon 10 units above the top of the character dims.
+void CCharacterFX::ShowTalkIconFX()
+{
+	LTVector vPos, vDims;
+	g_pLTClient->GetObjectPos( m_hServerObject, &vPos );
+	g_pPhysicsLT->GetObjectDims( m_hServerObject, &vDims );
+	vPos.y += vDims.y + 10.0f;
+
+	if ( m_linkTalkIconFX.IsValid() )
+	{
+		m_linkTalkIconFX.GetInstance()->SetPos( vPos, vPos );
+		m_linkTalkIconFX.GetInstance()->Show();
+		return;
+	}
+
+	CLIENTFX_CREATESTRUCT fxInit( "AI_TALKICON", FXFLAG_LOOP, vPos );
+	g_pClientFXMgr->CreateClientFX( &m_linkTalkIconFX, fxInit, true );
+	if ( !m_linkTalkIconFX.IsValid() )
+	{
+		g_pLTClient->CPrint( "CCharacterFX: cannot create the talk icon FX AI_TALKICON" );
+		m_cs.byFXFlags &= ~CHARCREATESTRUCT::eTalkIcon;
+	}
+}
+
+void CCharacterFX::HideTalkIconFX()
+{
+	if ( m_linkTalkIconFX.IsValid() )
+	{
+		m_linkTalkIconFX.GetInstance()->Hide();
+	}
+}
+#endif
+
 
 // ----------------------------------------------------------------------- //
 //
@@ -1409,6 +1480,10 @@ void CCharacterFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 	}
 	else if( stricmp( pKey, KEY_SHOW_ATTACHFX ) == 0 )
 	{
+		if( getenv("LT_DEBUG_ATTACHFX") )
+		{
+			g_pLTClient->CPrint("LT_DEBUG_ATTACHFX show %s", pArgs->argc > 1 ? pArgs->argv[1] : "all");
+		}
 		if( pArgs->argc > 1 )
 		{
 			uint32 i = atoi( pArgs->argv[1] );
@@ -1703,6 +1778,13 @@ void CCharacterFX::PlayMovementSound(LTVector vPos, SurfaceType eSurface,
 		{
 			nVolume = ( int )((( float )nVolume * g_vtQuietMovementVolumeFactor.GetFloat( )) + 0.5f );
 		}
+
+#ifdef _TRONBUILD
+		if ( bIsLocalClient )
+		{
+			nVolume = UtilitySubroutines::ScaleFootstepVolume( nVolume );
+		}
+#endif
 
 		g_pClientSoundMgr->PlaySoundFromPos(vPos, pSound, FOOTSTEP_SOUND_RADIUS, ePriority, dwFlags, nVolume);
 	}
@@ -2236,6 +2318,20 @@ LTBOOL CCharacterFX::OnServerMessage(ILTMessage_Read *pMsg)
 		}
 		break;
 
+#ifdef _TRONBUILD
+		case CFX_TALKICON_ON:
+		{
+			m_cs.byFXFlags |= CHARCREATESTRUCT::eTalkIcon;
+		}
+		break;
+
+		case CFX_TALKICON_OFF:
+		{
+			m_cs.byFXFlags &= ~CHARCREATESTRUCT::eTalkIcon;
+		}
+		break;
+#endif
+
 		case CFX_ZZZ_CREATE_MSG:
 		{
 			_ASSERT(!(m_cs.byFXFlags & CHARCREATESTRUCT::eZzz));
@@ -2767,6 +2863,18 @@ void CCharacterFX::HideAttachClientFX()
 //
 // ----------------------------------------------------------------------- //
 
+static void LogMissingAttachClientFX( char const* pClientFXName, ModelId eModelId )
+{
+	// Retail skips a missing attached ClientFX without a message. Some retail model keys name a group that
+	// no FCF file has, for example SeekerHitch of the Seeker. Log each name one time only.
+	static std::set<std::string> s_LoggedNames;
+	if( !s_LoggedNames.insert( pClientFXName ).second )
+		return;
+
+	g_pLTClient->CPrint( "CCharacterFX: the ClientFX group %s of model %s is not in the FX data. The attached effect is skipped.",
+		pClientFXName, g_pModelButeMgr->GetModelName( eModelId ) );
+}
+
 void CCharacterFX::CreateAttachClientFX()
 {
 	ASSERT( 0 != g_pClientFXMgr );
@@ -2794,6 +2902,19 @@ void CCharacterFX::CreateAttachClientFX()
 			if(pNewNode)
 			{
 				g_pClientFXMgr->CreateClientFX( &pNewNode->m_Link, fxInit, true );
+				static const bool s_bDebugAttachFX = getenv("LT_DEBUG_ATTACHFX") != nullptr;
+				if( s_bDebugAttachFX )
+				{
+					g_pLTClient->CPrint("LT_DEBUG_ATTACHFX create %s for model %d: %s", pClientFXName, (int)mModelId,
+						pNewNode->m_Link.IsValid() ? "ok" : "failed");
+				}
+				if( !pNewNode->m_Link.IsValid() )
+				{
+					if( CClientFXDB::GetSingleton().FindGroupFX( pClientFXName ) )
+						g_pLTClient->CPrint("CCharacterFX: cannot create the attached ClientFX %s.", pClientFXName);
+					else
+						LogMissingAttachClientFX( pClientFXName, mModelId );
+				}
 				if ( pNewNode->m_Link.IsValid() ) 
 				{
 					// start out hidden

@@ -43,13 +43,13 @@ LTBOOL CMenuMission::Init()
 
 	uint16 nWidth = s_Size.x - 2*m_Indent.x;
 
-	uint8 nMissSize = (uint8)g_pLayoutMgr->GetMenuCustomInt(m_MenuID,"MissionFontSize");
+	uint8 nMissSize = GetFontSize("MissionFontSize");
 	uint16 ndx = AddControl("<mission name>",0,LTTRUE);
 	m_pNameCtrl = (CLTGUITextCtrl *)m_List.GetControl(ndx);
 	m_pNameCtrl->SetFont(NULL,nMissSize);
 	m_pNameCtrl->SetFixedWidth(nWidth);
 
-	uint8 nLevSize = (uint8)g_pLayoutMgr->GetMenuCustomInt(m_MenuID,"LevelFontSize");
+	uint8 nLevSize = GetFontSize("LevelFontSize");
 	nWidth -= nLevSize;
 	ndx = AddControl("<level name>",0,LTTRUE);
 	m_pLevelCtrl = (CLTGUITextCtrl *)m_List.GetControl(ndx);
@@ -57,9 +57,12 @@ LTBOOL CMenuMission::Init()
 	m_pLevelCtrl->SetIndent(nLevSize);
 	m_pLevelCtrl->SetFixedWidth(nWidth);
 
+	// The retail Tron menu is 240 units high. Tron drops this blank line, so that a long first objective fits on page 1.
+#ifndef _TRONBUILD
 	AddControl(" ",0,LTTRUE);
+#endif
 
-	nObjSize = (uint8)g_pLayoutMgr->GetMenuCustomInt(m_MenuID,"ObjectiveFontSize");
+	nObjSize = GetFontSize("ObjectiveFontSize");
 
 	m_nFirstObj = m_List.GetNumControls();
 
@@ -113,6 +116,27 @@ void CMenuMission::Term()
 	}
 
 	CBaseMenu::Term();
+}
+
+// Retail Tron data has no [MenuMission] section. A missing size gives text of height 0.
+uint8 CMenuMission::GetFontSize(const char* pszAttribute)
+{
+#ifdef _TRONBUILD
+	const char* pszTag = g_pInterfaceMgr->GetMenuMgr()->GetMenuName(m_MenuID);
+	if (!g_pLayoutMgr->HasValue(pszTag, pszAttribute))
+	{
+		// Retail Tron shows objectives in the progress box. Its objective size keeps a long objective on page 1.
+		if (!strcmp(pszAttribute, "ObjectiveFontSize") && g_pLayoutMgr->HasValue("ProgressBox", pszAttribute))
+		{
+			uint8 nSize = (uint8)g_pLayoutMgr->GetInt("ProgressBox", pszAttribute);
+			g_pLTClient->CPrint("CMenuMission: [%s] has no %s, using the [ProgressBox] size %d", pszTag, pszAttribute, nSize);
+			return nSize;
+		}
+		g_pLTClient->CPrint("CMenuMission: [%s] has no %s, using the menu font size %d", pszTag, pszAttribute, m_FontSize);
+		return m_FontSize;
+	}
+#endif
+	return (uint8)g_pLayoutMgr->GetMenuCustomInt(m_MenuID, pszAttribute);
 }
 
 uint32 CMenuMission::OnCommand(uint32 nCommand, uintptr_t nParam1, uint32 nParam2)
