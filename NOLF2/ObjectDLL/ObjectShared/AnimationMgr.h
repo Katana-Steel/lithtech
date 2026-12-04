@@ -216,6 +216,11 @@ class CTransitionInstance
 		HMODELANIM			m_hAni;
 };
 
+#ifndef _CLIENTBUILD
+// Logs that an object has no animation and plays the fallback. Logs once for each object and animation.
+void LogMissingAnimation( HOBJECT hObject, const char* szAnimation, const char* szFallback );
+#endif
+
 // CAnimationContext
 
 class CAnimationContext

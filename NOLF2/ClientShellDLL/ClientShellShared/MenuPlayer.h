@@ -38,7 +38,7 @@ public:
 
 
 	// Handle a command
-    virtual uint32 OnCommand(uint32 nCommand, uint32 nParam1, uint32 nParam2);
+    virtual uint32 OnCommand(uint32 nCommand, uintptr_t nParam1, uint32 nParam2);
 
 	void	UpdateControls();
 	void	UpdatePopup();

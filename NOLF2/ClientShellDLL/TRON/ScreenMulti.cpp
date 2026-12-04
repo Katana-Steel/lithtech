@@ -8,12 +8,42 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenMulti.h"
+#include "BaseScreenJoin.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "GameClientShell.h"
 #include "ClientSaveLoadMgr.h"
+#include "RetailStrings.h"
+
+namespace
+{
+	// Retail CRES string IDs of the multiplayer menu.
+	enum
+	{
+		kStrTitle = 23,
+		kStrPlayerSetup = 224,
+		kStrJoinInternet = 225,
+		kStrHost = 226,
+		kStrHelpPlayerSetup = 227,
+		kStrHelpJoinInternet = 228,
+		kStrHelpHost = 229,
+		kStrJoinLAN = 599,
+		kStrHelpJoinLAN = 606,
+	};
+
+	std::string RetailText(int nId)
+	{
+		char szText[256];
+		if (!LoadRetailString(nId, szText, sizeof(szText)))
+		{
+			g_pLTClient->CPrint("ScreenMulti: retail string %d is missing.", nId);
+			return std::string();
+		}
+		return szText;
+	}
+}
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -32,18 +62,19 @@ CScreenMulti::~CScreenMulti()
 LTBOOL CScreenMulti::Build()
 {
 
-	CreateTitle(IDS_TITLE_MULTI);
+	CreateTitle(RetailText(kStrTitle).c_str());
 
-	AddTextItem(IDS_PLAYER_SETUP, CMD_PLAYER, IDS_HELP_PLAYER);
-	AddTextItem(IDS_JOIN, CMD_JOIN, IDS_HELP_JOIN);
-	AddTextItem(IDS_JOIN_LAN, CMD_JOIN_LAN, IDS_HELP_JOIN_LAN);
-	AddTextItem(IDS_HOST, CMD_HOST, IDS_HELP_HOST);
+	// Retail order: Player setup, Join Internet game, Join LAN game, Host.
+	AddTextItem(RetailText(kStrPlayerSetup).c_str(), CMD_PLAYER, kStrHelpPlayerSetup);
+	AddTextItem(RetailText(kStrJoinInternet).c_str(), CMD_JOIN, kStrHelpJoinInternet);
+	AddTextItem(RetailText(kStrJoinLAN).c_str(), CMD_JOIN_LAN, kStrHelpJoinLAN);
+	AddTextItem(RetailText(kStrHost).c_str(), CMD_HOST, kStrHelpHost);
 
  	// Make sure to call the base class
 	return CBaseScreen::Build();
 }
 
-uint32 CScreenMulti::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenMulti::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -53,18 +84,16 @@ uint32 CScreenMulti::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam
 			break;
 		}
 	case CMD_JOIN:
-		{
-			m_pScreenMgr->SetCurrentScreen(SCREEN_ID_JOIN);
-			break;
-		}
 	case CMD_JOIN_LAN:
 		{
-			m_pScreenMgr->SetCurrentScreen(SCREEN_ID_JOIN_LAN);
+			// Retail opens one server list screen with an Internet or LAN flag.
+			CBaseScreenJoin::SetInternet(dwCommand == CMD_JOIN);
+			m_pScreenMgr->SetCurrentScreen(SCREEN_ID_JOIN_SERVER_LIST);
 			break;
 		}
 	case CMD_HOST:
 		{
-			m_pScreenMgr->SetCurrentScreen(SCREEN_ID_HOST);
+			m_pScreenMgr->SetCurrentScreen(SCREEN_ID_HOST_CONNECTION);
 			break;
 		}
 	default:
@@ -73,6 +102,15 @@ uint32 CScreenMulti::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam
 	return 1;
 };
 
+
+void CScreenMulti::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
+{
+	bool bRetailHelp = (dwHelpId == kStrHelpPlayerSetup || dwHelpId == kStrHelpJoinInternet ||
+		dwHelpId == kStrHelpJoinLAN || dwHelpId == kStrHelpHost);
+	if (bRetailHelp && LoadRetailString(dwHelpId, buffer, bufLen))
+		return;
+	CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
+}
 
 // Change in focus
 void    CScreenMulti::OnFocus(LTBOOL bFocus)

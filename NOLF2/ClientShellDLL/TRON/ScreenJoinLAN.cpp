@@ -8,7 +8,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenJoinLAN.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
@@ -30,7 +30,7 @@ namespace
 	{
 		CScreenJoinLAN *pThisScreen = (CScreenJoinLAN *)g_pInterfaceMgr->GetScreenMgr()->GetScreenFromID(SCREEN_ID_JOIN_LAN);
 		if (bReturn && pThisScreen)
-			pThisScreen->SendCommand(CMD_OK,(uint32)pData,CMD_EDIT_PORT);
+			pThisScreen->SendCommand(CMD_OK,(uintptr_t)pData,CMD_EDIT_PORT);
 	};
 
 }
@@ -83,7 +83,7 @@ LTBOOL CScreenJoinLAN::Build()
 	return LTTRUE;
 }
 
-uint32 CScreenJoinLAN::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenJoinLAN::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -319,7 +319,7 @@ void CScreenJoinLAN::JoinCurGame()
 		return;
 	}
 
-	bool bOk = g_pClientMultiplayerMgr->SetupClient(m_lstSessions[nIndex]);
+	bool bOk = g_pClientMultiplayerMgr->SetupClient(m_lstSessions[nIndex], "", "");
 	bOk = bOk && g_pMissionMgr->StartGameAsClient( );
 
 	if( !bOk )
@@ -362,7 +362,7 @@ LTBOOL CScreenJoinLAN::Render(HSURFACE hDestSurf)
 
 LTBOOL CScreenJoinLAN::HandleKeyDown(int key, int rep)
 {
-	if (key == VK_F5)
+	if (key == SDLK_F5)
 	{
 		FindServers();
         return LTTRUE;

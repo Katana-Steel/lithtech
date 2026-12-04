@@ -62,6 +62,9 @@ static CVarTrack g_vtInvisibleMaxThickness;
 static CVarTrack g_vtDeflectAngleRange;
 
 CVarTrack g_vtNetFriendlyFire;
+#ifdef _TRONBUILD
+static CVarTrack g_vtProjectileNewCollision;
+#endif
 
 
 namespace
@@ -80,6 +83,12 @@ namespace
 		{
 			g_vtDeflectAngleRange.Init(g_pLTServer, "DeflectAngleRange", LTNULL, 30.0f );
 		}
+#ifdef _TRONBUILD
+		if (!g_vtProjectileNewCollision.IsInitted())
+		{
+			g_vtProjectileNewCollision.Init(g_pLTServer, "ProjectileNewCollision", LTNULL, 1.0f);
+		}
+#endif
 	}
 }
 
@@ -96,6 +105,18 @@ CProjectile::CProjectile()
 	, m_nTotalRicochets( 0 )
 	, m_nUpdateNum( 0 )
 	, m_nLastRicochetUpdateNum( -1 )
+#ifdef _TRONBUILD
+	, m_fExplosionDamageMultiplier( 1.0f )
+	, m_bCorrode( false )
+	, m_fCorrodeDamage( 0.0f )
+	, m_fCorrodeDuration( 0.0f )
+	, m_pCollision( LTNULL )
+	, m_bProcessingCollisions( false )
+	, m_bTouchWithoutPoint( false )
+	, m_bHitBoxMissed( false )
+	, m_vLastPos( 0.0f, 0.0f, 0.0f )
+	, m_vLastVel( 0.0f, 0.0f, 0.0f )
+#endif
 {
 	AddAggregate(&m_damage);
 	MakeTransitionable();
@@ -223,6 +244,19 @@ uint32 CProjectile::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData
 		case MID_TOUCHNOTIFY:
 		{
 			if( !m_bSetup ) break;
+#ifdef _TRONBUILD
+			if( CollisionQueueOn() )
+			{
+				// The hit box test of AddCollision changes the damage. The record keeps it.
+				if( !m_bProcessingCollisions )
+				{
+					LTFLOAT fInstDamage = m_fInstDamage;
+					AddCollision( (HOBJECT)pData );
+					m_fInstDamage = fInstDamage;
+				}
+				break;
+			}
+#endif
 			HandleTouch((HOBJECT)pData);
 		}
 		break;
@@ -368,6 +402,18 @@ LTBOOL CProjectile::Setup(CWeapon const* pWeapon, WeaponFireInfo const & info)
 	m_fProgDamage       = pWeapon->GetProgDamage();
 	m_eInstDamageType	= m_pAmmoData->eInstDamageType;
 	m_eProgDamageType	= m_pAmmoData->eProgDamageType;
+#ifdef _TRONBUILD
+	// Retail 0x1011e216: a Suffusion shot near full charge does the damage type 61.
+	m_fInstDamage *= info.fChargeDamageMultiplier;
+	if ( ( DamageType )40 == m_eInstDamageType && info.fChargeDamageMultiplier > 1.95f )
+	{
+		m_eInstDamageType = ( DamageType )61;
+	}
+	// Retail 0x1011e38b: CorrodeAmount is the damage, CorrodeDuration the time.
+	m_bCorrode = info.subroutineFire.abActive[kSubFire_Corrode];
+	m_fCorrodeDamage = m_bCorrode ? info.subroutineFire.fCorrodeAmount : 0.0f;
+	m_fCorrodeDuration = m_bCorrode ? info.subroutineFire.fCorrodeDuration : 0.0f;
+#endif
 
 	// determine the velocity
 	if (info.bOverrideVelocity)
@@ -385,6 +431,12 @@ LTBOOL CProjectile::Setup(CWeapon const* pWeapon, WeaponFireInfo const & info)
 
 	// determine the projectile's range
 	m_fRange            = (LTFLOAT) m_pWeaponData->nRange;
+#ifdef _TRONBUILD
+	if ( info.fRange > 0.0f )
+	{
+		m_fRange = info.fRange;
+	}
+#endif
 
 	// get the special case stuff
 	m_bSilenced         = !!(pWeapon->GetSilencer());
@@ -447,6 +499,11 @@ LTBOOL CProjectile::Setup(CWeapon const* pWeapon, WeaponFireInfo const & info)
 		g_pAIStimulusMgr->RegisterStimulus(kStim_AllyWeaponFireSound,  m_hFiredFrom, m_vFirePos, fWeaponFireNoiseDistance, 1.f);
 		g_pAIStimulusMgr->RegisterStimulus(kStim_ProhibitedWeaponFireSound,  m_hFiredFrom, m_vFirePos, fWeaponFireNoiseDistance, 1.f);
 	}
+
+#ifdef _TRONBUILD
+	// Retail keeps zero until the first update. A touch in the first move then has no last move.
+	StoreLastMove();
+#endif
 
 	return LTTRUE;
 }
@@ -611,6 +668,13 @@ void CProjectile::InitialUpdate(int nInfo)
 
 void CProjectile::Update()
 {
+#ifdef _TRONBUILD
+	if ( CollisionQueueOn() )
+	{
+		RunCollisionQueue();
+	}
+	else
+#endif
 	// Process moving us through an invisible object if necessary.  This is
 	// done here since the position/velocity can't be updated in the touch
 	// notify (since the engine is in the process of updating it)...
@@ -629,6 +693,11 @@ void CProjectile::Update()
 	{
 		Detonate(LTNULL);
 	}
+
+#ifdef _TRONBUILD
+	ExpireHitObjects();
+	StoreLastMove();
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -684,6 +753,12 @@ void CProjectile::HandleTouch(HOBJECT hObj)
 
 		// can't hit ourselves
 		if( (pHitBox->GetModelObject() == m_hFiredFrom) && !m_bCanTouchFiredFromObj ) return;
+
+#ifdef _TRONBUILD
+		// Nor a model attached to us, for example the ball of Thorne at its fire socket.
+		HATTACHMENT hAttachment;
+		if( m_hFiredFrom && LT_OK == g_pLTServer->FindAttachment( m_hFiredFrom, pHitBox->GetModelObject(), &hAttachment ) ) return;
+#endif
 	}
 
 	
@@ -727,7 +802,11 @@ void CProjectile::HandleTouch(HOBJECT hObj)
 			if (pHitBox->DidProjectileImpact(this))
 			{
 				// This is the object that we really hit...
+#ifdef _TRONBUILD
+				hObj = pHitBox->GetImpactObject();
+#else
 				hObj = pHitBox->GetModelObject();
+#endif
 			}
 			else
 			{
@@ -898,6 +977,11 @@ void CProjectile::HandleTouch(HOBJECT hObj)
 				// normalize and scale to velocity
 				LTVector vNewVel = vReflectedDir;
 				vNewVel *= static_cast< LTFLOAT >( m_pAmmoData->pProjectileFX->nVelocity );
+#ifdef _TRONBUILD
+				// After the touch notify, the engine adds the stop velocity. Retail removes it
+				// here (0x1011fd8a), or each ricochet makes the disc faster and steeper.
+				vNewVel -= colInfo.m_vStopVel;
+#endif
 
 				// keep track of the update num to prevent multiple ricochets in the same frame
 				m_nLastRicochetUpdateNum = m_nUpdateNum;
@@ -932,6 +1016,342 @@ void CProjectile::HandleTouchSky(HOBJECT hObj)
 	// just quietly get rid of the projectile
 	RemoveObject();
 }
+
+#ifdef _TRONBUILD
+
+// Retail casts to IHitBoxUser and asks its hit box. A character and a body give theirs with GetHitBox.
+static bool GetHitBoxOfUser( HOBJECT hObj, HOBJECT &hHitBox )
+{
+	if ( IsCharacter( hObj ) )
+	{
+		CCharacter *pChar = dynamic_cast< CCharacter* >( g_pLTServer->HandleToObject( hObj ) );
+		hHitBox = pChar ? pChar->GetHitBox() : LTNULL;
+		return true;
+	}
+	if ( IsBody( hObj ) )
+	{
+		Body *pBody = dynamic_cast< Body* >( g_pLTServer->HandleToObject( hObj ) );
+		hHitBox = pBody ? pBody->GetHitBox() : LTNULL;
+		return true;
+	}
+	IHitBoxUser *pUser = dynamic_cast< IHitBoxUser* >( g_pLTServer->HandleToObject( hObj ) );
+	if ( pUser )
+	{
+		hHitBox = pUser->GetHitBoxObject();
+		return true;
+	}
+	return false;
+}
+
+bool CProjectile::CollisionQueueOn() const
+{
+	ProjectileInitFileGlobals();
+	return UsesCollisionQueue() && 0.0f != g_vtProjectileNewCollision.GetFloat();
+}
+
+void CProjectile::RunCollisionQueue()
+{
+	m_bProcessingCollisions = true;
+	ProcessCollisions();
+	m_bProcessingCollisions = false;
+	m_bTouchWithoutPoint = false;
+	m_bHitBoxMissed = false;
+}
+
+void CProjectile::StoreLastMove()
+{
+	g_pLTServer->GetObjectPos( m_hObject, &m_vLastPos );
+	g_pPhysicsLT->GetVelocity( m_hObject, &m_vLastVel );
+}
+
+void CProjectile::GetImpactCollision( CollisionInfo &info ) const
+{
+	if ( m_pCollision )
+	{
+		info = m_pCollision->cInfo;
+	}
+	else
+	{
+		g_pLTServer->GetLastCollision( &info );
+	}
+}
+
+// Retail 0x1011eaa0.
+bool CProjectile::IsFiredFromObject( HOBJECT hObj ) const
+{
+	HOBJECT hTest = hObj;
+	if ( IsCharacterHitBox( hObj ) )
+	{
+		CCharacterHitBox *pHitBox = dynamic_cast< CCharacterHitBox* >( g_pLTServer->HandleToObject( hObj ) );
+		if ( pHitBox )
+		{
+			hTest = pHitBox->GetModelObject();
+		}
+	}
+	return hTest && hTest == m_hFiredFrom;
+}
+
+// Retail 0x1011ea10.
+bool CProjectile::IgnoresProjectiles( HOBJECT hObj ) const
+{
+	HOBJECT hTest = hObj;
+	GetHitBoxOfUser( hObj, hTest );
+	if ( !hTest )
+	{
+		return true;
+	}
+	uint32 dwUsrFlags = 0;
+	g_pCommonLT->GetObjectFlags( hTest, OFT_User, dwUsrFlags );
+	return 0 != ( dwUsrFlags & USRFLG_IGNORE_PROJECTILES );
+}
+
+// Retail 0x1011ea80: slot 30, as the immediate touch.
+bool CProjectile::CanCollide( HOBJECT hObj )
+{
+	return CanCharacterHitCharacter( this, hObj );
+}
+
+// Retail 0x1011eb00.
+bool CProjectile::IsSameProjectileKind( HOBJECT hObj ) const
+{
+	if ( !IsKindOf( hObj, "CProjectile" ) )
+	{
+		return false;
+	}
+	CProjectile *pObj = dynamic_cast< CProjectile* >( g_pLTServer->HandleToObject( hObj ) );
+	if ( !pObj || !pObj->m_bSetup )
+	{
+		return true;
+	}
+	return pObj->GetFiredFrom() == m_hFiredFrom;
+}
+
+// Retail 0x1011eb70.
+bool CProjectile::IsNotSolidTarget( HOBJECT hObj ) const
+{
+	uint32 dwFlags = 0;
+	g_pCommonLT->GetObjectFlags( hObj, OFT_Flags, dwFlags );
+	return !IsMainWorld( hObj ) && !( dwFlags & FLAG_SOLID ) && !IsCharacterHitBox( hObj ) && !( dwFlags & FLAG_RAYHIT );
+}
+
+// Retail 0x1011ebe0. If the projectile hits the hit box, hObj becomes the model of the hit box.
+// Retail 0x10138780 gives the point on the hit node; the port uses the position of the projectile.
+bool CProjectile::TestHitBox( HOBJECT &hObj, IntersectInfo &iInfo )
+{
+	HOBJECT hHitBox = LTNULL;
+	if ( !GetHitBoxOfUser( hObj, hHitBox ) && IsCharacterHitBox( hObj ) )
+	{
+		hHitBox = hObj;
+	}
+	if ( !hHitBox || !IsCharacterHitBox( hHitBox ) )
+	{
+		return false;
+	}
+	CCharacterHitBox *pHitBox = dynamic_cast< CCharacterHitBox* >( g_pLTServer->HandleToObject( hHitBox ) );
+	if ( !pHitBox || !pHitBox->DidProjectileImpact( this ) )
+	{
+		return false;
+	}
+	g_pLTServer->GetObjectPos( m_hObject, &iInfo.m_Point );
+	iInfo.m_hObject = pHitBox->GetModelObject();
+	hObj = iInfo.m_hObject;
+	return true;
+}
+
+// Retail 0x1011ecf0: a segment over the move of this frame.
+bool CProjectile::FindTouchPoint( IntersectInfo &iInfo )
+{
+	LTVector vPos, vVel;
+	g_pLTServer->GetObjectPos( m_hObject, &vPos );
+	g_pPhysicsLT->GetVelocity( m_hObject, &vVel );
+	vVel *= g_pLTServer->GetFrameTime();
+
+	IntersectQuery qInfo;
+	qInfo.m_Flags		= INTERSECT_OBJECTS | IGNORE_NONSOLID | INTERSECT_HPOLY;
+	qInfo.m_From		= vPos - vVel;
+	qInfo.m_To			= vPos;
+	qInfo.m_FilterFn	= CollisionSegmentFilterFn;
+	qInfo.m_pUserData	= this;
+	return !!g_pLTServer->IntersectSegment( &qInfo, &iInfo );
+}
+
+// Retail 0x1011d950.
+bool CProjectile::CollisionSegmentFilterFn( HOBJECT hObj, void *pUserData )
+{
+	if ( !hObj )
+	{
+		return false;
+	}
+	if ( !pUserData )
+	{
+		return true;
+	}
+	return static_cast< CProjectile* >( pUserData )->SegmentHitsObject( hObj );
+}
+
+// Retail 0x1011e4f0: the segment adds a record for each hit box that it hits, and goes on.
+bool CProjectile::SegmentHitsObject( HOBJECT hObj )
+{
+	// Port deviation: retail does not skip the projectile itself. In this engine the segment ends at the
+	// centre of the projectile and hits its own box if it keeps FLAG_RAYHIT (the ball does, the disc does not).
+	if ( hObj == m_hObject )
+	{
+		return false;
+	}
+	if ( IsFiredFromObject( hObj ) )
+	{
+		return false;
+	}
+	if ( !IsCharacter( hObj ) && !IsCharacterHitBox( hObj ) )
+	{
+		return true;
+	}
+	IntersectInfo iInfo;
+	HOBJECT hTarget = hObj;
+	if ( TestHitBox( hTarget, iInfo ) )
+	{
+		InsertCollision( hTarget, iInfo );
+	}
+	else
+	{
+		m_bHitBoxMissed = true;
+	}
+	return false;
+}
+
+// Retail 0x1011f040: one record for each object.
+bool CProjectile::InsertCollision( HOBJECT hObj, IntersectInfo const& iInfo )
+{
+	for ( std::list< CollisionRecord >::const_iterator it = m_Collisions.begin(); it != m_Collisions.end(); ++it )
+	{
+		if ( it->hObject == hObj )
+		{
+			return false;
+		}
+	}
+
+	CollisionRecord rec;
+	rec.cInfo.m_hObject = LTNULL;
+	rec.cInfo.m_hPoly = INVALID_HPOLY;
+	g_pLTServer->GetLastCollision( &rec.cInfo );
+
+	if ( !m_bProcessInvImpact )
+	{
+		uint32 dwFlags = 0;
+		g_pCommonLT->GetObjectFlags( rec.cInfo.m_hObject, OFT_Flags, dwFlags );
+		if ( dwFlags & FLAG_SOLID )
+		{
+			m_bProcessInvImpact = LTTRUE;
+		}
+	}
+
+	rec.hObject		= iInfo.m_hObject;
+	rec.iInfo		= iInfo;
+	rec.fInstDamage	= m_fInstDamage;
+	rec.fDistSqr	= ( iInfo.m_Point - m_vLastPos ).MagSqr();
+	rec.vLastPos	= m_vLastPos;
+	rec.vLastVel	= m_vLastVel;
+	m_Collisions.push_back( rec );
+	return true;
+}
+
+// Retail 0x1011f410: slot 29.
+void CProjectile::AddCollision( HOBJECT hObj )
+{
+	if ( !m_bSetup || m_bObjectRemoved || !hObj ) return;
+	if ( !m_bCanTouchFiredFromObj && IsFiredFromObject( hObj ) ) return;
+	if ( IgnoresProjectiles( hObj ) ) return;
+	if ( !CanCollide( hObj ) ) return;
+	if ( !m_bCanHitSameProjectileKind && IsSameProjectileKind( hObj ) ) return;
+	if ( IsNotSolidTarget( hObj ) ) return;
+
+	IntersectInfo iInfo;
+	HOBJECT hTarget = hObj;
+	if ( TestHitBox( hTarget, iInfo ) )
+	{
+		InsertCollision( hTarget, iInfo );
+		return;
+	}
+	if ( FindTouchPoint( iInfo ) )
+	{
+		InsertCollision( hObj, iInfo );
+		return;
+	}
+	m_bTouchWithoutPoint = true;
+}
+
+// Retail 0x1011edf0: the first record with the smallest distance.
+std::list< CProjectile::CollisionRecord >::iterator CProjectile::FindNearestCollision()
+{
+	std::list< CollisionRecord >::iterator itNearest = m_Collisions.end();
+	for ( std::list< CollisionRecord >::iterator it = m_Collisions.begin(); it != m_Collisions.end(); ++it )
+	{
+		if ( itNearest == m_Collisions.end() || it->fDistSqr < itNearest->fDistSqr )
+		{
+			itNearest = it;
+		}
+	}
+	return itNearest;
+}
+
+// Retail 0x1011ee60: slot 31. A handled record ends the processing. If a record is not
+// handled, retail erases the first record of the same object.
+void CProjectile::ProcessCollisions()
+{
+	std::list< CollisionRecord >::iterator it = FindNearestCollision();
+	while ( it != m_Collisions.end() )
+	{
+		m_fInstDamage = it->fInstDamage;
+		m_pCollision = &*it;
+		bool bHandled = HandleCollision( *it );
+		m_pCollision = LTNULL;
+		if ( bHandled )
+		{
+			break;
+		}
+
+		HOBJECT hObj = it->hObject;
+		for ( std::list< CollisionRecord >::iterator itSame = m_Collisions.begin(); itSame != m_Collisions.end(); ++itSame )
+		{
+			if ( itSame->hObject == hObj )
+			{
+				m_Collisions.erase( itSame );
+				break;
+			}
+		}
+		it = FindNearestCollision();
+	}
+	m_Collisions.clear();
+	m_bProcessInvImpact = LTFALSE;
+}
+
+// Retail 0x1011ef20: slot 32.
+bool CProjectile::HandleCollision( CollisionRecord const& rec )
+{
+	CollisionInfo info = rec.cInfo;
+	SurfaceType eType = GetSurfaceType( info );
+	if ( ST_SKY == eType )
+	{
+		HandleTouchSky( rec.hObject );
+		return true;
+	}
+	if ( ST_INVISIBLE == eType )
+	{
+		if ( m_bProcessInvImpact )
+		{
+			m_bProcessInvImpact = LTFALSE;
+			LTVector vVel = m_vLastVel;
+			LTVector vPos = m_vLastPos + m_vLastVel * g_pLTServer->GetFrameTime();
+			g_pPhysicsLT->SetVelocity( m_hObject, &vVel );
+			g_pLTServer->SetObjectPos( m_hObject, &vPos );
+		}
+		return false;
+	}
+	Detonate( rec.hObject );
+	return true;
+}
+
+#endif
 
 
 // ----------------------------------------------------------------------- //
@@ -990,7 +1410,11 @@ void CProjectile::Detonate(HOBJECT hObj)
 		{
 			// get the collision info for this impact
 			CollisionInfo info;
+#ifdef _TRONBUILD
+			GetImpactCollision( info );
+#else
 			g_pLTServer->GetLastCollision(&info);
+#endif
 
 			// check if we have a valid polygon
 			if (info.m_hPoly != INVALID_HPOLY)
@@ -1268,8 +1692,12 @@ void CProjectile::AddImpact( HOBJECT hObj,
 			// [JO] 8/14/02 - added skipping Unspecified, so neutral AI do not freak out when a coin comes near them.
 			// [JO] 9/07/02 - added skipping camera disabler.
 
-			if( (pAmmo->eInstDamageType != DT_GADGET_TRACKER) && 
+			// Tron has no tracker: its damage type 33 is the PRod.
+			if( 
+#ifndef _TRONBUILD
+				(pAmmo->eInstDamageType != DT_GADGET_TRACKER) && 
 				(pAmmo->eProgDamageType != DT_GADGET_TRACKER) && 
+#endif
 				(pAmmo->eInstDamageType != DT_CAMERA_DISABLER) && 
 				(pAmmo->eProgDamageType != DT_CAMERA_DISABLER) && 
 				( ( pAmmo->eInstDamageType != DT_UNSPECIFIED ) || ( pAmmo->eProgDamageType != DT_UNSPECIFIED ) ) )
@@ -1322,6 +1750,9 @@ void CProjectile::AddExplosion(const LTVector &vPos, const LTVector &vNormal)
 	if (pExplosion)
 	{
 		// setup the explosion
+#ifdef _TRONBUILD
+		pExplosion->SetDamageMultiplier( m_fExplosionDamageMultiplier );
+#endif
 		pExplosion->Setup(m_hFiredFrom, m_nAmmoId);
 	}
 }
@@ -1694,6 +2125,15 @@ void CProjectile::DoVector()
 		return;
 	}
 
+#ifdef _TRONBUILD
+	LTVector const vTo = m_vFirePos + ( m_vDir * m_fRange );
+	if ( DoVector( m_vFirePos, vTo ) )
+	{
+		return;
+	}
+	AddImpact( LTNULL, m_vFlashPos, vTo, LTVector( 0.0f, 1.0f, 0.0f ), ST_SKY );
+	RemoveObject();
+#else
 	IntersectInfo iInfo;
 	IntersectQuery qInfo;
 
@@ -1807,7 +2247,145 @@ void CProjectile::DoVector()
 	// Okay, we're all done now...bye, bye...
 
 	RemoveObject();
+#endif
 }
+
+#ifdef _TRONBUILD
+bool CProjectile::DoVector( LTVector vFrom, LTVector vTo )
+{
+	// HandleVectorImpact lowers m_fInstDamage for each surface that the vector goes through.
+	LTFLOAT const fInstDamage = m_fInstDamage;
+
+	const int cMaxNumFilterObjects = 11;
+	HOBJECT hFilterList[ cMaxNumFilterObjects ] = { m_hFiredFrom };
+	int nNumFilteredObjects = 1;
+
+	VectorFilterFnUserData userdata;
+	userdata.m_pFilterList = hFilterList;
+	userdata.m_pProjectile = this;
+
+	IntersectQuery qInfo;
+	qInfo.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID | INTERSECT_HPOLY | CHECK_FROM_POINT_INSIDE_OBJECTS;
+	qInfo.m_PolyFilterFn = DoVectorPolyFilterFn;
+	qInfo.m_FilterFn = DoVectorFilterFn;
+	qInfo.m_pUserData = &userdata;
+
+	bool bHit = false;
+	for ( int nLoopCount = 1; ; ++nLoopCount )
+	{
+		qInfo.m_From = vFrom;
+		qInfo.m_To = vTo;
+
+		IntersectInfo iInfo;
+		if ( !g_pLTServer->IntersectSegment( &qInfo, &iInfo ) )
+		{
+			break;
+		}
+
+		if ( IsCharacterHitBox( iInfo.m_hObject ) )
+		{
+			LTVector vOriginalFrom = vFrom;
+			if ( HandlePotentialHitBoxImpact( iInfo, vFrom ) )
+			{
+				HandleVectorImpact( iInfo, vOriginalFrom, vTo );
+				bHit = true;
+				break;
+			}
+		}
+		else if ( HandleVectorImpact( iInfo, vFrom, vTo ) )
+		{
+			bHit = true;
+			break;
+		}
+
+		if ( iInfo.m_hObject && !IsMainWorld( iInfo.m_hObject ) )
+		{
+			if ( nNumFilteredObjects >= cMaxNumFilterObjects )
+			{
+				g_pLTServer->CPrint( "ERROR in CProjectile::DoVector() - Tried to filter too many objects!!!" );
+				break;
+			}
+			hFilterList[ nNumFilteredObjects++ ] = iInfo.m_hObject;
+		}
+
+		if ( m_pAmmoData->eInstDamageType == DT_MELEE )
+		{
+			break;
+		}
+
+		if ( nLoopCount > MAX_VECTOR_LOOP )
+		{
+			g_pLTServer->CPrint( "ERROR in CProjectile::DoVector() - Infinite loop encountered!!!" );
+			break;
+		}
+	}
+
+	m_fInstDamage = fInstDamage;
+	return bHit;
+}
+
+static HOBJECT GetHitObjectHandle( HOBJECT hObj )
+{
+	if ( IsCharacterHitBox( hObj ) )
+	{
+		CCharacterHitBox *pHitBox = dynamic_cast< CCharacterHitBox* >( g_pLTServer->HandleToObject( hObj ) );
+		if ( pHitBox )
+		{
+			return pHitBox->GetModelObject();
+		}
+	}
+	return hObj;
+}
+
+bool CProjectile::IsHitObject( HOBJECT hObj ) const
+{
+	if ( !m_pAmmoData || PROJECTILE != m_pAmmoData->eType )
+	{
+		return false;
+	}
+	HOBJECT const hTarget = GetHitObjectHandle( hObj );
+	for ( HitObject const &hit : m_HitObjects )
+	{
+		if ( hit.hObject == hTarget )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void CProjectile::AddHitObject( HOBJECT hObj )
+{
+	if ( !m_pAmmoData || PROJECTILE != m_pAmmoData->eType || IsHitObject( hObj ) )
+	{
+		return;
+	}
+	HitObject hit;
+	hit.hObject = GetHitObjectHandle( hObj );
+	hit.fTime = g_pLTServer->GetTime();
+	m_HitObjects.push_back( hit );
+}
+
+void CProjectile::ExpireHitObjects()
+{
+	if ( !m_pAmmoData || PROJECTILE != m_pAmmoData->eType )
+	{
+		return;
+	}
+	LTFLOAT const fTime = g_pLTServer->GetTime();
+	for ( std::vector< HitObject >::iterator it = m_HitObjects.begin(); it != m_HitObjects.end(); )
+	{
+		if ( !it->hObject || it->fTime + 0.5f <= fTime )
+		{
+			it = m_HitObjects.erase( it );
+		}
+		else
+		{
+			++it;
+		}
+	}
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -1908,12 +2486,18 @@ LTBOOL CProjectile::HandleVectorImpact(IntersectInfo & iInfo, LTVector & vFrom,
 
     LTBOOL bHitWorld = IsMainWorld(iInfo.m_hObject);
 
+#ifdef _TRONBUILD
+	// Retail 0x101227ce: the impact comes before the damage, which puts the object in the hit list.
+	AddImpact(iInfo.m_hObject, vFirePos, iInfo.m_Point, iInfo.m_Plane.m_Normal, eSurfType);
+#endif
 	if (!bHitWorld && eSurfType != ST_LIQUID)
 	{
 		ImpactDamageObject(m_hFiredFrom, iInfo.m_hObject);
 	}
 
+#ifndef _TRONBUILD
 	AddImpact(iInfo.m_hObject, vFirePos, iInfo.m_Point, iInfo.m_Plane.m_Normal, eSurfType);
+#endif
 
 
 	// See if we can shoot through the surface...
@@ -2176,6 +2760,14 @@ bool CProjectile::Deflect( HOBJECT hTarget, const LTVector &vFirePos, const LTVe
 
 void CProjectile::ImpactDamageObject(HOBJECT hDamager, HOBJECT hObj)
 {
+#ifdef _TRONBUILD
+	if ( IsHitObject( hObj ) )
+	{
+		return;
+	}
+	AddHitObject( hObj );
+#endif
+
 	DamageStruct damage;
 
 	damage.hDamager = hDamager;
@@ -2204,6 +2796,22 @@ void CProjectile::ImpactDamageObject(HOBJECT hDamager, HOBJECT hObj)
 		damage.DoDamage(this, hObj);
 	}
 
+#ifdef _TRONBUILD
+	// Retail 0x10123900: the damage type 34 is [Corrode] of DAMAGETYPES.TXT.
+	if ( m_bCorrode )
+	{
+		damage.eType	 = ( DamageType )34;
+		damage.fDamage	 = m_fCorrodeDamage;
+		damage.fDuration = m_fCorrodeDuration;
+
+		damage.DoDamage(this, hObj);
+
+		if ( getenv( "LT_DEBUG_DAMAGE" ) )
+		{
+			g_pLTServer->CPrint( "LTCORRODE damage=%.2f duration=%.2f", m_fCorrodeDamage, m_fCorrodeDuration );
+		}
+	}
+#endif
 
 
 	// Update player summary info...
@@ -2245,6 +2853,52 @@ void CProjectile::ImpactDamageObject(HOBJECT hDamager, HOBJECT hObj)
 
 
 // ----------------------------------------------------------------------- //
+#ifdef _TRONBUILD
+static void SaveCollisionRecord( ILTMessage_Write *pMsg, CProjectile::CollisionRecord const& rec )
+{
+	SAVE_HOBJECT( rec.hObject );
+	SAVE_VECTOR( rec.iInfo.m_Point );
+	SAVE_VECTOR( rec.iInfo.m_Plane.m_Normal );
+	SAVE_FLOAT( rec.iInfo.m_Plane.m_Dist );
+	SAVE_HOBJECT( rec.iInfo.m_hObject );
+	SAVE_DWORD( rec.iInfo.m_hPoly.m_nWorldIndex );
+	SAVE_DWORD( rec.iInfo.m_hPoly.m_nPolyIndex );
+	SAVE_DWORD( rec.iInfo.m_SurfaceFlags );
+	SAVE_FLOAT( rec.fInstDamage );
+	SAVE_FLOAT( rec.fDistSqr );
+	SAVE_VECTOR( rec.vLastPos );
+	SAVE_VECTOR( rec.vLastVel );
+	SAVE_VECTOR( rec.cInfo.m_Plane.m_Normal );
+	SAVE_FLOAT( rec.cInfo.m_Plane.m_Dist );
+	SAVE_HOBJECT( rec.cInfo.m_hObject );
+	SAVE_DWORD( rec.cInfo.m_hPoly.m_nWorldIndex );
+	SAVE_DWORD( rec.cInfo.m_hPoly.m_nPolyIndex );
+	SAVE_VECTOR( rec.cInfo.m_vStopVel );
+}
+
+static void LoadCollisionRecord( ILTMessage_Read *pMsg, CProjectile::CollisionRecord &rec )
+{
+	LOAD_HOBJECT( rec.hObject );
+	LOAD_VECTOR( rec.iInfo.m_Point );
+	LOAD_VECTOR( rec.iInfo.m_Plane.m_Normal );
+	LOAD_FLOAT( rec.iInfo.m_Plane.m_Dist );
+	LOAD_HOBJECT( rec.iInfo.m_hObject );
+	LOAD_DWORD( rec.iInfo.m_hPoly.m_nWorldIndex );
+	LOAD_DWORD( rec.iInfo.m_hPoly.m_nPolyIndex );
+	LOAD_DWORD( rec.iInfo.m_SurfaceFlags );
+	LOAD_FLOAT( rec.fInstDamage );
+	LOAD_FLOAT( rec.fDistSqr );
+	LOAD_VECTOR( rec.vLastPos );
+	LOAD_VECTOR( rec.vLastVel );
+	LOAD_VECTOR( rec.cInfo.m_Plane.m_Normal );
+	LOAD_FLOAT( rec.cInfo.m_Plane.m_Dist );
+	LOAD_HOBJECT( rec.cInfo.m_hObject );
+	LOAD_DWORD( rec.cInfo.m_hPoly.m_nWorldIndex );
+	LOAD_DWORD( rec.cInfo.m_hPoly.m_nPolyIndex );
+	LOAD_VECTOR( rec.cInfo.m_vStopVel );
+}
+#endif
+
 //
 //	ROUTINE:	CProjectile::Save
 //
@@ -2287,6 +2941,31 @@ void CProjectile::Save(ILTMessage_Write *pMsg, uint32 dwSaveFlags)
 	SAVE_DWORD(dwFlags);
 
 	SAVE_BYTE(m_nTeamId);
+
+#ifdef _TRONBUILD
+	SAVE_INT(m_nUpdateNum);
+	SAVE_INT(m_nTotalRicochets);
+	SAVE_INT(m_nLastRicochetUpdateNum);
+	SAVE_DWORD(m_HitObjects.size());
+	for ( std::vector< HitObject >::const_iterator it = m_HitObjects.begin(); it != m_HitObjects.end(); ++it )
+	{
+		SAVE_HOBJECT(it->hObject);
+		SAVE_TIME(it->fTime);
+	}
+	SAVE_BOOL(m_bCorrode);
+	SAVE_FLOAT(m_fCorrodeDamage);
+	SAVE_FLOAT(m_fCorrodeDuration);
+	SAVE_BYTE( (uint8)m_Collisions.size() );
+	for ( std::list< CollisionRecord >::const_iterator it = m_Collisions.begin(); it != m_Collisions.end(); ++it )
+	{
+		SaveCollisionRecord( pMsg, *it );
+	}
+	SAVE_bool( m_bProcessingCollisions );
+	SAVE_bool( m_bTouchWithoutPoint );
+	SAVE_bool( m_bHitBoxMissed );
+	SAVE_VECTOR( m_vLastPos );
+	SAVE_VECTOR( m_vLastVel );
+#endif
 }
 
 
@@ -2340,6 +3019,56 @@ void CProjectile::Load(ILTMessage_Read *pMsg, uint32 dwLoadFlags)
 	{
 		LOAD_BYTE( m_nTeamId );
 	}
+
+#ifdef _TRONBUILD
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronDiscFlight )
+	{
+		LOAD_INT(m_nUpdateNum);
+		LOAD_INT(m_nTotalRicochets);
+		LOAD_INT(m_nLastRicochetUpdateNum);
+		uint32 nHitObjects;
+		LOAD_DWORD(nHitObjects);
+		m_HitObjects.clear();
+		for ( uint32 i = 0; i < nHitObjects; ++i )
+		{
+			HitObject hit;
+			LOAD_HOBJECT(hit.hObject);
+			LOAD_TIME(hit.fTime);
+			if ( hit.hObject )
+			{
+				m_HitObjects.push_back( hit );
+			}
+		}
+	}
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronProjectileCorrode )
+	{
+		LOAD_BOOL(m_bCorrode);
+		LOAD_FLOAT(m_fCorrodeDamage);
+		LOAD_FLOAT(m_fCorrodeDuration);
+	}
+	m_Collisions.clear();
+	if( g_pVersionMgr->GetCurrentSaveVersion( ) >= CVersionMgr::kSaveVersion__TronProjectileCollisions )
+	{
+		uint8 nCollisions = 0;
+		LOAD_BYTE( nCollisions );
+		for ( uint8 i = 0; i < nCollisions; ++i )
+		{
+			CollisionRecord rec;
+			LoadCollisionRecord( pMsg, rec );
+			m_Collisions.push_back( rec );
+		}
+		LOAD_bool( m_bProcessingCollisions );
+		LOAD_bool( m_bTouchWithoutPoint );
+		LOAD_bool( m_bHitBoxMissed );
+		LOAD_VECTOR( m_vLastPos );
+		LOAD_VECTOR( m_vLastVel );
+	}
+	else
+	{
+		g_pLTServer->CPrint( "Projectile %s: old save without the touch queue, the last move is the current one", GetObjectName( m_hObject ) );
+		StoreLastMove();
+	}
+#endif
 }
 
 bool CProjectile::IsMyTeam( HOBJECT hPlayer ) const

@@ -100,6 +100,7 @@ class KeyFramer : public GameBase
 		void		DeferCommand(const CParsedMsg &cMsg);
 
 		void		GoToKey(const char* pKeyName);
+		void		GoToKeyNode(KEYNODE* pKey);
 		void		MoveToKey(const CParsedMsg &cMsg);
         KEYNODE*    FindKey(const char* pKeyName, KEYNODE* pTest=LTNULL, LTBOOL* pbAtOrBefore=LTNULL);
 

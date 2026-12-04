@@ -27,6 +27,9 @@ class CSearchable;
 #include "GeneralInventory.h"
 #include "IHitBoxUser.h"
 #include "SharedFXStructs.h"
+#ifdef _TRONBUILD
+#include "TronItem.h"
+#endif
 
 LINKTO_MODULE( Body );
 
@@ -102,6 +105,9 @@ class Body : public Prop, public IHitBoxUser
 		HOBJECT			GetLastDamager() const { return m_damage.GetLastDamager(); }
 
 		const LTVector&	GetDeathDir() const { return m_vDeathDir; }
+#ifdef _TRONBUILD
+		const PranksterImplodeInfo&	GetPranksterImplode() const { return m_PranksterImplode; }
+#endif
 
 		void			ReleasePowerups(bool bWeaponsOnly = false); 
 		void			RemovePowerupObjects(); 
@@ -141,6 +147,9 @@ class Body : public Prop, public IHitBoxUser
 
 		// General inventory accessor
 		GEN_INVENTORY_LIST&	GetInventory() { return m_lstInventory; }
+#ifdef _TRONBUILD
+		const TronItemArray&	GetTronItems() const { return m_aTronItems; }
+#endif
 		float GetEnergy() { return m_fEnergy; }
 
 		// Implementing classes will have this function called
@@ -203,6 +212,9 @@ class Body : public Prop, public IHitBoxUser
 		void CapNumberOfBodies( );
 
 		void CreateSpecialFX();
+#ifdef _TRONBUILD
+		void ReplaceNonRetailBodyState();
+#endif
 
 	protected :
 
@@ -228,6 +240,12 @@ class Body : public Prop, public IHitBoxUser
 		LTFLOAT				m_fStartTime;
 		LTFLOAT				m_fLifetime;
 		bool				m_bFadeAfterLifetime;
+#ifdef _TRONBUILD
+		// The core dump of this body exists. It is not saved: a loaded body counts as dropped.
+		bool				m_bInventoryDropped;
+		// Not saved: only the Init of the implosion body state reads it.
+		PranksterImplodeInfo	m_PranksterImplode;
+#endif
 		LTVector			m_vColor;
 		LTVector			m_vDeathDir;
 		DamageType			m_eDamageType;
@@ -260,6 +278,9 @@ class Body : public Prop, public IHitBoxUser
 		bool				m_bDimsUpdated;
 
 		GEN_INVENTORY_LIST	m_lstInventory;					// General inventory items (see GeneralInventory.h)
+#ifdef _TRONBUILD
+		TronItemArray		m_aTronItems;
+#endif
 		float				m_fEnergy;	
 		
 		LTObjRef			m_hCharacter;	// The character our body spawned from

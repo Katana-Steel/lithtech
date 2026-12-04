@@ -168,6 +168,10 @@ class CCharacterFX : public CSpecialFX
 		void CreateZzzFX();
 		void UpdateZzzFX();
 		void RemoveZzzFX();
+#ifdef _TRONBUILD
+		void ShowTalkIconFX();
+		void HideTalkIconFX();
+#endif
 
 		void UpdateFlashLightFX();
 		void RemoveFlashLightFX();
@@ -262,6 +266,9 @@ class CCharacterFX : public CSpecialFX
 
 		CLIENTFX_LINK		m_link3rdPersonInstFX;
 		CLIENTFX_LINK		m_linkChatFX;
+#ifdef _TRONBUILD
+		CLIENTFX_LINK		m_linkTalkIconFX;
+#endif
 		
 		CUIFormattedPolyString *m_pStr;
 		LTVector				m_vStrPos;

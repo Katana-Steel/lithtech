@@ -26,6 +26,13 @@ class Explosion : public GameBase
 
  		Explosion();
         void Setup(HOBJECT hFiredFrom, uint8 nAmmoType);
+#ifdef _TRONBUILD
+		// Call it before Setup. Retail 0x100ef400 multiplies the area and progressive damage, not the radius.
+		void SetDamageMultiplier( LTFLOAT fMultiplier ) { m_fDamageMultiplier = fMultiplier; }
+		// Retail Setup (0x100ee700) also takes the ImpactFX of the ammo. In the port, CProjectile::AddImpact
+		// sends that ImpactFX before it calls Setup, so Setup does not take it. The Finder uses this call.
+		void SetupWithImpactFX(HOBJECT hFiredFrom, uint8 nAmmoType);
+#endif
 
 		HOBJECT GetFiredFrom() const { return m_hFiredFrom; }
 
@@ -53,6 +60,15 @@ class Explosion : public GameBase
 		DamageType		m_eProgDamageType;
 
 		CTimer			m_ProgDamageTimer;
+
+#ifdef _TRONBUILD
+		// The save does not hold this flag: after a load, the progressive damage can hit the owner.
+		bool			m_bIgnoreOwner;
+		// Not saved: Setup applies it to the saved damage values.
+		LTFLOAT			m_fDamageMultiplier;
+		bool			IsOwnerOrOwnerHitBox( HOBJECT hObj ) const;
+		friend class AttachedExplosion;
+#endif
 
 	private :
 

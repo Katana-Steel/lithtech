@@ -126,4 +126,19 @@ LTVector GetContouringNormal( LTVector &vPos, LTVector &vDims, LTVector &vForwar
 // Get the pitch amount and percents to apply for pitch and roll based on the forward direction and plane normal.
 void GetContouringInfo( LTVector &vForward, LTVector &vNormal, float &fOutAmount, float &fOutPitchPercent, float &fOutRollPercent );
 
+// A run of characters that a "<color r g b>" tag colours, up to the next run.
+struct TextColorRun
+{
+	uint16 nStart;
+	uint32 nRGB;
+};
+typedef std::vector<TextColorRun> TextColorRuns;
+
+// Removes the "<color r g b>" tags of the Tron strings from pszText.
+// Returns the plain text and puts the colour of each tag in runs.
+std::string StripTextColorTags(const char* pszText, TextColorRuns &runs);
+
+// Sets the RGB of the characters in each run. The alpha of each character stays.
+void ApplyTextColorRuns(class CUIPolyString* pText, const TextColorRuns &runs);
+
 #endif // __CLIENT_UTILITIES_H__

@@ -18,6 +18,9 @@
 #include "MsgIDs.h"
 #include "ClientWeaponMgr.h"
 #include "ClientWeaponAllocator.h"
+#ifdef _TRONBUILD
+#include "../TRON/TRONPlayerStats.h"
+#endif
 
 //
 // Defines
@@ -64,6 +67,10 @@ CClientWeaponMgr::CClientWeaponMgr():
 	, m_pCurrentWeapon( 0 )
 	, m_bWeaponsEnabled( true )
 	, m_bWeaponsVisible( true )
+#ifdef _TRONBUILD
+	, m_bWeaponsLocked( false )
+	, m_bLoggedNoDiscForAutoSelect( false )
+#endif
 	, m_nDefaultWeaponId( 0 )  // default to the first weapon
 	, m_nHolsterWeaponId( WMGR_INVALID_ID )
 	, m_nRequestedWeaponId( WMGR_INVALID_ID )
@@ -117,6 +124,7 @@ bool CClientWeaponMgr::Init()
 		ASSERT( !"CClientWeaponMgr::Init.  Could not allocate clientweapon array." );
 		return false;
 	}
+	std::fill( m_apClientWeapon, m_apClientWeapon + m_nMaxWeapons, nullptr );
 
 	for ( i = 0, nCommandId = nFirstWeaponCommandId;
 	      i < m_nMaxWeapons;
@@ -813,6 +821,14 @@ bool CClientWeaponMgr::ChangeWeapon( uint8 nWeaponId,
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef _TRONBUILD
+IClientWeaponBase* CClientWeaponMgr::GetClientWeapon( uint8 nWeaponId ) const
+{
+	int iWeapon = WeaponIdToIndex( nWeaponId );
+	return ( CWM_NO_WEAPON == iWeapon ) ? LTNULL : m_apClientWeapon[ iWeapon ];
+}
+#endif
+
 bool CClientWeaponMgr::CanChangeToWeapon( uint8 nWeaponId )
 {
 	ASSERT( 0 != g_pPlayerMgr );
@@ -829,6 +845,13 @@ bool CClientWeaponMgr::CanChangeToWeapon( uint8 nWeaponId )
 	{
 		return false;
 	}
+
+#ifdef _TRONBUILD
+	if ( m_bWeaponsLocked )
+	{
+		return false;
+	}
+#endif
 
 	// make sure we have data for this weapon
 	int iWeapon = WeaponIdToIndex( nWeaponId );
@@ -894,6 +917,14 @@ void CClientWeaponMgr::ToggleHolster( bool bPlayDeselect )
 		// the weapon to change without the deselect animation
 		if ( m_nDefaultWeaponId == m_pCurrentWeapon->GetWeaponId() )
 		{
+#ifdef _TRONBUILD
+			// The arsenal has every player weapon: the holstered weapon must still be available.
+			if ( !g_pTronPlayerStats->IsWeaponSelectable( (uint8)m_nHolsterWeaponId ) )
+			{
+				g_pLTClient->CPrint( "ToggleHolster: weapon %d is not selectable. It stays holstered.", m_nHolsterWeaponId );
+				return;
+			}
+#endif
 			// the current weapon is the default, get out the holstered weapon
 			ChangeWeapon( m_nHolsterWeaponId, WMGR_INVALID_ID, -1, bPlayDeselect );
 			m_nHolsterWeaponId = WMGR_INVALID_ID;
@@ -919,6 +950,14 @@ void CClientWeaponMgr::LastWeapon()
 {
 	if (!WeaponsEnabled()) return;
 
+#ifdef _TRONBUILD
+	// The arsenal has every player weapon: the last weapon must still be available.
+	if ( !g_pTronPlayerStats->IsWeaponSelectable( (uint8)m_nLastWeaponId ) )
+	{
+		g_pLTClient->CPrint( "LastWeapon: weapon %d is not selectable.", m_nLastWeaponId );
+		return;
+	}
+#endif
 	ChangeWeapon( m_nLastWeaponId, WMGR_INVALID_ID, -1, true );
 }
 	
@@ -1098,6 +1137,30 @@ void CClientWeaponMgr::DeselectCallback( int nWeaponId )
 
 void CClientWeaponMgr::AutoSelectWeapon()
 {
+#ifdef _TRONBUILD
+	// Retail 0x101679b0: the weapon ends a fire without enough energy, so
+	// the player takes the Disc, which needs no energy. Retail changes with
+	// CTronPlayerMgr::ChangeWeapon, which needs the Disc primitive (0x100a7210).
+	WEAPON const *pDisc = g_pWeaponMgr->GetWeapon( "Disc" );
+	if ( pDisc && g_pTronPlayerStats->IsWeaponSelectable( pDisc->nId ) && ChangeWeapon( pDisc->nId ) )
+	{
+		m_bLoggedNoDiscForAutoSelect = false;
+		return;
+	}
+	// Without the Disc, retail takes the first player weapon of the weapon order (NoWeapon).
+	int nFirstWeaponId = g_pWeaponMgr->GetWeaponId( g_pWeaponMgr->GetFirstWeaponCommandId() );
+	bool bChanged = ( WMGR_INVALID_ID != nFirstWeaponId ) && ChangeWeapon( nFirstWeaponId );
+	// The weapon asks for an other weapon each frame, so log only once.
+	if ( !m_bLoggedNoDiscForAutoSelect )
+	{
+		WEAPON const *pFirst = g_pWeaponMgr->GetWeapon( nFirstWeaponId );
+		g_pLTClient->CPrint( "CClientWeaponMgr::AutoSelectWeapon: cannot change to the Disc. Change to the first weapon %s: %s.",
+			pFirst ? pFirst->szName : "(none)", bChanged ? "done" : "failed" );
+		m_bLoggedNoDiscForAutoSelect = true;
+	}
+	return;
+#endif
+
 	// [KLS 4/25/02] First see if we can just change ammo types...
 
 	if (m_pCurrentWeapon)

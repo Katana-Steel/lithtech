@@ -25,6 +25,14 @@
 #include "Attachments.h"
 #include "ModelButeMgr.h"
 #include "CharacterHitBox.h"
+#ifdef _TRONBUILD
+#include "ParsedMsg.h"
+#include "VersionMgr.h"
+#include "CVarTrack.h"
+#include "Projectile.h"
+#include "GameServerShell.h"
+#include "ServerUtilities.h"
+#endif
 
 // Forward declarations
 
@@ -33,6 +41,24 @@
 // Statics
 
 LINKFROM_MODULE( PowerArmor );
+
+#ifdef _TRONBUILD
+// Retail Prop console variables, with the retail Tron defaults.
+static CVarTrack s_vtArmorFadeDelay;
+static CVarTrack s_vtArmorFadeDuration;
+
+static void InitArmorFadeVars()
+{
+	if ( !s_vtArmorFadeDelay.IsInitted() )
+	{
+		s_vtArmorFadeDelay.Init( g_pLTServer, "AttachmentFadeDelay", LTNULL, 0.0f );
+	}
+	if ( !s_vtArmorFadeDuration.IsInitted() )
+	{
+		s_vtArmorFadeDuration.Init( g_pLTServer, "AttachmentFadeDuration", LTNULL, 1.0f );
+	}
+}
+#endif
 
 BEGIN_CLASS(PowerArmor)
 	ADD_DESTRUCTIBLE_MODEL_AGGREGATE(PF_GROUP(1), PF_HIDDEN)
@@ -51,6 +77,14 @@ PowerArmor::PowerArmor()
 {
 	m_eState = kPA_TurningOff;
 	m_bDisabled = LTFALSE;
+#ifdef _TRONBUILD
+	m_eState = kPA_Off;
+	m_eLock = kPA_Unlocked;
+	m_bPresent = true;
+	m_fHitPoints = 20.0f;
+	m_fMaxHitPoints = 20.0f;
+	m_bCanDamage = true;
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -83,6 +117,12 @@ PowerArmor::~PowerArmor()
 
 		case MID_PRECREATE:
 		{
+#ifdef _TRONBUILD
+			if (fData == PRECREATE_WORLDFILE || fData == PRECREATE_STRINGPROP)
+			{
+				ReadProp((ObjectCreateStruct*)pData);
+			}
+#endif
             uint32 dwRet = Prop::EngineMessageFn(messageID, pData, fData);
 			
 			return dwRet;
@@ -125,6 +165,12 @@ PowerArmor::~PowerArmor()
 		if (fData != INITIALUPDATE_SAVEGAME)
 		{
 			g_pCommonLT->SetObjectFlags( m_hObject, OFT_Flags, 0, FLAG_TOUCH_NOTIFY );
+#ifdef _TRONBUILD
+			m_eState = kPA_Off;
+			float r, g, b, a;
+			g_pLTServer->GetObjectColor( m_hObject, &r, &g, &b, &a );
+			g_pLTServer->SetObjectColor( m_hObject, r, g, b, 0.0f );
+#endif
 		}
 	}
 
@@ -142,6 +188,16 @@ PowerArmor::~PowerArmor()
 {
 	pMsg->SeekTo(0);
 	uint32 messageID = pMsg->Readuint32();
+
+#ifdef _TRONBUILD
+	// Retail: the armor ignores damage messages. The level messages reach OnTrigger.
+	if ( messageID == MID_DAMAGE )
+	{
+		return 1;
+	}
+	pMsg->SeekTo(0);
+	return Prop::ObjectMessageFn(hSender, pMsg);
+#endif
 
 	switch(messageID)
 	{
@@ -195,7 +251,9 @@ PowerArmor::~PowerArmor()
 //----------------------------------------------------------------------------
 void PowerArmor::Update(void)
 {
+#ifndef _TRONBUILD
 	SetNextUpdate(UPDATE_NEVER);
+#endif
 
 	uint32 flags;
 	g_pCommonLT->GetObjectFlags( m_hObject, OFT_Flags, flags );
@@ -234,6 +292,14 @@ void PowerArmor::Update(void)
 //----------------------------------------------------------------------------
 void PowerArmor::HandleOff()
 {
+#ifdef _TRONBUILD
+	UpdateFade();
+	if ( !m_bFading )
+	{
+		g_pCommonLT->SetObjectFlags( m_hObject, OFT_Flags, 0, FLAG_VISIBLE );
+		SetNextUpdate(UPDATE_NEVER);
+	}
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -245,6 +311,14 @@ void PowerArmor::HandleOff()
 //----------------------------------------------------------------------------
 void PowerArmor::HandleOn()
 {
+#ifdef _TRONBUILD
+	UpdateFade();
+	g_pCommonLT->SetObjectFlags( m_hObject, OFT_Flags, FLAG_VISIBLE, FLAG_VISIBLE );
+	if ( !m_bFading )
+	{
+		SetNextUpdate(UPDATE_NEVER);
+	}
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -256,6 +330,14 @@ void PowerArmor::HandleOn()
 //----------------------------------------------------------------------------
 void PowerArmor::HandleTurningOn()
 {
+#ifdef _TRONBUILD
+	InitArmorFadeVars();
+	m_eState = kPA_On;
+	StartFade( s_vtArmorFadeDuration.GetFloat(), s_vtArmorFadeDelay.GetFloat(), 1.0f, false );
+	m_fStartAlpha = 0.0f;
+	m_fEndAlpha = 1.0f;
+	return;
+#endif
 	if ( m_bDisabled == LTTRUE )
 	{
 		m_eState = kPA_Off;
@@ -275,6 +357,13 @@ void PowerArmor::HandleTurningOn()
 //----------------------------------------------------------------------------
 void PowerArmor::HandleTurningOff()
 {
+#ifdef _TRONBUILD
+	// Retail: if the armor still fades in, StartFade does nothing and the Off state hides it at the end.
+	InitArmorFadeVars();
+	m_eState = kPA_Off;
+	StartFade( s_vtArmorFadeDuration.GetFloat(), s_vtArmorFadeDelay.GetFloat(), 0.0f, false );
+	return;
+#endif
 	g_pCommonLT->SetObjectFlags( m_hObject, OFT_Flags, 0, FLAG_VISIBLE );
 	m_eState = kPA_Off;
 }
@@ -290,7 +379,16 @@ void PowerArmor::HandleTurningOff()
 {
 	UBER_ASSERT( pMsg, "PowerArmor::Save: NULL pMsg" );
 	SAVE_DWORD(m_eState);
+#ifdef _TRONBUILD
+	SAVE_DWORD(m_eLock);
+	SAVE_bool(m_bPresent);
+	pMsg->WriteString(m_sOnDestroyFX.c_str());
+	SAVE_FLOAT(m_fHitPoints);
+	SAVE_FLOAT(m_fMaxHitPoints);
+	SAVE_bool(m_bCanDamage);
+#else
 	SAVE_BOOL(m_bDisabled);
+#endif
 }
 
 //----------------------------------------------------------------------------
@@ -304,8 +402,222 @@ void PowerArmor::HandleTurningOff()
 {
 	UBER_ASSERT( pMsg, "PowerArmor::Load: NULL pMsg" );
 	LOAD_DWORD_CAST(m_eState, ePA_State);
+#ifdef _TRONBUILD
+	if ( g_pVersionMgr->GetCurrentSaveVersion( ) < CVersionMgr::kSaveVersion__TronPowerArmor )
+	{
+		LOAD_BOOL(m_bDisabled);
+		g_pLTServer->CPrint( "PowerArmor: the save game is older than the retail armor fields. The armor is unlocked and has %.0f hit points.", m_fMaxHitPoints );
+		return;
+	}
+	LOAD_DWORD_CAST(m_eLock, ePA_Lock);
+	LOAD_bool(m_bPresent);
+	char szFX[256];
+	pMsg->ReadString(szFX, sizeof(szFX));
+	m_sOnDestroyFX = szFX;
+	LOAD_FLOAT(m_fHitPoints);
+	LOAD_FLOAT(m_fMaxHitPoints);
+	LOAD_bool(m_bCanDamage);
+#else
 	LOAD_BOOL(m_bDisabled);
+#endif
 }
+
+#ifdef _TRONBUILD
+void PowerArmor::ReadProp(ObjectCreateStruct *pStruct)
+{
+	GenericProp genProp;
+	if ( g_pLTServer->GetPropGeneric( "OnDestroyFX", &genProp ) == LT_OK )
+	{
+		m_sOnDestroyFX = genProp.m_String;
+	}
+	if ( g_pLTServer->GetPropGeneric( "HitPoints", &genProp ) == LT_OK )
+	{
+		m_fHitPoints = genProp.m_Float;
+		m_fMaxHitPoints = genProp.m_Float;
+	}
+}
+
+// Retail 0x10139126, in the hit box loop on the attachments.
+bool PowerArmor::HandleProjectileImpact(CProjectile* pProjectile, CAttachmentPosition* pPosition,
+	HOBJECT hCharacter, ModelSkeleton eModelSkeleton, ModelNode eModelNode)
+{
+	HMODELSOCKET hSocket = INVALID_MODEL_SOCKET;
+	HMODELNODE hSocketNode = INVALID_MODEL_NODE;
+	if ( g_pModelLT->GetSocket( hCharacter, pPosition->GetName(), hSocket ) != LT_OK ||
+		g_pModelLT->GetSocketNode( hCharacter, hSocket, hSocketNode ) != LT_OK )
+	{
+		g_pLTServer->CPrint( "PowerArmor: no socket %s on %s, the armor does not absorb the hit",
+			pPosition->GetName(), GetObjectName( hCharacter ) );
+		return false;
+	}
+
+	const char* szHitNode = g_pModelButeMgr->GetSkeletonNodeName( eModelSkeleton, eModelNode );
+	HMODELNODE hHitNode = INVALID_MODEL_NODE;
+	if ( !szHitNode || g_pModelLT->GetNode( hCharacter, const_cast<char*>(szHitNode), hHitNode ) != LT_OK )
+	{
+		g_pLTServer->CPrint( "PowerArmor: hit node %d not found on %s, the armor does not absorb the hit",
+			eModelNode, GetObjectName( hCharacter ) );
+		return false;
+	}
+
+	if ( hSocketNode != hHitNode )
+	{
+		return false;
+	}
+
+	PowerArmor* pArmor = dynamic_cast<PowerArmor*>( g_pLTServer->HandleToObject( pPosition->GetAttachment()->GetModel() ) );
+	return pArmor && pArmor->AbsorbProjectileDamage( pProjectile, pPosition );
+}
+
+// Retail 0x101392e0: a projectile that touches a hit box also goes through the armor on the hit node.
+void PowerArmor::HandleProjectileImpact(CProjectile* pProjectile, CAttachments* pAttachments,
+	HOBJECT hCharacter, ModelSkeleton eModelSkeleton, ModelNode eModelNode)
+{
+	const int kMaxObjects = 32;
+	BaseClass* apObjects[kMaxObjects];
+	CAttachmentPosition* apPositions[kMaxObjects];
+	const int cObjects = pAttachments->EnumerateObjects( apObjects, apPositions, kMaxObjects );
+	for ( int iObject = 0; iObject < cObjects; ++iObject )
+	{
+		if ( dynamic_cast<PowerArmor*>( apObjects[iObject] ) )
+		{
+			HandleProjectileImpact( pProjectile, apPositions[iObject], hCharacter, eModelSkeleton, eModelNode );
+		}
+	}
+}
+
+// Retail 0x1013b270. Returns false if the armor is not on.
+bool PowerArmor::AbsorbProjectileDamage(CProjectile* pProjectile, CAttachmentPosition* pPosition)
+{
+	if ( m_eState != kPA_On )
+	{
+		return false;
+	}
+
+	// Retail DAMAGETYPES.TXT: Disc, Sequencer, Cluster, EnemyDisc, ClusterAutoBurst.
+	// In single player and cooperative games, these break the armor and keep all their damage.
+	static const DamageType s_aeArmorBreakers[] =
+		{ (DamageType)37, (DamageType)38, (DamageType)39, (DamageType)48, (DamageType)50 };
+
+	const GameType eGameType = g_pGameServerShell->GetGameType();
+	if ( eGameType == eGameTypeSingle || eGameType == eGameTypeCooperative )
+	{
+		for ( DamageType eType : s_aeArmorBreakers )
+		{
+			if ( pProjectile->GetInstDamageType() == eType )
+			{
+				if ( m_bCanDamage )
+				{
+					Break( pPosition );
+				}
+				return true;
+			}
+		}
+	}
+
+	// Retail also applies the subroutine damage modifiers and adds the Corrode damage of the shot.
+	// Our CProjectile does not have them, so the armor uses the instant damage only.
+	const float fDamage = pProjectile->GetInstDamage();
+	const float fDamageLeft = LTMAX( fDamage - m_fHitPoints, 0.0f );
+	if ( m_bCanDamage )
+	{
+		m_fHitPoints = LTMAX( m_fHitPoints - fDamage, 0.0f );
+	}
+	if ( m_fHitPoints <= 0.0f )
+	{
+		Break( pPosition );
+	}
+
+	pProjectile->SetInstDamage( fDamageLeft );
+	return true;
+}
+
+void PowerArmor::Break(CAttachmentPosition* pPosition)
+{
+	if ( !m_sOnDestroyFX.empty() )
+	{
+		PlayClientFX( const_cast<char*>(m_sOnDestroyFX.c_str()), m_hObject, LTNULL, LTNULL, LTNULL, LTNULL, 0 );
+	}
+
+	CAttachment::Destroy( pPosition->GetAttachment() );
+	pPosition->SetAttachment( LTNULL );
+}
+
+void PowerArmor::TurnOn()
+{
+	m_eState = kPA_TurningOn;
+	SetNextUpdate(0.001f);
+}
+
+void PowerArmor::TurnOff()
+{
+	m_eState = kPA_TurningOff;
+	SetNextUpdate(0.001f);
+}
+
+bool PowerArmor::OnTrigger(HOBJECT hSender, const CParsedMsg &cMsg)
+{
+	static CParsedMsg::CToken s_cTok_On(KEY_TURNON);
+	static CParsedMsg::CToken s_cTok_Off(KEY_TURNOFF);
+	static CParsedMsg::CToken s_cTok_LockOn("ARMOR_LOCK_ON");
+	static CParsedMsg::CToken s_cTok_LockOff("ARMOR_LOCK_OFF");
+	static CParsedMsg::CToken s_cTok_Remove("ARMOR_REMOVE");
+	static CParsedMsg::CToken s_cTok_CanDamage("ARMOR_CAN_DAMAGE");
+	static CParsedMsg::CToken s_cTok_CantDamage("ARMOR_CANT_DAMAGE");
+
+	const bool bOn = ( m_eState == kPA_On || m_eState == kPA_TurningOn );
+
+	if ( cMsg.GetArg(0) == s_cTok_On )
+	{
+		if ( !bOn && m_eLock != kPA_LockedOff )
+		{
+			TurnOn();
+		}
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_Off )
+	{
+		if ( bOn && m_eLock != kPA_LockedOn )
+		{
+			TurnOff();
+		}
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_LockOn )
+	{
+		m_eLock = kPA_LockedOn;
+		if ( !bOn )
+		{
+			TurnOn();
+		}
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_LockOff )
+	{
+		m_eLock = kPA_LockedOff;
+		if ( bOn )
+		{
+			TurnOff();
+		}
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_Remove )
+	{
+		m_bPresent = false;
+		g_pLTServer->RemoveObject( m_hObject );
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_CanDamage )
+	{
+		m_bCanDamage = true;
+	}
+	else if ( cMsg.GetArg(0) == s_cTok_CantDamage )
+	{
+		m_bCanDamage = false;
+	}
+	else
+	{
+		return Prop::OnTrigger( hSender, cMsg );
+	}
+
+	return true;
+}
+#endif
 
 
 BEGIN_CLASS(ShellArmor)

@@ -40,7 +40,12 @@ public:
 
 	void	ApplyPosition(float fScale, int nOffset);
 
+#ifdef _TRONBUILD
+	// Retail 101658e0: the text shows and the HUD item is not hidden.
+	LTBOOL	IsVisible() {return m_bVisible && CHUDItem::IsVisible();}
+#else
 	LTBOOL	IsVisible() {return m_bVisible;}
+#endif
 
 protected:
 	CTimedText				m_Text;

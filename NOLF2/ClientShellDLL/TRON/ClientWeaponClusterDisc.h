@@ -28,6 +28,7 @@ public:
 protected:
 	// add disc firing information to the fire message
 	virtual void  AddExtraFireMessageInfo( bool bFire, ILTMessage_Write *pMsg );
+	virtual bool  IsFireBlockedByEnergy() const { return IsDiscFireBlockedByEnergy(); }
 };
 
 #endif //_ClientWeaponClusterDisc_h_INCLUDED_

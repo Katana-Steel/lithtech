@@ -12,6 +12,11 @@ typedef enum
 	Rating_Stealth,
 	Rating_Efficiency,
 	NUM_RATINGS,
+
+	// The retail names (CRES strings 3850 to 3854) of the three last ratings.
+	Rating_WeaponEfficiency = Rating_Accuracy,
+	Rating_TransferRate = Rating_Stealth,
+	Rating_Processor = Rating_Efficiency,
 } PerformanceRating;
 
 #endif // __RATINGS_H

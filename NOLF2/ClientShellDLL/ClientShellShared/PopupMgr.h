@@ -37,7 +37,11 @@ struct POPUP
 	LTIntPt	sTextOffset;
 	uint16	nTextWidth;
 	uint32	argbTextColor;
-
+#ifdef _TRONBUILD
+	// Retail Tron help files show an image at this place of the popup.
+	LTIntPt	sImageOffset;
+	LTIntPt	sImageSize;
+#endif
 };
 
 class CPopupMgr : public CGameButeMgr
