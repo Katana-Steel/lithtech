@@ -59,6 +59,22 @@ windows, for example in test runs that must not take the focus.
 The run dir links the retail `Movies` folder for the startup movies. A run dir made before this
 link plays no movie: run `tron-rundir.sh` again.
 
+### Application bundle
+
+To start the game from the Finder or the Dock, make a `Tron.app` after the run dir:
+
+```sh
+tools/macos/tron-app.sh build-macos ~/games/tron2 build-macos/rundir
+open build-macos/Tron.app
+```
+
+The bundle holds links to the build, a launcher that starts the game in the run dir, and an icon
+that the script makes from the retail data with `sips` and `iconutil`. The 16 and 32 pixel sizes use
+the 32x32 icon of `Tron.exe`. The larger sizes use the disc of the help image `HelpImg_Disc.dtx`
+in `Game.rez` (`tools/macos/rez-dtx.mjs`).
+Nothing of the retail data goes into the repository. Make the bundle again if you move the run dir.
+Arguments after `open build-macos/Tron.app --args` go to the game.
+
 ### Retina displays
 
 ANGLE makes the drawable in pixels, so on a Retina display
