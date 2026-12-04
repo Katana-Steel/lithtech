@@ -245,3 +245,36 @@ ADD_ANIM_PROP(FireStream)				//  kAP_FireStream
 ADD_ANIM_PROP(FireSecondaryStream)		//  kAP_FireSecondaryStream
 ADD_ANIM_PROP(FireStreamEnd)			//  kAP_FireStreamEnd
 ADD_ANIM_PROP(FireSecondaryStreamEnd)	//  kAP_FireSecondaryStreamEnd
+
+#ifdef _TRONBUILD
+// Tron props. They stay after the NOLF2 props so that the saved values do not change.
+ADD_ANIM_PROP(ActivateHigh)
+ADD_ANIM_PROP(ActivateMedium)
+ADD_ANIM_PROP(ActivateLow)
+ADD_ANIM_PROP(AimSecondary)
+ADD_ANIM_PROP(BangHigh)
+ADD_ANIM_PROP(BangMedium)
+ADD_ANIM_PROP(Center)
+ADD_ANIM_PROP(DamageEnergyClawed)
+ADD_ANIM_PROP(DamagePrankstered)
+ADD_ANIM_PROP(DamageProded)
+ADD_ANIM_PROP(DanceLoop)
+ADD_ANIM_PROP(Dismiss)
+ADD_ANIM_PROP(EnergySuck)
+ADD_ANIM_PROP(ExaminingHigh)
+ADD_ANIM_PROP(ExaminingLow)
+ADD_ANIM_PROP(Glitch)
+ADD_ANIM_PROP(Greet)
+ADD_ANIM_PROP(IONode)
+ADD_ANIM_PROP(Kick)
+ADD_ANIM_PROP(LeanBackRail)
+ADD_ANIM_PROP(LeanLeftRail)
+ADD_ANIM_PROP(LeanRightRail)
+ADD_ANIM_PROP(Left)
+ADD_ANIM_PROP(Preach)
+ADD_ANIM_PROP(Recharge)
+ADD_ANIM_PROP(RezIn)
+ADD_ANIM_PROP(Right)
+ADD_ANIM_PROP(SmashFront)
+ADD_ANIM_PROP(Talk)
+#endif

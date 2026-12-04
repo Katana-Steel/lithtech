@@ -8,15 +8,19 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenKeyboard.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
+#include "RetailStrings.h"
 #include "GameSettings.h"
 #include "InterfaceMgr.h"
 
 namespace
 {
+	// Retail CRES help string (CSHELL 0x1006538e).
+	const uint32 kStrHelpAutoCenter = 159;
+
 	int kGap = 200;
 	int kWidth = 200;
 }
@@ -72,13 +76,10 @@ LTBOOL CScreenKeyboard::Build()
 	FormatString(IDS_YES,szYes,sizeof(szYes));
 	FormatString(IDS_NO,szNo,sizeof(szNo));
 
-	m_pLookCtrl = AddToggle(IDS_MOUSE_LOOKSPRING, IDS_HELP_LOOKSPRING, kGap, &m_bAutoCenter );
+	m_pLookCtrl = AddToggle(IDS_MOUSE_LOOKSPRING, kStrHelpAutoCenter, kGap, &m_bAutoCenter );
 	m_pLookCtrl->SetOnString(szYes);
 	m_pLookCtrl->SetOffString(szNo);
 
-	pSlider = AddSlider(IDS_VEHICLETURN, IDS_HELP_VEHICLETURN, kGap, kWidth, -1, &m_nVehicleTurn);
-	pSlider->SetSliderRange(50, 150);
-	pSlider->SetSliderIncrement(5);
 
 
 	// Make sure to call the base class
@@ -89,7 +90,7 @@ LTBOOL CScreenKeyboard::Build()
 
 }
 
-uint32 CScreenKeyboard::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenKeyboard::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -138,4 +139,10 @@ void CScreenKeyboard::OnFocus(LTBOOL bFocus)
 		pProfile->Save();
 	}
 	CBaseScreen::OnFocus(bFocus);
+}
+void CScreenKeyboard::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
+{
+	if (dwHelpId == kStrHelpAutoCenter && LoadRetailString(dwHelpId, buffer, bufLen))
+		return;
+	CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
 }

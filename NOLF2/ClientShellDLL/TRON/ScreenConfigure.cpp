@@ -8,12 +8,27 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenConfigure.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
 #include "ClientRes.h"
-#include "dinput.h"
+#include <SDL.h>
+
+namespace
+{
+	// SDL gives key names in UTF-8. Count code points, not bytes.
+	size_t CountCharacters(const char* pszUtf8)
+	{
+		size_t nCount = 0;
+		for (const unsigned char* p = (const unsigned char*)pszUtf8; *p; ++p)
+		{
+			if ((*p & 0xC0) != 0x80)
+				++nCount;
+		}
+		return nCount;
+	}
+}
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
 
@@ -392,7 +407,7 @@ LTBOOL CScreenConfigure::HandleKeyDown(int key, int rep)
 
 	switch (key)
 	{
-	case VK_DELETE:
+	case SDLK_DELETE:
 		{
 			// Unassign the key
 			if (!m_bWaitingForKey && !m_fInputPauseTimeLeft)
@@ -426,7 +441,7 @@ LTBOOL CScreenConfigure::HandleKeyDown(int key, int rep)
 }
 
 
-uint32 CScreenConfigure::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenConfigure::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	switch(dwCommand)
 	{
@@ -564,7 +579,7 @@ LTBOOL CScreenConfigure::SetCurrentSelection (DeviceInput* pInput)
 		if (pInput->m_DeviceType == DEVICETYPE_KEYBOARD)
 		{
 
-			if (_mbstrlen(pInput->m_ControlName) != 1)
+			if (CountCharacters(pInput->m_ControlName) != 1)
 			{
 				Bind(nCommand, diCode, pInput->m_ControlName, pInput->m_DeviceType);
 			}
@@ -594,13 +609,14 @@ LTBOOL CScreenConfigure::KeyRemappable (DeviceInput* pInput)
     if (!g_pLTClient) return LTFALSE;
 
 	uint16 nDIK = pInput->m_ControlCode;
-	if (nDIK == DIK_ESCAPE)
+	if (nDIK == SDL_SCANCODE_ESCAPE)
         return LTFALSE;
-	if (nDIK == DIK_PAUSE)
+	if (nDIK == SDL_SCANCODE_PAUSE)
         return LTFALSE;
-	if (nDIK >= DIK_F1 && nDIK <= DIK_F10)
+	if (nDIK >= SDL_SCANCODE_F1 && nDIK <= SDL_SCANCODE_F10)
         return LTFALSE;
-	if (nDIK >= DIK_F11 && nDIK <= DIK_F15)
+	if ((nDIK >= SDL_SCANCODE_F11 && nDIK <= SDL_SCANCODE_F12) ||
+		(nDIK >= SDL_SCANCODE_F13 && nDIK <= SDL_SCANCODE_F15))
         return LTFALSE;
 
 
@@ -764,12 +780,9 @@ uint32 CScreenConfigure::GetControlType(uint32 deviceType, char *controlName)
 	bool bFound = false;
 	while (pObj != NULL && !bFound)
 	{
-		if (pObj->m_ObjectName != NULL)
-		{
-			bFound = (strcmp (controlName, pObj->m_ObjectName) == 0);
-			if (bFound)
-				type = pObj->m_ObjectType;
-		}
+		bFound = (strcmp (controlName, pObj->m_ObjectName) == 0);
+		if (bFound)
+			type = pObj->m_ObjectType;
 		pObj = pObj->m_pNext;
 	}
 	return type;

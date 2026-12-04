@@ -8,15 +8,20 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ScreenMouse.h"
 #include "ScreenMgr.h"
 #include "ScreenCommands.h"
+#include "RetailStrings.h"
+#include "ClientRes.h"
 #include "GameSettings.h"
 #include "InterfaceMgr.h"
 
 namespace
 {
+	// Retail CRES help string (CSHELL 0x1006f31a).
+	const uint32 kStrHelpSmoothing = 195;
+
 	int kGap = 200;
 	int kWidth = 200;
 
@@ -31,6 +36,7 @@ CScreenMouse::CScreenMouse()
 {
 
     m_bInvertY = LTFALSE;
+    m_bInvertLCMouse = LTFALSE;
     m_bMouseLook = LTFALSE;
 	m_nInputRate = 0;
 	m_nSensitivity = 0;
@@ -70,7 +76,7 @@ LTBOOL CScreenMouse::Build()
 	m_pSensitivityCtrl->SetSliderIncrement(1);
 
 	//mouse responsiveness
-	m_pInputCtrl=AddSlider(IDS_MOUSE_INPUTRATE, IDS_HELP_MOUSE_INPUT, kGap, kWidth, -1,  &m_nInputRate);
+	m_pInputCtrl=AddSlider(IDS_MOUSE_INPUTRATE, kStrHelpSmoothing, kGap, kWidth, -1,  &m_nInputRate);
 	m_pInputCtrl->SetSliderRange(0, 40);
 	m_pInputCtrl->SetSliderIncrement(2);
 
@@ -79,9 +85,10 @@ LTBOOL CScreenMouse::Build()
 	pToggle->SetOnString(szYes);
 	pToggle->SetOffString(szNo);
 
-	CLTGUISlider *pSlider = AddSlider(IDS_VEHICLETURN, IDS_HELP_VEHICLETURN, kGap, kWidth, -1, &m_nVehicleTurn);
-	pSlider->SetSliderRange(50, 150);
-	pSlider->SetSliderIncrement(5);
+	pToggle = AddToggle(IDS_LC_INVERT_MOUSE, IDS_HELP_LC_INVERT_MOUSE, kGap, &m_bInvertLCMouse );
+	pToggle->SetOnString(szYes);
+	pToggle->SetOffString(szNo);
+
 
 
 	// Make sure to call the base class
@@ -92,7 +99,7 @@ LTBOOL CScreenMouse::Build()
 
 }
 
-uint32 CScreenMouse::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
+uint32 CScreenMouse::OnCommand(uint32 dwCommand, uintptr_t dwParam1, uint32 dwParam2)
 {
 	return CBaseScreen::OnCommand(dwCommand,dwParam1,dwParam2);
 };
@@ -108,6 +115,7 @@ void CScreenMouse::OnFocus(LTBOOL bFocus)
 		pProfile->SetMouse();
 		m_bMouseLook = pProfile->m_bMouseLook;
 		m_bInvertY = pProfile->m_bInvertY;
+		m_bInvertLCMouse = pProfile->m_bInvertLCMouse;
 
 		m_nInputRate = pProfile->m_nInputRate;
 
@@ -123,6 +131,7 @@ void CScreenMouse::OnFocus(LTBOOL bFocus)
 
 		pProfile->m_bMouseLook = m_bMouseLook;
 		pProfile->m_bInvertY = m_bInvertY;
+		pProfile->m_bInvertLCMouse = m_bInvertLCMouse;
 		pProfile->m_nInputRate = m_nInputRate;
 		pProfile->m_nSensitivity = m_nSensitivity;
 		pProfile->m_nVehicleTurn = m_nVehicleTurn;
@@ -131,4 +140,10 @@ void CScreenMouse::OnFocus(LTBOOL bFocus)
 		pProfile->Save();
 	}
 	CBaseScreen::OnFocus(bFocus);
+}
+void CScreenMouse::GetHelpString(uint32 dwHelpId, uint16 nControlIndex, char *buffer, int bufLen)
+{
+	if (dwHelpId == kStrHelpSmoothing && LoadRetailString(dwHelpId, buffer, bufLen))
+		return;
+	CBaseScreen::GetHelpString(dwHelpId, nControlIndex, buffer, bufLen);
 }

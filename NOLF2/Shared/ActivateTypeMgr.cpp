@@ -379,7 +379,8 @@ CActivateTypeHandler::CActivateTypeHandler()
 :	m_pBase		( LTNULL ),
 	m_nId		( ATMGR_INVALID_ID ),
 	m_bDisabled	( false ),
-	m_eState	( ACTIVATETYPE::eOn )
+	m_eState	( ACTIVATETYPE::eOn ),
+	m_nSFXId	( SFX_ACTIVATEOBJECT_ID )
 {
 
 }
@@ -406,11 +407,12 @@ CActivateTypeHandler::~CActivateTypeHandler()
 //
 // ----------------------------------------------------------------------- //
 
-void CActivateTypeHandler::Init( LPBASECLASS pObj )
+void CActivateTypeHandler::Init( LPBASECLASS pObj, uint8 nSFXId /* = SFX_ACTIVATEOBJECT_ID */ )
 {
 	if( !pObj ) return;
 
 	m_pBase		= pObj;
+	m_nSFXId	= nSFXId;
 }
 
 // ----------------------------------------------------------------------- //
@@ -474,6 +476,10 @@ void CActivateTypeHandler::CreateActivateTypeMsg()
 	if( !m_pBase || !m_pBase->m_hObject || (m_nId == (uint8)ATMGR_INVALID_ID) )
 		return;
 
+	// An object with its own special FX id writes its special FX message itself.
+	if( m_nSFXId != SFX_ACTIVATEOBJECT_ID )
+		return;
+
 	// Send the parent object first...
 	
 	CAutoMessage cMsg;
@@ -529,7 +535,7 @@ void CActivateTypeHandler::SetDisabled( bool bDis, bool bSendToClient /* = true 
 
 		CAutoMessage cMsg;
 		cMsg.Writeuint8( MID_SFX_MESSAGE );
-		cMsg.Writeuint8( SFX_ACTIVATEOBJECT_ID );
+		cMsg.Writeuint8( m_nSFXId );
 		cMsg.WriteObject( m_pBase->m_hObject );
 		cMsg.Writeuint8( ACTIVATEFX_DISABLED );
 		cMsg.Writebool( m_bDisabled );
@@ -542,7 +548,7 @@ void CActivateTypeHandler::SetDisabled( bool bDis, bool bSendToClient /* = true 
 		{
 			CAutoMessage cMsg;
 			cMsg.Writeuint8( MID_SFX_MESSAGE );
-			cMsg.Writeuint8( SFX_ACTIVATEOBJECT_ID );
+			cMsg.Writeuint8( m_nSFXId );
 			cMsg.WriteObject( (*iter) );
 			cMsg.Writeuint8( ACTIVATEFX_DISABLED );
 			cMsg.Writebool( m_bDisabled );
@@ -578,7 +584,7 @@ void CActivateTypeHandler::SetState( ACTIVATETYPE::State eState, bool bSendToCli
 		
 		CAutoMessage cMsg;
 		cMsg.Writeuint8( MID_SFX_MESSAGE );
-		cMsg.Writeuint8( SFX_ACTIVATEOBJECT_ID );
+		cMsg.Writeuint8( m_nSFXId );
 		cMsg.WriteObject( m_pBase->m_hObject );
 		cMsg.Writeuint8( ACTIVATEFX_STATE);
 		cMsg.Writeuint8( m_eState );
@@ -591,7 +597,7 @@ void CActivateTypeHandler::SetState( ACTIVATETYPE::State eState, bool bSendToCli
 		{
 			CAutoMessage cMsg;
 			cMsg.Writeuint8( MID_SFX_MESSAGE );
-			cMsg.Writeuint8( SFX_ACTIVATEOBJECT_ID );
+			cMsg.Writeuint8( m_nSFXId );
 			cMsg.WriteObject( (*iter) );
 			cMsg.Writeuint8( ACTIVATEFX_STATE );
 			cMsg.Writeuint8( m_eState );

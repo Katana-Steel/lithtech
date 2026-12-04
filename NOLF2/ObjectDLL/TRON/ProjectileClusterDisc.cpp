@@ -11,13 +11,16 @@
 // ----------------------------------------------------------------------- //
 
 
-#include "Stdafx.h"
+#include "StdAfx.h"
 #include "FXButeMgr.h"
 #include "ProjectileDisc.h"
 #include "ProjectileClusterDisc.h"
 #include "WeaponFireInfo.h"
 #include "Weapons.h"
 #include "Weapon.h"
+#include "Explosion.h"
+#include "SubroutineButes.h"
+#include "VersionMgr.h"
 
 //
 // LithTech Macros
@@ -26,363 +29,184 @@ BEGIN_CLASS(CClusterDisc)
 END_CLASS_DEFAULT_FLAGS(CClusterDisc, CDisc, NULL, NULL, CF_HIDDEN)
 
 
-// ----------------------------------------------------------------------- //
-//
-//	FUNCTION:	CClusterDisc::CClusterDisc()
-//
-//	PURPOSE:	basic constructor
-//
-// ----------------------------------------------------------------------- //
-
 CClusterDisc::CClusterDisc()
 	: CDisc()
-	, m_lShardReleaseAngle()
 {
 }
-
-
-// ----------------------------------------------------------------------- //
-//
-//	FUNCTION:	CClusterDisc::~CClusterDisc()
-//
-//	PURPOSE:	boring destructor
-//
-// ----------------------------------------------------------------------- //
 
 CClusterDisc::~CClusterDisc()
 {
 }
 
+// Retail 0x10035c40 and 0x10035ce0 save the burst times relative to the server time.
+void CClusterDisc::Save( ILTMessage_Write *pMsg, uint32 dwSaveFlags )
+{
+	CDisc::Save( pMsg, dwSaveFlags );
+	if ( !pMsg )
+	{
+		return;
+	}
+
+	SAVE_BYTE( m_nBurstExplosionAmmoId );
+	SAVE_TIME( m_fBurstStartTime );
+	SAVE_FLOAT( m_fExplosionSuppressTime );
+}
+
+void CClusterDisc::Load( ILTMessage_Read *pMsg, uint32 dwLoadFlags )
+{
+	CDisc::Load( pMsg, dwLoadFlags );
+	if ( !pMsg || g_pVersionMgr->GetCurrentSaveVersion() < CVersionMgr::kSaveVersion__TronDiscFlight )
+	{
+		return;
+	}
+
+	if ( g_pVersionMgr->GetCurrentSaveVersion() < CVersionMgr::kSaveVersion__TronClusterBurst )
+	{
+		// Older saves have the shard angles and the shard count, and no burst times.
+		uint32 nAngles;
+		LOAD_DWORD( nAngles );
+		for ( uint32 i = 0; i < nAngles; ++i )
+		{
+			float fUnused;
+			LOAD_FLOAT( fUnused );
+			LOAD_FLOAT( fUnused );
+		}
+		int nUnused;
+		LOAD_INT( nUnused );
+		LOAD_BYTE( m_nBurstExplosionAmmoId );
+		m_fBurstStartTime = g_pLTServer->GetTime();
+		CLUSTERDISCCLASSDATA const *pClusterData = m_pAmmoData && m_pAmmoData->pProjectileFX ?
+			dynamic_cast< CLUSTERDISCCLASSDATA const* >( m_pAmmoData->pProjectileFX->pClassData ) : LTNULL;
+		m_fExplosionSuppressTime = pClusterData ? pClusterData->fInitialExplosionSuppressTime : 0.0f;
+		g_pLTServer->CPrint( "CClusterDisc: old save, the burst time starts at the load" );
+		return;
+	}
+
+	LOAD_BYTE( m_nBurstExplosionAmmoId );
+	LOAD_TIME( m_fBurstStartTime );
+	LOAD_FLOAT( m_fExplosionSuppressTime );
+}
 
 // ----------------------------------------------------------------------- //
 //
-//	ROUTINE:	CDisc::Setup()
+//	ROUTINE:	CClusterDisc::Setup()
 //
-//	PURPOSE:	Specialize the projectile disc setup (called externally)...
+//	PURPOSE:	Retail 0x10035540: the burst cannot start before the
+//				InitialExplosionSuppressTime of the class data.
 //
 // ----------------------------------------------------------------------- //
 
 LTBOOL CClusterDisc::Setup( CWeapon const *pWeapon, WeaponFireInfo const &info )
 {
-	// setup the base class
 	LTBOOL bResult = CDisc::Setup( pWeapon, info );
 
-	// determine the angle (with no perturb) between shards in the spread
-	float fYawBetweenShards = 2.0f * info.fHorizontalSpread / static_cast< float >( info.nNumberOfShards );
-//	fYawBetweenShards = DegreesToRadians( 180.0f );
-	//float fYawBetweenShards = DegreesToRadians( 180.0f );
+	CLUSTERDISCCLASSDATA const *pClusterData = m_pAmmoData && m_pAmmoData->pProjectileFX ?
+		dynamic_cast< CLUSTERDISCCLASSDATA const* >( m_pAmmoData->pProjectileFX->pClassData ) : LTNULL;
+	m_fExplosionSuppressTime = pClusterData ? pClusterData->fInitialExplosionSuppressTime : 0.0f;
+	m_fBurstStartTime = g_pLTServer->GetTime();
 
-	// start this angle at the "left" shard, we will
-	// increment it as we work our way to the "right"
-	float fOverallAngle = ( -info.fHorizontalSpread + fYawBetweenShards / 2.0f );
-
-	// for every shard, create an angle for it
-	for ( int i = 0; i < info.nNumberOfShards; ++i )
+	// Retail 0x100d029f: the burst makes an explosion with the ammo of the Cluster subroutine version.
+	m_nBurstExplosionAmmoId = WMGR_INVALID_ID;
+	if ( kSubroutineVersionNone != info.nSubroutineVersion && pWeapon && pWeapon->GetWeaponData()->szSubroutineNeeded )
 	{
-		ClusterDiscAngle a;
-
-		// determine yaw
-		a.fYaw = fOverallAngle;
-		fOverallAngle += fYawBetweenShards;
-
-		// hardcode pitch for now
-		a.fPitch = GetRandom( -info.fVerticalSpread, info.fVerticalSpread );
-//		a.fPitch = DegreesToRadians( GetRandom( -info.fVerticalSpread, info.fVerticalSpread ) );
-
-		m_lShardReleaseAngle.push_back( a );
+		const std::string strAmmo = GetSubroutineVersionString( pWeapon->GetWeaponData()->szSubroutineNeeded,
+			"BurstExplosionAmmoName", info.nSubroutineVersion, info.bSubroutineCorrupt );
+		AMMO const *pBurstAmmo = strAmmo.empty() ? LTNULL : g_pWeaponMgr->GetAmmo( strAmmo.c_str() );
+		GetSubroutineVersionFloat( pWeapon->GetWeaponData()->szSubroutineNeeded, "ExplosionDamageMultiplier",
+			info.nSubroutineVersion, info.bSubroutineCorrupt, m_fExplosionDamageMultiplier );
+		if ( pBurstAmmo )
+		{
+			m_nBurstExplosionAmmoId = (uint8)pBurstAmmo->nId;
+		}
+		else if ( !strAmmo.empty() )
+		{
+			g_pLTServer->CPrint( "CClusterDisc: no ammo %s, the burst makes no explosion", strAmmo.c_str() );
+		}
 	}
-
-	// check the results
-	ClusterAngleList::const_iterator citer;
-	for( citer = m_lShardReleaseAngle.begin(), i = 0;
-	     citer != m_lShardReleaseAngle.end();
-	     ++citer, ++i )
+	else if ( IsPlayer( info.hFiredFrom ) )
 	{
-		g_pLTServer->DebugOut( "Shard %d:"
-		                       " %6.4f %6.4f,"
-		                       " %6.4f %6.4f\n",
-		                       i,
-		                       citer->fYaw, citer->fPitch,
-		                       RadiansToDegrees( citer->fYaw ), RadiansToDegrees( citer->fPitch ) );
+		g_pLTServer->CPrint( "CClusterDisc: the shot has no Cluster subroutine version, the burst makes no explosion" );
 	}
 
 	return bResult;
 }
 
-
 // ----------------------------------------------------------------------- //
 //
-//	FUNCTION:	CClusterDisc::HandleTouch()
+//	ROUTINE:	CClusterDisc::EnterReturnMode()
 //
-//	PURPOSE:	Filter out touching with shards, then handle as normal
+//	PURPOSE:	Retail 0x10035620: a hit on the main world gives no burst.
+//				A hit on another object (a character, a world model) bursts.
+//				Without a hit object, the disc bursts after the suppress time.
 //
 // ----------------------------------------------------------------------- //
 
-void CClusterDisc::HandleTouch( HOBJECT hObj )
+void CClusterDisc::EnterReturnMode( HOBJECT hObj )
 {
-	//
-	// Setup information about this object
-	//
-
-	// get this object's projectile data
-	PROJECTILEFX const *pClusterProjectileFX = m_pAmmoData->pProjectileFX;
-	ASSERT( 0 != pClusterProjectileFX );
-
-	// get this object's projectile class data
-	CLUSTERDISCCLASSDATA *pClusterData =
-		dynamic_cast< CLUSTERDISCCLASSDATA* >( pClusterProjectileFX->pClassData );
-	ASSERT( 0 != pClusterData );
-
-	//
-	// Find what types of shards this object produces
-	//
-
-	// get the shard's weapon type
-	WEAPON const *pShardWeaponData = g_pWeaponMgr->GetWeapon( pClusterData->szShardWeaponName );
-	ASSERT( 0 != pShardWeaponData );
-
-	// get the shard's weapon's ammo type
-	AMMO const *pShardAmmoData = g_pWeaponMgr->GetAmmo( pShardWeaponData->nDefaultAmmoId );
-	ASSERT( 0 != pShardAmmoData );
-
-	// get the shard's weapon's ammo's projectile type
-	PROJECTILEFX const *pShardProjectileFX = pShardAmmoData->pProjectileFX;
-	ASSERT( 0 != pShardProjectileFX );
-
-	// get the shard's weapon's ammo's projectile class name
-	char const *szShardClassName = pShardProjectileFX->szClass;
-	ASSERT( 0 != szShardClassName );
-
-	//
-	// Setup information about the object we've hit
-	//
-
-	// get the other object's class
-	HCLASS hOtherObjectClass = g_pLTServer->GetObjectClass( hObj );
-	ASSERT( 0 != hOtherObjectClass );
-
-	// get the other object's class name
-	LTRESULT ltResult;
-	char szOtherObjectClassName[ 4096 ];
-	ltResult = g_pLTServer->GetClassName( hOtherObjectClass, szOtherObjectClassName, 4096 );
-	ASSERT( LT_OK == ltResult );
-
-	//
-	// NOW, the previous amout of work of this bloated piece of crap
-	// is all in place so we can test if this object is a shard type
-	// of the original object, and if so, do NOT HandleTouch.
-	//
-
-
-	// find the name of the shard's projectile class
-	if ( 0 != stricmp( szShardClassName, szOtherObjectClassName ) )
+	bool bBurst;
+	if ( hObj )
 	{
-		// the don't match, handle as normal
-		CDisc::HandleTouch( hObj );
+		bBurst = ( LT_YES != g_pPhysicsLT->IsWorldObject( hObj ) );
 	}
-}
-
-
-// ----------------------------------------------------------------------- //
-//
-//	FUNCTION:	CClusterDisc::EnterReturnMode()
-//
-//	PURPOSE:	Handle the cluter bursting and the main part returning
-//
-// ----------------------------------------------------------------------- //
-
-void CClusterDisc::EnterReturnMode( bool bImpact )
-{
-	if ( !bImpact )
+	else
 	{
-		//
-		// The disc is NOT entereing return mode due to an impact, so create
-		// the shards.  This is here because the shards had a tendancy to
-		// get created outside the world (not very good).
-		//
-
-		// get the projectile data
-		PROJECTILEFX const *pProjectileFX = m_pAmmoData->pProjectileFX;
-		ASSERT( 0 != pProjectileFX );
-
-		// get the projectile class data
-		CLUSTERDISCCLASSDATA *pClusterData =
-			dynamic_cast< CLUSTERDISCCLASSDATA* >( pProjectileFX->pClassData );
-		ASSERT( 0 != pClusterData );
-
-		// get and normalize the forward velocity vector
-		LTVector vNormalizedVelocity;
-		g_pPhysicsLT->GetVelocity( m_hObject, &vNormalizedVelocity );
-		vNormalizedVelocity.Normalize();
-
-		// get a matrix to transform from disc space to world space
-		LTRotation rotDiscRot;
-		g_pLTServer->GetObjectRotation( m_hObject, &rotDiscRot );
-
-		// create a rotation using the forward velocity and the current "up" vector...
-		LTRotation rotMasterRotation( vNormalizedVelocity, rotDiscRot.Up() );
-
-		// so we can generate a disc space to world space matrix
-		LTMatrix mTrans;
-		rotMasterRotation.ConvertToMatrix( mTrans );
-
-		// create the shards
-		ClusterAngleList::const_iterator citer;
-		for( citer = m_lShardReleaseAngle.begin();
-			 citer != m_lShardReleaseAngle.end();
-			 ++citer )
-		{
-			// create the forward vector for this shard
-			// NOTE: the DetermineShardForwardVector uses a method
-			// particular to the needs of this function, so
-			// the results it returns may be strange.  Check
-			// the function itself for an explanation
-			LTVector vShardForward;
-			DetermineShardForwardVector( &vShardForward, citer->fYaw, citer->fPitch );
-
-			// transform the vector into world space
-			vShardForward = mTrans * vShardForward;
-
-			// launch shard
-			LaunchShard( vShardForward );
-		}
+		bBurst = ( g_pLTServer->GetTime() - m_fBurstStartTime >= m_fExplosionSuppressTime );
 	}
 
-	// test the rotation
-	CDisc::EnterReturnMode( bImpact );
+	if ( getenv( "LT_DEBUG_DISC" ) )
+	{
+		g_pLTServer->CPrint( "LTDISC cluster return obj=%s flight=%.2f burst=%d", hObj ? GetObjectName( hObj ) : "none",
+			g_pLTServer->GetTime() - m_fBurstStartTime, bBurst ? 1 : 0 );
+	}
+
+	if ( bBurst )
+	{
+		Burst();
+	}
+	CDisc::EnterReturnMode( hObj );
 }
 
-
-// ----------------------------------------------------------------------- //
-//
-//	FUNCTION:	CClusterDisc::DetermineShardForwardVector()
-//
-//	PURPOSE:	Given a yaw, a pitch, and a magnitude, generate a "forward" vector
-//
-// ----------------------------------------------------------------------- //
-
-void CClusterDisc::DetermineShardForwardVector( LTVector *pvForward,
-                                                float fYaw,
-                                                float fPitch,
-                                                float fMagnitude )
+// Retail 0x100356c0: the explosion, then the BurstEffectName of the subroutine. Retail data has no burst effect name.
+void CClusterDisc::Burst()
 {
-	//
-	// I'm using a modified version of spherical coordinates.
-	// Typically phi is measured from the vertical axis (the
-	// Y axis in this case, because it's a Y-up world), but
-	// I'm going to measure it from the horizontal plane.
-	// Furthur, theta typically is measured from X, but
-	// because of the transforms involved, I'm measuring
-	// it from the Z.
-	// Examples:  (remember, Y-up world)
-	//    ( r, theta, phi )
-	//    ( 1, 0, 0 )     ->  +Z axis
-	//    ( 1, 0, 90 )    ->  +Y axis
-	//    ( 1, 90, 0 )    ->  +X axis
-	//    ( 1, -90, -45 ) ->  along line Y = X, pointing down
-	//
-
-	ASSERT( ( -MATH_HALFPI < fPitch ) && ( MATH_HALFPI > fPitch ) );
-
-	pvForward->x = fMagnitude * ltcosf( fPitch ) * ltsinf( fYaw );
-	pvForward->y = fMagnitude * ltsinf( fPitch );
-	pvForward->z = fMagnitude * ltcosf( fPitch ) * ltcosf( fYaw );
+	CreateBurstExplosion();
 }
 
-
-// ----------------------------------------------------------------------- //
-//
-//	FUNCTION:	CClusterDisc::LaunchShard()
-//
-//	PURPOSE:	Take the forward vector and launch a shard in that direction
-//
-// ----------------------------------------------------------------------- //
-
-void CClusterDisc::LaunchShard( LTVector const &vForward )
+// Retail 0x100356e0: the explosion gets message 0x3f3, and its Setup also sends the ImpactFX of the burst ammo.
+void CClusterDisc::CreateBurstExplosion()
 {
-	WeaponFireInfo fireInfo;
-
-	// the shard has the same "owner" as the disc
-	fireInfo.hFiredFrom = GetFiredFrom();
-
-	// no test object (this is more for AIs)
-	fireInfo.hTestObj = 0;
-
-	// set the direction of the shard
-	fireInfo.vPath = vForward;
-
-	// get the position to start the shard
-	LTVector vPos;
-	g_pLTServer->GetObjectPos( m_hObject, &vPos );
-
-	// set the flash and fire position to the same as the disc
-	fireInfo.vFirePos = vPos;
-	fireInfo.vFlashPos = vPos;
-
-	// set the timestame
-	fireInfo.nFireTimestamp = static_cast< uint32 >( g_pLTServer->GetTime() * 1000.0f );
-
-	// type of disc tracking
-	fireInfo.nDiscTrackingType = MPROJ_DISC_TRACKING_CONTROL_LINE;
-
-	// control vector to help with controlling the disc
-	fireInfo.vControlDirection = vForward;
-
-	// control location to help with controlling the disc
-	fireInfo.vControlPosition = vPos;
-
-	// an object needed if the disc is homing in on an object
-	fireInfo.hObjectTarget = 0;
-
-	// Optional socket for the disc to return to.
-	fireInfo.hSocket = 0;
-
-	fireInfo.fDiscReleaseAngle = 0;
-
-	//
-	// Create the projectile
-	//
-
-	// NOTE: because of the interdependancies of the code, you
-	// cannot fire a projectile without a weapon, which also means
-	// that you have to have a CWeapons too.  It works, but BLAH!
-
-	// projectile info for the cluster
-	PROJECTILEFX const *pProjectileFX = m_pAmmoData->pProjectileFX;
-	ASSERT( 0 != pProjectileFX );
-
-	// get the cluster class data
-	CLUSTERDISCCLASSDATA *pClusterData =
-		dynamic_cast< CLUSTERDISCCLASSDATA* >( pProjectileFX->pClassData );
-	ASSERT( 0 != pClusterData );
-
-	// get the shard's weapon struct
-	WEAPON const *pWeaponData = g_pWeaponMgr->GetWeapon( pClusterData->szShardWeaponName );
-	ASSERT( 0 != pWeaponData );
-	if ( 0 == pWeaponData )
+	if ( WMGR_INVALID_ID == m_nBurstExplosionAmmoId )
 	{
 		return;
 	}
 
-	// here's that weapons structure (blah!)
-	CWeapons weapons;
+	HCLASS hClass = g_pLTServer->GetClass( "Explosion" );
+	if ( !hClass )
+	{
+		g_pLTServer->CPrint( "CClusterDisc: no Explosion class, the burst makes no explosion" );
+		return;
+	}
 
-	// init the weapons with the projectile data (blah!)
-	weapons.Init( m_hObject );
+	ObjectCreateStruct theStruct;
+	INIT_OBJECTCREATESTRUCT( theStruct );
+	g_pLTServer->GetObjectPos( m_hObject, &theStruct.m_Pos );
+	LTVector vDir;
+	g_pPhysicsLT->GetVelocity( m_hObject, &vDir );
+	if ( vDir.MagSqr() > MATH_EPSILON )
+	{
+		vDir.Normalize();
+		LTVector const vUp = ( fabsf( vDir.y ) > 0.99f ) ? LTVector( 1.0f, 0.0f, 0.0f ) : LTVector( 0.0f, 1.0f, 0.0f );
+		theStruct.m_Rotation = LTRotation( vDir, vUp );
+	}
+	else
+	{
+		g_pLTServer->GetObjectRotation( m_hObject, &theStruct.m_Rotation );
+	}
 
-	// add the shard as the only weapon it will contain (blah!)
-	weapons.ObtainWeapon( pWeaponData->nId );
-
-	// change the weapon to the shard (blah!)
-	weapons.ChangeWeapon( pWeaponData->nId );
-
-	// get the CWeapon pointer from the weapons thingy (blah!)
-	CWeapon* pWeapon = weapons.GetCurWeapon();
-	if (!pWeapon) return;
-
-	// set the ammo using the default ammo (blah!)
-	weapons.SetAmmo( pWeapon->GetAmmoId() );
-
-	// fire the weapon (blah!)
-	pWeapon->Fire( fireInfo );
+	Explosion *pExplosion = (Explosion*)g_pLTServer->CreateObject( hClass, &theStruct );
+	if ( pExplosion )
+	{
+		pExplosion->SetDamageMultiplier( m_fExplosionDamageMultiplier );
+		pExplosion->SetupWithImpactFX( GetFiredFrom(), m_nBurstExplosionAmmoId );
+	}
 }

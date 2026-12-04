@@ -111,8 +111,8 @@ public:
 	//maxiumum angular velocity
 	float			m_fMaxAngVel;
 
-	//the last time that this node was updated
-	clock_t			m_LastUpdate;
+	//the last engine time that this node was updated, negative before the first update
+	float			m_fLastUpdate;
 
 	//the node holds a pointer back to its manager, this normally isn't
 	//a good thing since it results in cyclic dependencies, but it is

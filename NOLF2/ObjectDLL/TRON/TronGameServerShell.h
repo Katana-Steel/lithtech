@@ -37,10 +37,12 @@ class CTronGameServerShell : public CGameServerShell
 
 		// Tron specific MID_ messages
 		void HandlePlayerCompile(HCLIENT hSender, ILTMessage_Read *pMsg);
+		void HandleSwatMeleeAttack(HCLIENT hSender, ILTMessage_Read *pMsg);
+		void HandleUseEnergy(HCLIENT hSender, ILTMessage_Read *pMsg);
 
 	private:
 
-		virtual CPlayerObj* CreatePlayer(HCLIENT hClient);
+		virtual CPlayerObj* CreatePlayer(HCLIENT hClient, ModelId ePlayerModelId);
 		CTronVersionMgr		m_VersionMgr; // Same as g_pVersionMgr
 		CTronMissionButeMgr	m_MissionButeMgr;	// Same as g_pMissionButeMgr
 		CLightCycleMgr m_LightCycleMgr; // Same as g_pLightCycleMgr

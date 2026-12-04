@@ -94,8 +94,16 @@ public:
 	virtual	void		AddMessage(const char *pszString, eChatMsgType type = kMsgDefault);
 	virtual	void		AddMessage(int nMessageID, eChatMsgType type = kMsgDefault);
 
+#ifdef _TRONBUILD
+	// Retail 1015e990: the multiplayer layout is also the layout on a light cycle in single player.
+	void		SetMultiLayout(bool bMulti);
+#endif
 
 protected:
+
+#ifdef _TRONBUILD
+	void		LoadLayout(const char* pTag);
+#endif
 
 	uint32		m_nMsgColors[kNumChatMsgTypes];
 

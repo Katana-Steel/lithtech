@@ -20,6 +20,11 @@
 #include "SubroutineMgr.h"
 
 
+class CArcSector;
+
+// A procedural dock of the subroutines screen (retail CSHELL.DLL 1004f040).
+// The dock is a base piece on the hub (proc_left_base, proc_right_base or proc_bottom_base).
+// A hooked subroutine adds proc_working, proc_progress, its icon and, for some docks, its build ring.
 class CProceduralCtrl
 {
 public:
@@ -27,15 +32,14 @@ public:
 	~CProceduralCtrl();
 
 	bool			Init(Procedural * pProc);
+	void			ApplyScreenLayout();
 	void			Term();
 
 	bool			Render();
 
 	LTBOOL			OnMouseMove(int mx, int my, PlayerSubroutine * pCursorSub);
 	bool			IsHot() {return m_bHot;}
-
-	//
-	void			SetObject(HOBJECT hObj) {m_hObj = hObj;}
+	bool			HasObject() {return m_hObj != LTNULL;}
 
 	// Accessors
 	Procedural *	GetProc() {return m_pProc;}
@@ -43,35 +47,32 @@ public:
 
 	void			RemoveSub();
 	void			AddSub(PlayerSubroutine * pSub);
-	void			AssociateHObject(HOBJECT hObj, char * szSocketName);
+
+	// The base piece of the dock and the socket of the base that holds the other pieces.
+	void			AssociateHObject(HOBJECT hObj, const char * szSocketName);
 
 private:
+	void			CreateSubPieces();
+	void			DestroySubPieces();
+	void			StartWorkSound();
+	void			StopWorkSound();
 
 	HOBJECT			m_hObj;
 	char			m_szSocketName[32];
-	bool			m_bWorking;
-	// get the node name
 
 	Procedural *	m_pProc;			// which actual procedural do we represent?
 
-	CBaseScaleFX *	CreateFX(char * szModel, char * szSkin, char * szRenderStyle, char *szAnim);
-	void			KillFX(CBaseScaleFX * pFX);	// clean up a single BaseScaleFX
-	void			TransformFX(CBaseScaleFX * pFX, LTransform transform);
-
 	bool			m_bHot;				// flag for when a mouse cursor is over us
-
-	int				m_iSlot;			// slot from 1-5 where it is on screen (may not be used)
+	bool			m_bOver;			// the mouse is in the dock rect, with or without a match
 	LTIntPt			m_CenterPos;		// screen coordinates for center of procedural
 	int				m_iRadius;			// size
 
-	// These are the models that comprise the appearance of the Procedural
-	CBaseScaleFX *	m_pIdleFX;			// waiting
-	CBaseScaleFX *	m_pWorkingFX;		// working
-	CBaseScaleFX *	m_pSubroutineFX;	// model of the subroutine
-	CBaseScaleFX *	m_pSubBuildFX;		// subroutine alpha, beta, gold model
-	CBaseScaleFX *	m_pConditionFX;		// model of how much the subroutine is affected
-	CBaseScaleFX *	m_pProgressFX;		// model of how much the subroutine has been cleared
-	CBaseScaleFX *	m_pHighlightFX;		// highlight when the mouse cursor is over
+	CArcSector *	m_pPieceMaker;		// builds the retail pieces and keeps the icon skin lists
+	CBaseScaleFX *	m_pWorkingFX;
+	CBaseScaleFX *	m_pProgressFX;
+	CBaseScaleFX *	m_pSubroutineFX;	// icon of the subroutine
+	CBaseScaleFX *	m_pSubBuildFX;		// ring of the build of the subroutine
+	HLTSOUND		m_hWorkSound;
 };
 
 

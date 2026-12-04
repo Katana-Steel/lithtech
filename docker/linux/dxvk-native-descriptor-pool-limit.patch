@@ -1,0 +1,53 @@
+diff --git a/src/dxvk/dxvk_descriptor.cpp b/src/dxvk/dxvk_descriptor.cpp
+index cdd2ae6..9f8e433 100644
+--- a/src/dxvk/dxvk_descriptor.cpp
++++ b/src/dxvk/dxvk_descriptor.cpp
+@@ -5,7 +5,6 @@ namespace dxvk {
+   
+   DxvkDescriptorPool::DxvkDescriptorPool(const Rc<vk::DeviceFn>& vkd)
+   : m_vkd(vkd) {
+-    constexpr uint32_t MaxSets = 2048;
+ 
+     std::array<VkDescriptorPoolSize, 9> pools = {{
+       { VK_DESCRIPTOR_TYPE_SAMPLER,                MaxSets * 2 },
+@@ -45,14 +44,20 @@ namespace dxvk {
+     info.descriptorSetCount = 1;
+     info.pSetLayouts        = &layout;
+     
++    if (m_setCount >= MaxSets)
++      return VK_NULL_HANDLE;
++
+     VkDescriptorSet set = VK_NULL_HANDLE;
+     if (m_vkd->vkAllocateDescriptorSets(m_vkd->device(), &info, &set) != VK_SUCCESS)
+       return VK_NULL_HANDLE;
++
++    m_setCount += 1;
+     return set;
+   }
+   
+   
+   void DxvkDescriptorPool::reset() {
++    m_setCount = 0;
+     m_vkd->vkResetDescriptorPool(
+       m_vkd->device(), m_pool, 0);
+   }
+diff --git a/src/dxvk/dxvk_descriptor.h b/src/dxvk/dxvk_descriptor.h
+index 243e6b0..1c70fe9 100644
+--- a/src/dxvk/dxvk_descriptor.h
++++ b/src/dxvk/dxvk_descriptor.h
+@@ -53,9 +53,14 @@ namespace dxvk {
+     void reset();
+     
+   private:
+-    
++
++    // Some drivers, for example lavapipe, never fail an allocation
++    // past maxSets. Count the sets so the context retires a full pool.
++    static constexpr uint32_t MaxSets = 2048;
++
+     Rc<vk::DeviceFn> m_vkd;
+     VkDescriptorPool m_pool;
++    uint32_t         m_setCount = 0;
+     
+   };
+ 

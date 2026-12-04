@@ -77,4 +77,12 @@ ADD_AINODE_TYPE(Sniper)				// kNode_Sniper
 ADD_AINODE_TYPE(Coverable)			// kNode_Coverable
 ADD_AINODE_TYPE(MenacePlace)		// kNode_MenacePlace
 ADD_AINODE_TYPE(EndUseObject)		// kNode_EndUseObject
-
+#ifdef _TRONBUILD
+// Tron node types. They stay after the NOLF2 types so that the saved values do not change.
+ADD_AINODE_TYPE(ExitLevelByRezOut)	// kNode_ExitLevelByRezOut
+ADD_AINODE_TYPE(BeginTronUseObject)	// kNode_BeginTronUseObject
+ADD_AINODE_TYPE(SeekerHitch)		// kNode_SeekerHitch
+ADD_AINODE_TYPE(SeekerHitchDown)	// kNode_SeekerHitchDown
+ADD_AINODE_TYPE(EndTronUseObject)	// kNode_EndTronUseObject
+ADD_AINODE_TYPE(RepairStation)		// kNode_RepairStation
+#endif

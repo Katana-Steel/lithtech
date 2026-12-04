@@ -82,7 +82,15 @@
 #define SFX_RADAROBJECT_ID			56
 #define SFX_ACTIVATEOBJECT_ID		57
 #define SFX_DOOMSDAYPIECE_ID		58
+#ifdef _TRONBUILD
+#define SFX_PRANKSTERPROJECTILE_ID		59
+#define SFX_CLIENTFXUSER_ID				60
+#define SFX_CLIENTFXANDACTIVATETYPE_ID	61
+#define SFX_SPECTATOROBJECT_ID			62
+#define SFX_TOTAL_NUMBER			62	// Important that this is the same as the last FX defined...
+#else
 #define SFX_TOTAL_NUMBER			58	// Important that this is the same as the last FX defined...
+#endif
 
 // Shared fx related stuff...
 
@@ -125,6 +133,11 @@
 #define CFX_CAN_WAKE					35
 #define CFX_CHARACTER_RADAR				36
 #define CFX_CARRY						37
+#ifdef _TRONBUILD
+// Retail Tron uses 33 and 34 for these two messages. The port already uses those ids.
+#define CFX_TALKICON_ON					38
+#define CFX_TALKICON_OFF				39
+#endif
 //sub-messages for CFX_CARRY
 	#define	CFX_CARRY_NONE					0
 	#define	CFX_CARRY_BODY					1
@@ -157,6 +170,11 @@
 
 #define ACTIVATEFX_DISABLED				1
 #define	ACTIVATEFX_STATE				2
+
+#ifdef _TRONBUILD
+// ProjectileFX messages...
+#define PFX_RESTART_CLIENTFX			1
+#endif
 
 // PickupItemFX messages...
 
@@ -208,5 +226,10 @@ enum PlayerLureCameraFreedom
 	kPlayerLureCameraFreedomLimited,
 	kPlayerLureCameraFreedomUnlimited
 };
+
+#ifdef _TRONBUILD
+// SFX_CLIENTFXUSER_ID server message: this id, then a command string.
+#define CLIENTFXUSER_COMMAND			2
+#endif
 
 #endif // __SFX_MSG_IDS_H__

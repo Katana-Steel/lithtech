@@ -11,6 +11,10 @@
 
 #include "ltguimgr.h"
 
+#ifdef _TRONBUILD
+#include "ClientUtilities.h"
+#endif
+
 class CPopupText
 {
 public:
@@ -23,6 +27,10 @@ public:
 
 	void	Show(uint32 nTextId, uint8 nPopupId) { DisplayPopup( nPopupId, LTNULL, nTextId ); }
 	void	Show(char* pText, uint8 nPopupId) { DisplayPopup( nPopupId, pText, (uint32)-1 ); }
+#ifdef _TRONBUILD
+	// Shows the image at the ImageOffset and ImageSize of the popup, if the popup has them.
+	void	Show(uint32 nTextId, uint8 nPopupId, const char* pszImage);
+#endif
 	void	Update();
 	void	Close();
 
@@ -46,6 +54,11 @@ private:
 
 	CLTGUIFrame			m_Frame;
 	CLTGUITextCtrl		m_Text;
+#ifdef _TRONBUILD
+	CLTGUIFrame			m_Image;
+	bool				m_bShowImage;
+	TextColorRuns		m_ColorRuns;
+#endif
 /*
 	void	ClearSurfaces();
 	void	ShowText(int nStringId);

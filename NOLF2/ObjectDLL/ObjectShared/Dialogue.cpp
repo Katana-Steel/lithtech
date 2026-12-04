@@ -26,6 +26,13 @@
 	#include "AIUtils.h"
 	#include "CharacterMgr.h"
 	#include "PlayerObj.h"
+	#include <stdlib.h>
+
+static bool DebugDialogue()
+{
+	static const bool s_bDebug = getenv("LT_DEBUG_DIALOGUE") != nullptr;
+	return s_bDebug;
+}
 
 LINKFROM_MODULE( Dialogue );
 
@@ -324,6 +331,8 @@ void Dialogue::Update( )
 
 	if( !NotifySpeakers() )
 	{
+		if( DebugDialogue() )
+			g_pLTServer->CPrint( "LTDLG %s: speakers not ready, dropped", GetObjectName( m_hObject ) );
 		m_bOn = LTFALSE;
 		return;
 	}
@@ -600,6 +609,9 @@ LTBOOL Dialogue::StartDialogue( )
 	const char *szSound   = cpDialogue.m_Args[0];
 	const char *szSpeaker = cpDialogue.m_Args[1];
 
+	if( DebugDialogue() )
+		g_pLTServer->CPrint( "LTDLG %s: line %d '%s' by '%s'", GetObjectName( m_hObject ), m_nCurDialogue, szSound, szSpeaker );
+
 	if( !szSound[0] || !szSpeaker[0] )
 		return LTFALSE;
 
@@ -680,6 +692,8 @@ bool Dialogue::OnTrigger( HOBJECT hSender, const CParsedMsg &cMsg )
 
 void Dialogue::HandleOn( )
 {
+	if( DebugDialogue() )
+		g_pLTServer->CPrint( "LTDLG %s: ON (already on %d)", GetObjectName( m_hObject ), (int)m_bOn );
 	if( m_bOn ) return;
 	m_bOn = LTTRUE;
 
@@ -743,6 +757,8 @@ void Dialogue::ResetTalkGoals( )
 
 void Dialogue::HandleOff( )
 {
+	if( DebugDialogue() )
+		g_pLTServer->CPrint( "LTDLG %s: OFF (on %d, line %d)", GetObjectName( m_hObject ), (int)m_bOn, m_nCurDialogue );
 	// [KLS 3/3/02] - Updated so you could turn of a dialogue object that hasn't
 	// yet been turned on (makes setting up cinematics easier)...
 

@@ -1397,6 +1397,7 @@ bool CAIGoalMgr::HandleCommand(const CParsedMsg &cMsg)
 		if( (eGoalType == kGoal_InvalidType) || (eGoalType == kGoal_Count))
 		{
 			AIASSERT( 0, m_pAI->m_hObject, "CAIGoalMgr::HandleCommand: ADDGOAL Invalid goal type." );
+			g_pLTServer->CPrint( "AI %s: ADDGOAL names unknown goal type %s.", m_pAI->GetName(), cMsg.GetArg(1).c_str() );
 			return true;
 		}
 
@@ -1438,6 +1439,7 @@ bool CAIGoalMgr::HandleCommand(const CParsedMsg &cMsg)
 		if( (eGoalType == kGoal_InvalidType) || (eGoalType == kGoal_Count))
 		{
 			AIASSERT( 0, m_pAI->m_hObject, "CAIGoalMgr::HandleCommand: REMOVEGOAL Invalid goal type." );
+			g_pLTServer->CPrint( "AI %s: REMOVEGOAL names unknown goal type %s.", m_pAI->GetName(), cMsg.GetArg(1).c_str() );
 			return true;
 		}
 
@@ -1498,6 +1500,7 @@ bool CAIGoalMgr::HandleCommand(const CParsedMsg &cMsg)
 			if( (gss.eGoalType == kGoal_InvalidType) || (gss.eGoalType == kGoal_Count))
 			{
 				AIASSERT( 0, m_pAI->m_hObject, "CAIGoalMgr::HandleCommand: GOALSCRIPT Invalid goal type." );
+				g_pLTServer->CPrint( "AI %s: GOALSCRIPT names unknown goal type %s.", m_pAI->GetName(), cMsg.GetArg(iArg).c_str() );
 				return true;
 			}
 

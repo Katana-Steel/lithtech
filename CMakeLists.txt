@@ -41,6 +41,14 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/OUT")
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED 17)
 
+# Build steps run Node.js scripts to generate sources (for example the string tables of the resource modules).
+find_program(NODE_EXECUTABLE NAMES node nodejs REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+
+# The code assumes a signed char, as on x86. arm64 makes char unsigned by default.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-fsigned-char)
+endif()
+
 if (ENABLE_DXVK)
 	option(ENABLE_D3D "Enable Direct3D" ON)
 	pkg_check_modules(DXVK dxvk-d3d9)
@@ -50,6 +58,28 @@ endif()
 if (ENABLE_OPENAL AND NOT WIN32)
 	pkg_check_modules(OPENAL REQUIRED openal)
 	pkg_check_modules(MPG123 REQUIRED libmpg123)
+endif()
+
+# Startup movies: FFmpeg with the Bink decoders only, from docker/linux/ffmpeg-bink.sh.
+# Without it, the game logs a line and goes to the menu.
+if(ENABLE_DXVK)
+	set(FFMPEG_BINK_PREFIX "/opt/ffmpeg-bink" CACHE PATH "Install folder of the FFmpeg Bink build")
+	find_path(FFMPEG_BINK_INCLUDE_DIR libavformat/avformat.h PATHS "${FFMPEG_BINK_PREFIX}/include" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+	set(FFMPEG_BINK_LIBRARIES)
+	set(_ffmpeg_found ON)
+	foreach(_lib avformat avcodec avutil)
+		find_library(FFMPEG_BINK_${_lib} NAMES ${_lib} lib${_lib}.so PATHS "${FFMPEG_BINK_PREFIX}/lib" NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+		list(APPEND FFMPEG_BINK_LIBRARIES ${FFMPEG_BINK_${_lib}})
+		if(NOT FFMPEG_BINK_${_lib})
+			set(_ffmpeg_found OFF)
+		endif()
+	endforeach()
+	if(FFMPEG_BINK_INCLUDE_DIR AND _ffmpeg_found)
+		set(LT_VIDEO_FFMPEG ON)
+		message(STATUS "Movies: FFmpeg from ${FFMPEG_BINK_PREFIX}")
+	else()
+		message(STATUS "Movies: no FFmpeg in ${FFMPEG_BINK_PREFIX}, the game does not play them")
+	endif()
 endif()
 
 if(ENABLE_D3D)
@@ -158,6 +188,13 @@ if(BUILD_FEAR)
 endif(BUILD_FEAR)
 
 if(BUILD_TRON)
+    # TronVersionMgr.cpp logs the commit of the build and writes it next to each save.
+    set(TRON_GIT_COMMIT_DIR "${CMAKE_BINARY_DIR}/generated/TronGitCommit")
+    add_custom_target(TronGitCommit
+        COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_SOURCE_DIR} -DOUTPUT=${TRON_GIT_COMMIT_DIR}/TronGitCommit.h
+            -P ${CMAKE_SOURCE_DIR}/cmake/TronGitCommit.cmake
+        BYPRODUCTS ${TRON_GIT_COMMIT_DIR}/TronGitCommit.h
+        VERBATIM)
     if(NOT BUILD_NOLF2)
         add_subdirectory(libs/MFCStub)
         add_subdirectory(libs/ButeMgr)

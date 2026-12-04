@@ -10,7 +10,7 @@
 //
 // ----------------------------------------------------------------------- //
 
-#include "stdafx.h"
+#include "Stdafx.h"
 #include "ClientWeaponClusterDisc.h"
 #include "FXButeMgr.h"
 #include "RatingMgr.h"
@@ -35,6 +35,12 @@ void CClientWeaponClusterDisc::AddExtraFireMessageInfo( bool bFire, ILTMessage_W
 
 	// get the cluster specific data
 	CLUSTERDISCCLASSDATA const *pClusterData = dynamic_cast< CLUSTERDISCCLASSDATA const * >( m_pAmmo->pProjectileFX->pClassData );
+	if ( !pClusterData )
+	{
+		// The server reads cluster fields only for a CClusterDisc projectile, so the disc info is enough here.
+		g_pLTClient->CPrint( "Weapon %s: ammo %s has no cluster disc class data.", m_pWeapon->szName, m_pAmmo->szName );
+		return;
+	}
 
 	// write the horizontal spread
 	float fHorizontalSpread; 

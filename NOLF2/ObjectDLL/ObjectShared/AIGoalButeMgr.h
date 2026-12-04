@@ -101,6 +101,10 @@ struct AIChildModelInfo
 {
 	HMODELDB hmodeldb ;
 	std::string  sFilename ;
+#ifdef _TRONBUILD
+	// Tron AddAnimsLTB entries are "skeleton;file". Only a model with this skeleton gets the file. -1 means any skeleton.
+	int32 nSkeleton = -1;
+#endif
 	
 	// ctor/dtor
 	AIChildModelInfo( HMODELDB mdb , char const* pszFilename ):hmodeldb(mdb), sFilename(pszFilename) {}

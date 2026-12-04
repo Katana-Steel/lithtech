@@ -59,6 +59,7 @@ CVersionMgr::CVersionMgr()
 	}
 
 	m_nCurrentSaveVersion = 0;
+	m_nLastLGFlags = 0;
 }
 
 // ----------------------------------------------------------------------- //
