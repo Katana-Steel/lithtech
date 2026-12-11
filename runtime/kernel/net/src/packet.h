@@ -10,11 +10,6 @@ class CPacket_Write;
 class CPacket_Data;
 
 
-#ifdef __LINUX
-void InterlockedIncrement(long* pAddend);
-long InterlockedDecrement(long * pAddend);
-#endif
-
 //////////////////////////////////////////////////////////////////////////////
 // Packet data class.  Please ignore this class.  It has to be visible in order
 // to use its iterator in CPacket_Read.  (And it helps performance a bit
@@ -52,8 +47,13 @@ public:
 	static CPacket_Data *Allocate();
 
 	// Reference counting...
+#ifdef __LINUX
+	void IncRef() const { __atomic_add_fetch(&m_nRefCount, 1, __ATOMIC_ACQ_REL); }
+	void DecRef() const { if (!__atomic_sub_fetch(&m_nRefCount, 1, __ATOMIC_ACQ_REL)) const_cast<CPacket_Data*>(this)->Free(); }
+#else
 	void IncRef() const { InterlockedIncrement(( long* )&m_nRefCount ); }
 	void DecRef() const { if (!InterlockedDecrement(( long* )&m_nRefCount )) const_cast<CPacket_Data*>(this)->Free(); }
+#endif
 	uint32 GetRefCount() const { return m_nRefCount; }
 
 	bool Append(uint32 nData, uint32 nBits) {

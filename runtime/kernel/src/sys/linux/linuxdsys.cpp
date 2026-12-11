@@ -252,13 +252,22 @@ LTRESULT dsi_GetRenderMode(RMode *pMode)
     return LT_OK;
 }
 
+static LTRESULT dsi_SetupMessageArgs(char *pMsg, int maxMsgLen, LTRESULT dResult, ...)
+{
+    va_list marker;
+    va_start(marker, dResult);
+    LTRESULT result = dsi_SetupMessage(pMsg, maxMsgLen, dResult, marker);
+    va_end(marker);
+    return result;
+}
+
 LTRESULT dsi_SetRenderMode(RMode *pMode, const char *pName)
 {
     RMode currentMode;
     char message[256];
 
     if (r_TermRender(1, false) != LT_OK) {
-        dsi_SetupMessage(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO, LTNULL);
+        dsi_SetupMessageArgs(message, sizeof(message)-1, LT_UNABLETORESTOREVIDEO);
         dsi_OnClientShutdown(message);
         RETURN_ERROR(0, SetRenderMode, LT_UNABLETORESTOREVIDEO);
     }
