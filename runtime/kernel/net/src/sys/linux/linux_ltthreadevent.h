@@ -16,7 +16,7 @@
 #include "iltthreadevent.h"
 #include <sys/time.h>
 #include <pthread.h>
-#include <asm/errno.h>
+#include <errno.h>
 
 enum Linux_LTThreadEventType
 {
