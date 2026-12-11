@@ -1167,7 +1167,12 @@ void CLTClient::CPrint(const char *pMsg, ...)
 	va_end(marker);
 
 	uint32 len = (uint32)strlen(str);
-	if (str[len-1] != '\n')
+	// A full buffer has no room for the newline: replace the last character.
+	if (len + 2 > knBufferSize)
+	{
+		len = knBufferSize - 2;
+	}
+	if (len == 0 || str[len-1] != '\n')
 	{
 		str[len] = '\n';
 		str[len+1] = '\0';

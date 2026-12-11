@@ -18,7 +18,7 @@
 #include "MsgIDs.h"
 #include "CommandIDs.h"
 #include "ClientUtilities.h"
-#include "vkdefs.h"
+#include "VKDefs.h"
 #include "ClientResShared.h"
 #include "SoundTypes.h"
 #include "Music.h"
