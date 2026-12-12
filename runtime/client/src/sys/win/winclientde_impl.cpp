@@ -27,6 +27,9 @@ define_holder(IClientFileMgr, client_file_mgr);
 
 //a IClientFormatMgr interface
 #include "client_formatmgr.h"
+#ifdef USE_DXVK
+#include "windowmode.h"
+#endif
 static IClientFormatMgr *format_mgr;
 define_holder(IClientFormatMgr, format_mgr);
 
@@ -1630,6 +1633,13 @@ static LTRESULT cis_SetSurfaceAlpha(HSURFACE hSurface, float alpha)
 }
 
 
+#ifdef USE_DXVK
+static void cis_ApplyWindowMode()
+{
+	lt_ApplyWindowMode(g_ClientGlob.m_window);
+}
+#endif
+
 static LTRESULT cis_GetEngineHook(const char *pName, void **pData)
 {
 	if(stricmp(pName, "hwnd") == 0)
@@ -1646,6 +1656,14 @@ static LTRESULT cis_GetEngineHook(const char *pName, void **pData)
 		*pData = g_ClientGlob.m_window;
 		return LT_OK;
 	}
+#ifdef USE_DXVK
+	else if(stricmp(pName, "apply_window_mode")==0)
+	{
+		// A function with no argument: it applies the Windowed and BorderlessFullscreen console variables.
+		*pData = (void*)&cis_ApplyWindowMode;
+		return LT_OK;
+	}
+#endif
 	else if(stricmp(pName, "cres_hinstance")==0)
 	{
 		return bm_GetInstanceHandle(g_pClientMgr->m_hClientResourceModule, pData);

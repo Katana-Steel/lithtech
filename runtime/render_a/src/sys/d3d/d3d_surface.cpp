@@ -25,6 +25,10 @@ bool g_bScreenLocked=false;
 static IClientFormatMgr *s_pFormatMgr;
 define_holder(IClientFormatMgr, s_pFormatMgr);
 
+#ifdef USE_DXVK
+#include "windowmode.h"
+#endif
+
 // ---------------------------------------------------------------- //
 // Externs.
 // ---------------------------------------------------------------- //

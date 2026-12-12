@@ -1,40 +1,21 @@
 #include "bdefs.h"
 #include "videomgr.h"
 
-LTRESULT VideoInst::DrawVideo()
-{
-    return LT_OK;
-}
-int VideoInst::GetVideoStatus()
-{
-    return 0;
-}
-LTRESULT VideoInst::Update()
-{
-    return LT_OK;
-}
-void VideoInst::Release(){}
 
-bool VideoMgr::CreateScreenVideo(const char *,uint32, VideoInst*&) 
+LTRESULT VideoMgr::CreateScreenVideo(const char *pFilename, uint32, VideoInst *&pVideo)
 {
-    return true;
+    pVideo = nullptr;
+    dsi_ConsolePrint("Video: no movie player in this build, %s does not play", pFilename);
+    return LT_NOTINITIALIZED;
 }
 
-void VideoMgr::OnRenderInit() {}
-
-void VideoMgr::UpdateVideos() 
+void VideoMgr::OnRenderTerm()
 {
-    uint32 running=0;
-
-    for(MPOS pos=m_Videos; pos;)
-    {
-        VideoInst *pVideo = m_Videos.GetNext(pos);
-        pVideo->Update();
-        if(pVideo->GetVideoStatus() != 0)
-            ++running;
-    }
+    for (MPOS pos = m_Videos; pos;)
+        m_Videos.GetNext(pos)->OnRenderTerm();
 }
 
-VideoMgr* CreateVideoMgr(const char *pName) {
+VideoMgr* CreateVideoMgr(const char *)
+{
     return new VideoMgr();
 }

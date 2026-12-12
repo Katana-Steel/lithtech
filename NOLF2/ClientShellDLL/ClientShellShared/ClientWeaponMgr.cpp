@@ -98,6 +98,9 @@ CClientWeaponMgr::~CClientWeaponMgr()
 
 bool CClientWeaponMgr::Init()
 {
+	// A second Init must not leak the weapons of the first one.
+	Term();
+
 	// loop vars
 	int i;
 	int nCommandId;
@@ -117,6 +120,7 @@ bool CClientWeaponMgr::Init()
 		ASSERT( !"CClientWeaponMgr::Init.  Could not allocate clientweapon array." );
 		return false;
 	}
+	std::fill( m_apClientWeapon, m_apClientWeapon + m_nMaxWeapons, nullptr );
 
 	for ( i = 0, nCommandId = nFirstWeaponCommandId;
 	      i < m_nMaxWeapons;
