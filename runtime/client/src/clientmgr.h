@@ -322,8 +322,15 @@ class CClientMgr {
 		//the integer ms time of this update
 		uint32					m_nCurUpdateTimeMS;
 
-		//the frame time stored in milliseconds
+		//the frame time stored in milliseconds, scaled by TimeScale
 		uint32					m_nFrameTimeMS;
+
+		//the frame time in milliseconds of the real clock
+		uint32					m_nRealFrameTimeMS;
+
+		//the game clock: the real clock scaled by TimeScale
+		uint32					m_nScaledTimeMS;
+		float					m_fScaledTimeRemainderMS;
 
 		//the floating point delta between the last and current update in seconds
         float                   m_FrameTime;
@@ -422,6 +429,9 @@ class CClientMgr {
         void OnExitServer(CClientShell *pShell);
 
         void RunCommandLine(uint32 flags);
+
+        // Converts a real frame time to game time with TimeScale.
+        uint32 ScaleFrameTime(uint32 nRealFrameTimeMS);
         void RunAutoConfig(const char *pFilename, uint32 flags);
         void SaveAutoConfig(const char *pFilename);
 
