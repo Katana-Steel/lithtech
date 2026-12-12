@@ -980,11 +980,19 @@ const char*	GetProfileFile( char const* pszProfileName )
 
 static const char szCampaignDirs[g_knNumGameTypes][32] = 
 {
+#ifdef __LINUX
+	"/",
+	"/Campaigns/",
+	"/DM_Campaigns/",
+	"/TDM_Campaigns/",
+	"/DD_Campaigns/",
+#else
 	"\\",
 	"\\Campaigns\\",
 	"\\DM_Campaigns\\",
 	"\\TDM_Campaigns\\",
 	"\\DD_Campaigns\\",
+#endif
 };
 
 

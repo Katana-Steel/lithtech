@@ -432,7 +432,12 @@ bool CClientFXDB::ReadFXProp( bool bText, ILTStream* pFxFile, FX_PROP& fxProp )
 
 		// Read in the name
 
-		pFxFile->Read(&fxProp.m_sName, nameLen);
+		// The name in the file has no terminating null in all games. A long name must not overflow m_sName.
+		const uint32 nNameRead = LTMIN((uint32)nameLen, (uint32)sizeof(fxProp.m_sName) - 1);
+		pFxFile->Read(fxProp.m_sName, nNameRead);
+		fxProp.m_sName[nNameRead] = '\0';
+		if (nameLen > nNameRead)
+			pFxFile->SeekTo(pFxFile->GetPos() + (nameLen - nNameRead));
 
 		// Read the type
 
