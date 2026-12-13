@@ -1,6 +1,6 @@
 # Runs at the end of the top-level CMakeLists.txt, when all targets exist.
 # The engine is a MAIN_MODULE=2: it exports only the symbols that the side modules import.
-set(WEB_SIDE_MODULES TRON_ClientShellDLL TRON_ObjectDLL NOLF2_ClientFXDLL)
+set(WEB_SIDE_MODULES TRON_ClientShellDLL TRON_ObjectDLL TRON_ClientFXDLL)
 set(WEB_MAIN_EXPORTS "${CMAKE_BINARY_DIR}/web/main-exports.json")
 set(_side_files)
 foreach(_t IN LISTS WEB_SIDE_MODULES)

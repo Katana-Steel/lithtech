@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-export const PAGE_FILES = ['OUT/Lithtech.mjs', 'OUT/Lithtech.wasm', 'OUT/libffmpeg-bink.so', 'NOLF2/ClientShellDLL/TRON/libCShell.so',
-  'NOLF2/ObjectDLL/TRON/libObject.lto', 'NOLF2/ClientFxDLL/libClientFx.fxd'];
+export const PAGE_FILES = ['OUT/Lithtech.mjs', 'OUT/Lithtech.wasm', 'OUT/libffmpeg-bink.so', 'TRON/ClientShellDLL/libCShell.so',
+  'TRON/ObjectDLL/libObject.lto', 'TRON/ClientFxDLL/libClientFx.fxd'];
 
 const build = process.argv[2];
 for (const name of PAGE_FILES) {

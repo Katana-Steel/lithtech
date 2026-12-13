@@ -10,7 +10,7 @@ EXPORT=${WEB_HOST_BUILD:-/tmp/web-engine-host-build}
 rm -rf "$EXPORT" && mkdir -p "$EXPORT"
 docker run --rm --name "web-engine-export-$$" -v "${WEB_BUILD_VOLUME:-web-engine-build}":/build:ro -v "$EXPORT":/out \
   emscripten/emsdk:7.0.1-arm64 bash -c 'cd /build && for f in OUT/Lithtech.mjs OUT/Lithtech.wasm OUT/libffmpeg-bink.so OUT/libffmpeg-bink.COPYING.LGPLv2.1 \
-    NOLF2/ClientShellDLL/TRON/libCShell.so NOLF2/ObjectDLL/TRON/libObject.lto NOLF2/ClientFxDLL/libClientFx.fxd; do
+    TRON/ClientShellDLL/libCShell.so TRON/ObjectDLL/libObject.lto TRON/ClientFxDLL/libClientFx.fxd; do
       cp -p --parents "$f" /out/; [ -f "$f.br" ] && cp -p --parents "$f.br" /out/; done; true'
 
 cd "$ROOT/web/run"

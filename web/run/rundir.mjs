@@ -1,4 +1,4 @@
-// Builds the engine's working directory in the Emscripten file system, like docker/linux/tron-rundir.sh.
+// Builds the engine's working directory in the Emscripten file system, like TRON/linux/tron-rundir.sh.
 // The retail files stay on their own mount (read-only); /run holds symbolic links and writable copies.
 
 export const REZ_ARGS = ['-rez', 'GameDLL.rez', '-rez', 'Gamep3.rez', '-rez', 'Gamep4.rez', '-rez', 'gamep5.rez', '-rez', 'gamep6.rez'];

@@ -23,9 +23,9 @@ const moduleArg = {
     FS.mkdir('/data');
     FS.mount(Module.NODEFS, { root: gameDir }, '/data');
     makeRunDir(FS, '/data', {
-      cshell: read('NOLF2/ClientShellDLL/TRON/libCShell.so'),
-      object: read('NOLF2/ObjectDLL/TRON/libObject.lto'),
-      clientfx: read('NOLF2/ClientFxDLL/libClientFx.fxd'),
+      cshell: read('TRON/ClientShellDLL/libCShell.so'),
+      object: read('TRON/ObjectDLL/libObject.lto'),
+      clientfx: read('TRON/ClientFxDLL/libClientFx.fxd'),
     }, log);
   }],
   onExit: (code) => log(`engine exited with code ${code}`),

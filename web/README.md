@@ -47,9 +47,9 @@ Outputs in `/build` (release `-O3`):
 | `OUT/Lithtech.wasm` | engine, `MAIN_MODULE=2`, with CRes, `LIB_D3DRender` and the GL ES shim | 3.01 MB | 992 KB | 744 KB |
 | `OUT/Lithtech.mjs` | ES module, factory `createLithtech()` | 357 KB | 78 KB | 66 KB |
 | `OUT/libffmpeg-bink.so` | side module: FFmpeg, Bink demuxer and decoders (LGPL 2.1 or later) | 1.15 MB | – | 345 KB |
-| `NOLF2/ClientShellDLL/TRON/libCShell.so` | side module | 3.16 MB | 919 KB | 673 KB |
-| `NOLF2/ObjectDLL/TRON/libObject.lto` | side module | 4.39 MB | 1.22 MB | 870 KB |
-| `NOLF2/ClientFxDLL/libClientFx.fxd` | side module | 255 KB | 70 KB | 54 KB |
+| `TRON/ClientShellDLL/libCShell.so` | side module | 3.16 MB | 919 KB | 673 KB |
+| `TRON/ObjectDLL/libObject.lto` | side module | 4.39 MB | 1.22 MB | 870 KB |
+| `TRON/ClientFxDLL/libClientFx.fxd` | side module | 255 KB | 70 KB | 54 KB |
 
 ## Startup movies
 

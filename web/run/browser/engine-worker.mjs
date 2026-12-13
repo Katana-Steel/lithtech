@@ -7,9 +7,9 @@ import { makeAudioBridge } from './audio.mjs';
 import { wanted, prepareArchives, makeCachedRead, mountPersistent, copyThroughOnClose, listPersist, PERSISTENT_FILES } from './files.mjs';
 
 const MODULES = {
-  cshell: '/build/NOLF2/ClientShellDLL/TRON/libCShell.so',
-  object: '/build/NOLF2/ObjectDLL/TRON/libObject.lto',
-  clientfx: '/build/NOLF2/ClientFxDLL/libClientFx.fxd',
+  cshell: '/build/TRON/ClientShellDLL/libCShell.so',
+  object: '/build/TRON/ObjectDLL/libObject.lto',
+  clientfx: '/build/TRON/ClientFxDLL/libClientFx.fxd',
 };
 
 const post = (s) => self.postMessage(s);
