@@ -1,0 +1,50 @@
+# Light cycle measure, fight mode: "ride fight" (the mode of the campaign races) against three aggressive AI riders
+# (the templates of races 2 and 3) on the grid of race 1 of m02-01. Five rides of at most 60 s, each from a fresh
+# start of the world. testbot-summary.mjs counts the rides, the crashes and the wins: a win is a ride without a crash
+# after which no rider is left (a crashed rider derezzes). Pass: the five rides ran (a crash does not fail it).
+@world derived m02-01 lc-arena.json
+@define chaser Stage2CycleTemplate
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+?wait-for object R3 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+?wait-for object R3 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+?wait-for object R3 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+?wait-for object R3 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+?wait-for object R3 gone timeout 1

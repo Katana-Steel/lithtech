@@ -139,7 +139,7 @@ class LinSync_PulseEvent : public LinSync_Event
 
 static uint32_t WaitForMultipleObjects(uint32_t count, const HANDLE *objs, bool flag, uint32_t timeout) { return 0; }
 static uint32_t WaitForSingleObject(const HANDLE obj, uint32_t timeout) { return 0; }
-static HANDLE CreateThread(void *t, int, ulong (*func)(void *param), void *cl, int, uintptr_t *id)
+static HANDLE CreateThread(void *t, int, unsigned long (*func)(void *param), void *cl, int, uintptr_t *id)
 {
 	id = 0;
 	return nullptr;

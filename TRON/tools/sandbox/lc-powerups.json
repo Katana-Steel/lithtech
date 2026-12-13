@@ -1,0 +1,506 @@
+{
+  "comment": "Light cycle sandbox: lc-arena.json (the grid of race 1 of m02-01) with ten more powerups on the grid, so that each powerup type is there: Turbo x2, Missile x2, TrailSpike, WallExtender, Grab, TrailReset, ForceUse, TurboCurse (the two retail Shield powerups of the grid stay). Respawn 15 s, as the m02-01 powerups.",
+  "include": "lc-arena.json",
+  "add": [
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu0_Turbo"
+        ],
+        "Pos": [
+          "vector",
+          [
+            12800,
+            -6080,
+            -41984
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "Turbo"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu1_Missile"
+        ],
+        "Pos": [
+          "vector",
+          [
+            16896,
+            -6080,
+            -41984
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "Missile"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu2_TrailSpike"
+        ],
+        "Pos": [
+          "vector",
+          [
+            20992,
+            -6080,
+            -41984
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "TrailSpike"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu3_WallExtender"
+        ],
+        "Pos": [
+          "vector",
+          [
+            25088,
+            -6080,
+            -41984
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "WallExtender"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu4_Grab"
+        ],
+        "Pos": [
+          "vector",
+          [
+            12800,
+            -6080,
+            -36864
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "Grab"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu5_TrailReset"
+        ],
+        "Pos": [
+          "vector",
+          [
+            16896,
+            -6080,
+            -36864
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "TrailReset"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu6_Turbo"
+        ],
+        "Pos": [
+          "vector",
+          [
+            20992,
+            -6080,
+            -29696
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "Turbo"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu7_Missile"
+        ],
+        "Pos": [
+          "vector",
+          [
+            25088,
+            -6080,
+            -29696
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "Missile"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu8_ForceUse"
+        ],
+        "Pos": [
+          "vector",
+          [
+            12800,
+            -6080,
+            -29696
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "ForceUse"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    },
+    {
+      "class": "LightCyclePowerup",
+      "props": {
+        "Name": [
+          "string",
+          "lc5pu9_TurboCurse"
+        ],
+        "Pos": [
+          "vector",
+          [
+            16896,
+            -6080,
+            -29696
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Type": [
+          "string",
+          "TurboCurse"
+        ],
+        "RespawnTime": [
+          "real",
+          15
+        ],
+        "PickupCommand": [
+          "string",
+          ""
+        ],
+        "AllowInCustom": [
+          "bool",
+          true
+        ],
+        "Dims": [
+          "vector",
+          [
+            47,
+            47,
+            47
+          ]
+        ]
+      }
+    }
+  ]
+}

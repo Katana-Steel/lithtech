@@ -149,6 +149,15 @@ CBouncyChunkFX::~CBouncyChunkFX()
 	Term();
 }
 
+// Returns an integer offset in [-fSpread, fSpread). A spread below 0.5 made the divisor 0: the light
+// cycle derez crashed the browser build (wasm traps), and x86 Linux gets SIGFPE.
+static float RandomSpread(float fSpread)
+{
+	int nRange = (int)(fSpread * 2.0f);
+	if (nRange < 1) nRange = 1;
+	return -fSpread + (float)(rand() % nRange);
+}
+
 //------------------------------------------------------------------
 //
 //   FUNCTION : Init()
@@ -213,8 +222,8 @@ bool CBouncyChunkFX::Init(ILTClient *pClientDE, FX_BASEDATA *pBaseData, const CB
 	LTVector vRight = vChunkDir.Cross(vOther);
 	LTVector vUp    = vRight.Cross(vOther);
 
-	m_vVel = vRight * (-GetProps()->m_fChunkSpread + (float)(rand() % (int)(GetProps()->m_fChunkSpread * 2.0f)));
-	m_vVel += vUp * (-GetProps()->m_fChunkSpread + (float)(rand() % (int)(GetProps()->m_fChunkSpread * 2.0f)));
+	m_vVel = vRight * RandomSpread(GetProps()->m_fChunkSpread);
+	m_vVel += vUp * RandomSpread(GetProps()->m_fChunkSpread);
 	m_vVel += vChunkDir * GetProps()->m_fChunkSpeed;
 	m_vVel.Norm(GetProps()->m_fChunkSpeed);
 

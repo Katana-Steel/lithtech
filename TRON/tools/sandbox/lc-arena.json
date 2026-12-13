@@ -1,0 +1,8 @@
+{
+  "comment": "Light cycle sandbox: the grid of race 1 of m02-01, with its powerups and speed zones and the rider templates, without the race scripts. The player starts at the grid start (TeleportPoint tpgrid1) and the scenario starts the cycle.",
+  "include": "retail-base.json",
+  "keepClasses": ["LightCycle*"],
+  "set": {
+    "GameStartPoint0": { "Pos": [26624, -6080, -34312], "Rotation": [0, 4.712389, 0, 0], "Command": "" }
+  }
+}

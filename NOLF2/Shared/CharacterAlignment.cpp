@@ -16,7 +16,7 @@
 
 
 // Includes
-#include "Stdafx.h"
+#include "StdAfx.h"
 
 #include "CharacterAlignment.h"		
 #include "AIUtils.h"

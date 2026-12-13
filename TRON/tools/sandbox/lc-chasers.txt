@@ -1,0 +1,23 @@
+# Light cycles in the sandbox, the hard case: three aggressive AI riders (the templates of races 2 and 3) on the
+# grid of race 1 of m02-01. Three rides of at most 60 s, each from a fresh start of the world. It measures the light
+# cycle AI of the bot: the transcript gives the time on the cycle of each ride, and testbot-summary.mjs counts
+# the rides and the crashes. Pass: the three rides ran (a crash does not fail the scenario).
+@world derived m02-01 lc-arena.json
+@define chaser Stage2CycleTemplate
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride for 60
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride for 60
+reset
+cmd msg player (startlightcycle)
+spawn chaser at 10240 -6016 -26112 yaw 90 name R1
+spawn chaser at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+spawn chaser at 14336 -6016 -44544 yaw 0 name R3 CycleColor LightCycleOrange
+?ride for 60

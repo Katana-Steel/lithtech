@@ -1,0 +1,9 @@
+# A failed jump that needs another route: with climb 130 the grid plans a jump up the 112-high platform (a running jump
+# rises about 100). The jump fails twice; the map learns it, and the walk plans again and takes the stairs and the bridge
+# far east. Pass: the walk arrives on the platform after two failed tries of the jump, and no third try.
+@world box nav-failjump.json
+climb 130 gap 64
+goto 100 112 0 grid timeout 180
+expect ^at
+percept
+expect learned: 2 failed jumps

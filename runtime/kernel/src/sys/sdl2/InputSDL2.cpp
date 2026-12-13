@@ -20,10 +20,12 @@
 #define SPECIAL_MOUSEWHEEL_UP	 -50004
 #define SPECIAL_MOUSEWHEEL_DOWN -50005
 
+// A keyboard key is a physical key position (SDL scancode), as a DirectInput key number.
+// So a binding keeps its key on every keyboard layout, as in retail.
 struct SDL2Key
 {
 	const char *m_pName;
-	SDL_Keycode key;
+	int key; // SDL_Scancode, or a SPECIAL_MOUSE* value
 	float m_Scale;
 };
 
@@ -62,109 +64,153 @@ SDL2Key g_Keys[] =
 	"Mousewheel Up", SPECIAL_MOUSEWHEEL_UP, 1.0f,
 	"Mousewheel Down", SPECIAL_MOUSEWHEEL_DOWN, 1.0f,
 
-	"Left Alt", SDLK_LALT,  1.0f,
-	"Right Alt", SDLK_RALT, 1.0f,
+	"Left Alt", SDL_SCANCODE_LALT,  1.0f,
+	"Right Alt", SDL_SCANCODE_RALT, 1.0f,
 
-	"A", SDLK_a, 1.0f,
-	"B", SDLK_b, 1.0f,
-	"C", SDLK_c, 1.0f,
-	"D", SDLK_d, 1.0f,
-	"E", SDLK_e, 1.0f,
-	"F", SDLK_f, 1.0f,
-	"G", SDLK_g, 1.0f,
-	"H", SDLK_h, 1.0f,
-	"I", SDLK_i, 1.0f,
-	"J", SDLK_j, 1.0f,
-	"K", SDLK_k, 1.0f,
-	"L", SDLK_l, 1.0f,
-	"M", SDLK_m, 1.0f,
-	"N", SDLK_n, 1.0f,
-	"O", SDLK_o, 1.0f,
-	"P", SDLK_p, 1.0f,
-	"Q", SDLK_q, 1.0f,
-	"R", SDLK_r, 1.0f,
-	"S", SDLK_s, 1.0f,
-	"T", SDLK_t, 1.0f,
-	"U", SDLK_u, 1.0f,
-	"V", SDLK_v, 1.0f,
-	"W", SDLK_w, 1.0f,
-	"X", SDLK_x, 1.0f,
-	"Y", SDLK_y, 1.0f,
-	"Z", SDLK_z, 1.0f,
+	"A", SDL_SCANCODE_A, 1.0f,
+	"B", SDL_SCANCODE_B, 1.0f,
+	"C", SDL_SCANCODE_C, 1.0f,
+	"D", SDL_SCANCODE_D, 1.0f,
+	"E", SDL_SCANCODE_E, 1.0f,
+	"F", SDL_SCANCODE_F, 1.0f,
+	"G", SDL_SCANCODE_G, 1.0f,
+	"H", SDL_SCANCODE_H, 1.0f,
+	"I", SDL_SCANCODE_I, 1.0f,
+	"J", SDL_SCANCODE_J, 1.0f,
+	"K", SDL_SCANCODE_K, 1.0f,
+	"L", SDL_SCANCODE_L, 1.0f,
+	"M", SDL_SCANCODE_M, 1.0f,
+	"N", SDL_SCANCODE_N, 1.0f,
+	"O", SDL_SCANCODE_O, 1.0f,
+	"P", SDL_SCANCODE_P, 1.0f,
+	"Q", SDL_SCANCODE_Q, 1.0f,
+	"R", SDL_SCANCODE_R, 1.0f,
+	"S", SDL_SCANCODE_S, 1.0f,
+	"T", SDL_SCANCODE_T, 1.0f,
+	"U", SDL_SCANCODE_U, 1.0f,
+	"V", SDL_SCANCODE_V, 1.0f,
+	"W", SDL_SCANCODE_W, 1.0f,
+	"X", SDL_SCANCODE_X, 1.0f,
+	"Y", SDL_SCANCODE_Y, 1.0f,
+	"Z", SDL_SCANCODE_Z, 1.0f,
 
-	"1", SDLK_1, 1.0f,
-	"2", SDLK_2, 1.0f,
-	"3", SDLK_3, 1.0f,
-	"4", SDLK_4, 1.0f,
-	"5", SDLK_5, 1.0f,
-	"6", SDLK_6, 1.0f,
-	"7", SDLK_7, 1.0f,
-	"8", SDLK_8, 1.0f,
-	"9", SDLK_9, 1.0f,
-	"0", SDLK_0, 1.0f,
+	"1", SDL_SCANCODE_1, 1.0f,
+	"2", SDL_SCANCODE_2, 1.0f,
+	"3", SDL_SCANCODE_3, 1.0f,
+	"4", SDL_SCANCODE_4, 1.0f,
+	"5", SDL_SCANCODE_5, 1.0f,
+	"6", SDL_SCANCODE_6, 1.0f,
+	"7", SDL_SCANCODE_7, 1.0f,
+	"8", SDL_SCANCODE_8, 1.0f,
+	"9", SDL_SCANCODE_9, 1.0f,
+	"0", SDL_SCANCODE_0, 1.0f,
 
-	"F1", SDLK_F1, 1.0f,
-	"F2", SDLK_F2, 1.0f,
-	"F3", SDLK_F3, 1.0f,
-	"F4", SDLK_F4, 1.0f,
-	"F5", SDLK_F5, 1.0f,
-	"F6", SDLK_F6, 1.0f,
-	"F7", SDLK_F7, 1.0f,
-	"F8", SDLK_F8, 1.0f,
-	"F9", SDLK_F9, 1.0f,
-	"F10", SDLK_F10, 1.0f,
-	"F11", SDLK_F11, 1.0f,
-	"F12", SDLK_F12, 1.0f,
+	"F1", SDL_SCANCODE_F1, 1.0f,
+	"F2", SDL_SCANCODE_F2, 1.0f,
+	"F3", SDL_SCANCODE_F3, 1.0f,
+	"F4", SDL_SCANCODE_F4, 1.0f,
+	"F5", SDL_SCANCODE_F5, 1.0f,
+	"F6", SDL_SCANCODE_F6, 1.0f,
+	"F7", SDL_SCANCODE_F7, 1.0f,
+	"F8", SDL_SCANCODE_F8, 1.0f,
+	"F9", SDL_SCANCODE_F9, 1.0f,
+	"F10", SDL_SCANCODE_F10, 1.0f,
+	"F11", SDL_SCANCODE_F11, 1.0f,
+	"F12", SDL_SCANCODE_F12, 1.0f,
 
-	// "Numpad 1", VK_NUMPAD1, DIK_NUMPAD1, 1.0f,
-	// "Numpad 2", VK_NUMPAD2, DIK_NUMPAD2, 1.0f,
-	// "Numpad 3", VK_NUMPAD3, DIK_NUMPAD3, 1.0f,
-	// "Numpad 4", VK_NUMPAD4, DIK_NUMPAD4, 1.0f,
-	// "Numpad 5", VK_NUMPAD5, DIK_NUMPAD5, 1.0f,
-	// "Numpad 6", VK_NUMPAD6, DIK_NUMPAD6, 1.0f,
-	// "Numpad 7", VK_NUMPAD7, DIK_NUMPAD7, 1.0f,
-	// "Numpad 8", VK_NUMPAD8, DIK_NUMPAD8, 1.0f,
-	// "Numpad 9", VK_NUMPAD9, DIK_NUMPAD9, 1.0f,
-	// "Numpad +", VK_ADD, DIK_ADD, 1.0f,
-	// "Numpad -", VK_SUBTRACT, DIK_SUBTRACT, 1.0f,
-	// "Numpad *", VK_MULTIPLY, DIK_MULTIPLY, 1.0f,
-	// "Numpad /", VK_DIVIDE, DIK_DIVIDE, 1.0f,
+	"Numpad 1", SDL_SCANCODE_KP_1, 1.0f,
+	"Numpad 2", SDL_SCANCODE_KP_2, 1.0f,
+	"Numpad 3", SDL_SCANCODE_KP_3, 1.0f,
+	"Numpad 4", SDL_SCANCODE_KP_4, 1.0f,
+	"Numpad 5", SDL_SCANCODE_KP_5, 1.0f,
+	"Numpad 6", SDL_SCANCODE_KP_6, 1.0f,
+	"Numpad 7", SDL_SCANCODE_KP_7, 1.0f,
+	"Numpad 8", SDL_SCANCODE_KP_8, 1.0f,
+	"Numpad 9", SDL_SCANCODE_KP_9, 1.0f,
+	"Numpad 0", SDL_SCANCODE_KP_0, 1.0f,
+	"Numpad +", SDL_SCANCODE_KP_PLUS, 1.0f,
+	"Numpad -", SDL_SCANCODE_KP_MINUS, 1.0f,
+	"Numpad *", SDL_SCANCODE_KP_MULTIPLY, 1.0f,
+	"Numpad /", SDL_SCANCODE_KP_DIVIDE, 1.0f,
+	"Numpad .", SDL_SCANCODE_KP_PERIOD, 1.0f,
+	"Numpad Enter", SDL_SCANCODE_KP_ENTER, 1.0f,
 
-	"Up Arrow", SDLK_UP, 1.0f,
-	"Left Arrow", SDLK_LEFT, 1.0f,
-	"Down Arrow", SDLK_DOWN, 1.0f,
-	"Right Arrow", SDLK_RIGHT, 1.0f,
-	// "PgUp", VK_PRIOR, DIK_PRIOR, 1.0f,
-	// "PgDn", VK_NEXT, DIK_NEXT, 1.0f,
-	// "Home", VK_HOME, DIK_HOME, 1.0f,
-	// "End", VK_END, DIK_END, 1.0f,
+	"Up Arrow", SDL_SCANCODE_UP, 1.0f,
+	"Left Arrow", SDL_SCANCODE_LEFT, 1.0f,
+	"Down Arrow", SDL_SCANCODE_DOWN, 1.0f,
+	"Right Arrow", SDL_SCANCODE_RIGHT, 1.0f,
+	"PgUp", SDL_SCANCODE_PAGEUP, 1.0f,
+	"PgDn", SDL_SCANCODE_PAGEDOWN, 1.0f,
+	"Home", SDL_SCANCODE_HOME, 1.0f,
+	"End", SDL_SCANCODE_END, 1.0f,
+	"Insert", SDL_SCANCODE_INSERT, 1.0f,
 
-	"Backspace", SDLK_BACKSPACE, 1.0f,
-	"Tab", SDLK_TAB, 1.0f,
-	"Enter", SDLK_RETURN, 1.0f,
-	"Left Ctrl", SDLK_LCTRL, 1.0f,
-	"Right Ctrl", SDLK_RCTRL, 1.0f,
-	"Left Shift", SDLK_LSHIFT, 1.0f,
-	"Right Shift", SDLK_RSHIFT, 1.0f,
-	"Space", SDLK_SPACE, 1.0f,
-	"CapsLock", SDLK_CAPSLOCK, 1.0f,
-	"Delete", SDLK_DELETE, 1.0f
+	"Backspace", SDL_SCANCODE_BACKSPACE, 1.0f,
+	"Tab", SDL_SCANCODE_TAB, 1.0f,
+	"Enter", SDL_SCANCODE_RETURN, 1.0f,
+	"Left Ctrl", SDL_SCANCODE_LCTRL, 1.0f,
+	"Right Ctrl", SDL_SCANCODE_RCTRL, 1.0f,
+	"Left Shift", SDL_SCANCODE_LSHIFT, 1.0f,
+	"Right Shift", SDL_SCANCODE_RSHIFT, 1.0f,
+	"Space", SDL_SCANCODE_SPACE, 1.0f,
+	"CapsLock", SDL_SCANCODE_CAPSLOCK, 1.0f,
+	"Delete", SDL_SCANCODE_DELETE, 1.0f,
+
+	// Retail profiles bind these keys, for example the Tron light cycle camera keys ";" and "'".
+	"Semicolon", SDL_SCANCODE_SEMICOLON, 1.0f,
+	"Apostrophe", SDL_SCANCODE_APOSTROPHE, 1.0f,
+	"Comma", SDL_SCANCODE_COMMA, 1.0f,
+	"Period", SDL_SCANCODE_PERIOD, 1.0f,
+	"Slash", SDL_SCANCODE_SLASH, 1.0f,
+	"Backslash", SDL_SCANCODE_BACKSLASH, 1.0f,
+	"Left Bracket", SDL_SCANCODE_LEFTBRACKET, 1.0f,
+	"Right Bracket", SDL_SCANCODE_RIGHTBRACKET, 1.0f,
+	"Minus", SDL_SCANCODE_MINUS, 1.0f,
+	"Equals", SDL_SCANCODE_EQUALS, 1.0f,
+	"Grave", SDL_SCANCODE_GRAVE, 1.0f,
+	"OEM 102", SDL_SCANCODE_NONUSBACKSLASH, 1.0f
 };
 #define NUM_KEYS (sizeof(g_Keys)/sizeof(g_Keys[0]))
 
-static int SDLScanCodeToKeyNum(SDL_Scancode sc)
+static int SDLScanCodeToKeyNum(int sc)
 {
-	int idx = (int)sc;
-	ASSERT(idx >= 0 && idx < SDL_NUM_SCANCODES);
-	return scanCodeToKeyNum[idx];
+	if (sc < 0 || sc >= SDL_NUM_SCANCODES)
+		return 0;
+	return scanCodeToKeyNum[sc];
+}
+
+static SDL2Key* FindKeyOfScancode(int sc)
+{
+	for (size_t i = 0; i < NUM_KEYS; i++)
+	{
+		if (g_Keys[i].key == sc)
+			return &g_Keys[i];
+	}
+	return nullptr;
+}
+
+// The name of the key cap on the current layout, as the DirectInput key names of retail:
+// on a French keyboard, the ";" position shows "M". The game fonts are Latin-1.
+static void GetKeyDisplayName(const SDL2Key* pKey, char* pszName, size_t nNameLen)
+{
+	LTStrCpy(pszName, pKey->m_pName, nNameLen);
+	if (pKey->key < 0)
+		return;
+	SDL_Keycode sym = SDL_GetKeyFromScancode((SDL_Scancode)pKey->key);
+	if (sym <= ' ' || (sym >= SDLK_DELETE && sym < 0xA0) || sym > 0xFF)
+		return;
+	if (sym >= 'a' && sym <= 'z')
+		sym -= 'a' - 'A';
+	else if (sym >= 0xE0 && sym <= 0xFE && sym != 0xF7)
+		sym -= 0x20;
+	pszName[0] = (char)sym;
+	pszName[1] = 0;
 }
 
 SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float rangelow, float rangehigh)
 {
 	uint32 i;
 	int testCode;
-	int dik;
-	SDL_Scancode scancode;
 
 	if(strlen(pName) > 2 && pName[0] == '#' && pName[1] == '#')
 	{
@@ -202,16 +248,26 @@ SDL2Key* input_sdl2_FindKey(const char *pName, const char* deviceName, float ran
 		testCode = atoi(pName);
 		for(i=0; i < NUM_KEYS; i++)
 		{
-			scancode = SDL_GetScancodeFromKey(g_Keys[i].key);
-			dik = SDLScanCodeToKeyNum(scancode);
-
-			if(dik == testCode)
+			if(g_Keys[i].key >= 0 && SDLScanCodeToKeyNum(g_Keys[i].key) == testCode)
 			{
 				return &g_Keys[i];
 			}
 		}
+		if (testCode > 0 && strcmp(deviceName, "##mouse"))
+			dsi_ConsolePrint("Input: no key has the DirectInput number %d, its binding is lost", testCode);
 
 		// Fall below where it looks without the ##.
+	}
+
+	// Older builds saved letter keys by the cap name of the layout ("Z" on AZERTY): find that key first.
+	for(i=0; i < NUM_KEYS; i++)
+	{
+		char szCap[32];
+		GetKeyDisplayName(&g_Keys[i], szCap, sizeof(szCap));
+		if(g_Keys[i].key >= 0 && szCap[1] == 0 && stricmp(pName, szCap) == 0)
+		{
+			return &g_Keys[i];
+		}
 	}
 
 	for(i=0; i < NUM_KEYS; i++)
@@ -313,8 +369,7 @@ void input_sdl2_ReadInput(InputMgr *pMgr, uint8 *pActionsOn, float axisOffsets[3
 				value = 1.0f;
 			break;
 		default:
-			auto scancode = SDL_GetScancodeFromKey(pBinding->m_pKey->key);
-			if(downs[scancode] == 1)
+			if(downs[pBinding->m_pKey->key] == 1)
 			{
 				value = 1.0f;
 			}
@@ -438,32 +493,51 @@ bool input_sdl2_ScaleTrigger(InputMgr *pMgr, const char *pDeviceName, const char
 void make_keyboard_binding(DeviceBinding* pBinding, ISBinding *bind)
 {
 	LTStrCpy( pBinding->strDeviceName, "Keyboard", sizeof(pBinding->strDeviceName) );
-	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
+	GetKeyDisplayName(bind->m_pKey, pBinding->strTriggerName, sizeof(pBinding->strTriggerName));
 	pBinding->m_nObjectId = (uint32)bind->m_pKey->key;
+
+	// The game saves strRealName in the profile and gives it back to AddBinding.
+	// It must use the "##<DirectInput key number>" form that input_sdl2_FindKey reads.
+	int dik = SDLScanCodeToKeyNum(bind->m_pKey->key);
+	snprintf(pBinding->strRealName, sizeof(pBinding->strRealName), "##%d", dik);
 }
 
 void make_mouse_binding(DeviceBinding* pBinding, ISBinding *bind)
 {
 	LTStrCpy( pBinding->strDeviceName, "Mouse", sizeof(pBinding->strDeviceName) );
 	LTStrCpy( pBinding->strTriggerName, bind->m_pKey->m_pName, sizeof(pBinding->strTriggerName) );
+
+	// The real names are the forms that input_sdl2_FindKey reads back for "##mouse".
+	const char* pRealName = "";
 	switch (bind->m_pKey->key) {
+	case SPECIAL_MOUSEX:
+		pRealName = "##x-axis";
+		break;
+	case SPECIAL_MOUSEY:
+		pRealName = "##y-axis";
+		break;
 	case SPECIAL_MOUSECLICK_LEFT:
 		pBinding->m_nObjectId = 1;
+		pRealName = "##3";
 		break;
 	case SPECIAL_MOUSECLICK_RIGHT:
 		pBinding->m_nObjectId = 2;
+		pRealName = "##4";
 		break;
 	case SPECIAL_MOUSEWHEEL_UP:
 		pBinding->m_nObjectId = 3;
 		pBinding->pActionHead->nRangeLow = bind->m_ranges[0];
 		pBinding->pActionHead->nRangeHigh = bind->m_ranges[1];
+		pRealName = "##z-axis";
 		break;
 	case SPECIAL_MOUSEWHEEL_DOWN:
 		pBinding->m_nObjectId = 4;
 		pBinding->pActionHead->nRangeLow = bind->m_ranges[0];
 		pBinding->pActionHead->nRangeHigh = bind->m_ranges[1];
+		pRealName = "##z-axis";
 		break;
 	}
+	LTStrCpy( pBinding->strRealName, pRealName, sizeof(pBinding->strRealName) );
 }
 
 DeviceBinding* input_sdl2_GetDeviceBindings ( uint32 nDevice )
@@ -522,9 +596,7 @@ void input_sdl2_SaveBindings(FILE *fp)
 	{
 		if(!strcmp(cur_bind->m_deviceName, "##keyboard"))
 		{
-			auto dik = SDLScanCodeToKeyNum(
-				SDL_GetScancodeFromKey(cur_bind->m_pKey->key)
-			);
+			auto dik = SDLScanCodeToKeyNum(cur_bind->m_pKey->key);
 			fprintf(fp, "rangebind \"##keyboard\" \"##%d\" %f %f \"%s\"\n",
 				dik,
 				cur_bind->m_ranges[0], cur_bind->m_ranges[1],
@@ -600,46 +672,55 @@ void input_sdl2_FreeDeviceBindings ( DeviceBinding* pBindings )
 	}
 }
 
+// The keys and buttons that are down when a track starts. TrackDevice reports them only after a release,
+// as the DirectInput buffer of retail. Else the key that starts the track binds itself.
+static bool s_bTrackHeldKey[SDL_NUM_SCANCODES];
+static bool s_bTrackHeldClick[2];
+
 bool input_sdl2_StartDeviceTrack(InputMgr *pMgr, uint32 nDeviceFlags, uint32 nBufferSize)
 {
+	for (int i = 0; i < SDL_NUM_SCANCODES; i++)
+		s_bTrackHeldKey[i] = g_ClientGlob.m_SDLInputs[i] != 0 || g_key_state[i] != 0;
+	for (int i = 0; i < 2; i++)
+		s_bTrackHeldClick[i] = g_ClientGlob.m_mousedown[i] != 0 || g_click_state[i] != 0;
 	return true;
 }
 
 bool input_sdl2_TrackDevice(DeviceInput *pInputArray, uint32 *pnInOut)
 {
-	size_t i, j;
+	size_t i;
 	uint32 cnt = 0;
-	SDL_Keycode keycode;
-	int found_keycode;
 
 	for (i = 0; i < SDL_NUM_SCANCODES; i++)
 	{
-		if (g_key_state[i] == 1)
+		if (g_key_state[i] != 1)
+			s_bTrackHeldKey[i] = false;
+		if (g_key_state[i] == 1 && !s_bTrackHeldKey[i])
 		{
-			found_keycode = 0;
+			SDL2Key* pKey = FindKeyOfScancode((int)i);
+			if (!pKey)
+			{
+				dsi_ConsolePrint("Input: the key of scancode %d (%s) has no binding name, it cannot be bound",
+					(int)i, SDL_GetScancodeName((SDL_Scancode)i));
+				continue;
+			}
 			pInputArray[cnt].m_DeviceType = DEVICETYPE_KEYBOARD;
 			LTStrCpy(pInputArray[cnt].m_DeviceName, "##keyboard", sizeof(pInputArray[cnt].m_DeviceName) );
 			pInputArray[cnt].m_ControlType = CONTROLTYPE_KEY;
-			pInputArray[cnt].m_ControlCode = 0;
+			// The DirectInput key number, so that the profile keeps the "##<number>" form of retail.
+			pInputArray[cnt].m_ControlCode = (uint16)SDLScanCodeToKeyNum((int)i);
 			pInputArray[cnt].m_nObjectId = i;
 			pInputArray[cnt].m_InputValue = 1;
-			for (j = 0; j < NUM_KEYS; j++)
-			{
-				keycode = SDL_GetKeyFromScancode((SDL_Scancode)i);
-				if (g_Keys[j].key == keycode)
-				{
-					LTStrCpy(pInputArray[cnt].m_ControlName, g_Keys[j].m_pName, sizeof(pInputArray[cnt].m_ControlName) );
-					found_keycode = 1;
-				}
-			}
-			ASSERT(found_keycode);
+			GetKeyDisplayName(pKey, pInputArray[cnt].m_ControlName, sizeof(pInputArray[cnt].m_ControlName));
 			cnt++;
 		}
 	}
 
 	for (i = 0; i < 2; i++)
 	{
-		if (g_click_state[i] == 1)
+		if (g_click_state[i] != 1)
+			s_bTrackHeldClick[i] = false;
+		if (g_click_state[i] == 1 && !s_bTrackHeldClick[i])
 		{
 			pInputArray[cnt].m_DeviceType = DEVICETYPE_MOUSE;
 			LTStrCpy(pInputArray[cnt].m_DeviceName, "##mouse", sizeof(pInputArray[cnt].m_DeviceName) );

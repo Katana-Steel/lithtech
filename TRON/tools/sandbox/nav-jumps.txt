@@ -1,0 +1,23 @@
+# Jumps over gaps between platforms 256 high (a fall into a gap is no death), and the real step height of the player.
+# Without a YAmp a running jump flies about 160: the bot jumps the gap of 128 both ways, and refuses the gap of 160 (it
+# stops at the edge, it does not walk off). Pass: the walks arrive, the walk to platform C fails with "a drop ahead",
+# and the log has no "fall of".
+# The steps of 16, 20 and 24 on the floor: each straight walk over a step logs a jump only if the player cannot step up.
+@world box nav-jumps.json
+speed run
+goto -300 256 0 timeout 20
+goto 200 256 0 timeout 30
+expect ^at
+?goto 1000 256 0 timeout 30
+expect drop ahead
+goto -1000 256 0 timeout 40
+expect ^at
+setpos -800 64 450
+wait 1
+goto -300 0 450 16 straight timeout 15
+setpos -800 64 650
+wait 1
+goto -300 0 650 16 straight timeout 15
+setpos -800 64 850
+wait 1
+goto -300 0 850 16 straight timeout 15

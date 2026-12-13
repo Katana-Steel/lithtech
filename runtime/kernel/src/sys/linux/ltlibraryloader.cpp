@@ -12,8 +12,9 @@
 
 #include <iostream>
 #include <dlfcn.h>
-#include <linux/stddef.h>
+#include <stddef.h>
 #include "syslibraryloader.h"
+
 
 HLTMODULE LTLibraryLoader::OpenLibrary(const char* pSoName)
 {
@@ -34,14 +35,13 @@ void LTLibraryLoader::CloseLibrary(const HLTMODULE hModule)
 
 bool LTLibraryLoader::IsLibraryLoaded(const char* pFileName)
 {
-	void* hModule = ::dlopen(pFileName, RTLD_NOLOAD);
-
-	return !!hModule;
+	return !!GetLibraryHandle(pFileName);
 }
 
 HLTMODULE LTLibraryLoader::GetLibraryHandle(const char* pFileName)
 {
-	return ::dlopen(pFileName, RTLD_NOLOAD);
+	void* hModule = ::dlopen(pFileName, RTLD_NOLOAD);
+	return hModule;
 }
 
 HLTMODULE LTLibraryLoader::GetMainHandle()

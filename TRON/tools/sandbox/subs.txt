@@ -1,0 +1,33 @@
+# Subroutines: "subs auto" manages the subroutines in the subroutines screen, as the player does with the mouse.
+# Pass:
+#  - the duplicate dialog keeps the clean owned Cluster, not the new infected gold copy;
+#  - disinfect works on the infected mithril, port on the foreign MegaHurtz; the foreign Sequencer beta stays
+#    (the player has Sequencer gold);
+#  - after the procedurals, the memory holds Sequencer, Cluster, mithril and MegaHurtz, and not YAmp;
+#  - the build points go to the ratings.
+@world box box-arena.json
+give sub Sequencer gold
+give weapon Cluster
+give sub Cluster alpha
+give sub YAmp gold
+give sub Profiler alpha
+give sub mithril beta infected
+give sub MegaHurtz alpha foreign
+give sub Sequencer beta foreign
+give proc disinfect
+give proc port
+give buildpoints 300
+subs auto combat wait timeout 150
+expect disinfect on mithril
+expect port on MegaHurtz
+expect after the compile: memory \[[^\]]*mithril beta okay
+expect after the compile: memory \[[^\]]*MegaHurtz alpha okay
+expect after the compile: memory \[[^\]]*Sequencer gold okay
+expect ^(?!.*after the compile: memory \[[^\]]*YAmp)
+expect ratings \[health
+give sub Cluster gold infected
+subs auto combat timeout 30
+expect after the compile: memory \[[^\]]*Cluster alpha okay
+subs
+reserve auto
+expect two shots of Cluster

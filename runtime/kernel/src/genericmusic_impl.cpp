@@ -228,6 +228,12 @@ void CLTDirectMusicMgr::HandleSegmentNotification_SegAlmostEnd(CSoundInstance** 
 				// we are done processing commands for now
 				bDoneProcessing = true;
 			}
+			else
+			{
+				LTDMConOutWarning("WARNING! LTDirectMusic queued change to intensity %i failed, skipping it\n",
+					pCmdChangeIntensity->GetNewIntensity());
+				pCurCommand = pCurCommand->Next();
+			}
 
 			break;
 		}
@@ -1178,10 +1184,12 @@ LTRESULT CLTDirectMusicMgr::ChangeIntensity(const int nNewIntensity, const LTDME
 	}
 
 	// Queue the remaining segments for this intensity
+	int nQueuedSegments = 0;
 	while (pQueuedSegStart != LTNULL)
 	{
 		if (pQueuedSegStart->GetSoundInstanceArray() != LTNULL)
 		{
+			nQueuedSegments++;
 			// create a new command queue play segment item
 			CCommandItemPlaySegment* pComItemSeg;
 			LT_MEM_TRACK_ALLOC(pComItemSeg = new CCommandItemPlaySegment, LT_MEM_TYPE_MUSIC);
@@ -1203,20 +1211,29 @@ LTRESULT CLTDirectMusicMgr::ChangeIntensity(const int nNewIntensity, const LTDME
 	else
 		m_pLastCommand = LTNULL;
 
-	// add a loop command to the end of the command queue
-	// create a new command to loop
-	CCommandItemLoopToStart* pComItemLoop;
-	LT_MEM_TRACK_ALLOC(pComItemLoop = new CCommandItemLoopToStart, LT_MEM_TYPE_MUSIC);
+	// A loop over a queue without a segment never reaches a command that ends the queue walk.
+	// A silent segment, for example Silence.sgt, has no wave and is not in the intensity.
+	if (nQueuedSegments == 0)
+	{
+		LTDMConOutWarning("WARNING! LTDirectMusic intensity %i has no segment to play, so it does not loop\n", nNewIntensity);
+	}
+	else
+	{
+		// add a loop command to the end of the command queue
+		// create a new command to loop
+		CCommandItemLoopToStart* pComItemLoop;
+		LT_MEM_TRACK_ALLOC(pComItemLoop = new CCommandItemLoopToStart, LT_MEM_TYPE_MUSIC);
 
-	// set the number of times to loop (-1 for infinite)
-	int nNumLoops = m_aryIntensities[nNewIntensity].GetNumLoops();
-	// If we're going to run this intensity again, do an infinite loop
-	if (m_aryIntensities[nNewIntensity].GetIntensityToSetAtFinish() == nNewIntensity)
-		nNumLoops = -1;
-	pComItemLoop->SetNumLoops(nNumLoops);
+		// set the number of times to loop (-1 for infinite)
+		int nNumLoops = m_aryIntensities[nNewIntensity].GetNumLoops();
+		// If we're going to run this intensity again, do an infinite loop
+		if (m_aryIntensities[nNewIntensity].GetIntensityToSetAtFinish() == nNewIntensity)
+			nNumLoops = -1;
+		pComItemLoop->SetNumLoops(nNumLoops);
 
-	// add the new item to the command queue
-	m_lstCommands.InsertLast(pComItemLoop);
+		// add the new item to the command queue
+		m_lstCommands.InsertLast(pComItemLoop);
+	}
 
 	// add a change intensity command to the end of the command queue if it is present
 	if (m_aryIntensities[nNewIntensity].GetIntensityToSetAtFinish() > 0)
@@ -1664,10 +1681,10 @@ bool CLTDirectMusicMgr::LoadSegment(const char* sSegmentName)
 			FileRef playSoundFileRef{FILE_CLIENTFILE, wavs[w].c_str()};
 			pIdent = client_file_mgr->GetFileIdentifier(&playSoundFileRef, TYPECODE_SOUND);
 
-			if (pIdent)
+			pSoundBuffer = pIdent ? soundmgr->CreateBuffer(*pIdent) : LTNULL;
+			if (pSoundBuffer)
 			{
 				strncpy(psi.m_szSoundName, playSoundFileRef.m_pFilename, _MAX_PATH);
-				pSoundBuffer = soundmgr->CreateBuffer(*pIdent);
 				pSoundInstances[w] = new CLocalSoundInstance();
 				pSoundInstances[w]->Init(*pSoundBuffer, psi, 0);
 #ifndef ACQUIRE_SAMPLE_ON_PLAY

@@ -1,0 +1,6 @@
+# Half-height obstacles on a grid walk: a low wall, a chest-height wall, a crate and a glass pane (world models) stand
+# on the straight way east. Pass: the walk arrives without a stop (it jumps or walks around each obstacle).
+@world box halfheight-grid.json
+goto 1300 0 0 grid timeout 90
+expect ^at
+expect ^(?!.*stops without progress)

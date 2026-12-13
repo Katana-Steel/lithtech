@@ -1,0 +1,15 @@
+# Half-height obstacles that the first grid rays (knee 30, chest 72) do not see, on a grid walk east: a thin rail at the
+# feet (28 high, over the whole width: jump it), a bar at the waist (40 to 64), a bar at the head (80 to 104) and a slot
+# narrower than the player box (44 wide). The perception map senses five body layers and the player box.
+# Pass: the walk arrives without a stop, and the map holds each obstacle at its layer.
+@world box nav-halfheight.json
+goto 1300 0 0 grid timeout 120
+expect ^at
+expect ^(?!.*stops without progress)
+percept at -928 0
+expect to \(-896 0\) at 0: blocked \(feet\)
+percept at -448 0
+expect to \(-416 0\) at 0: blocked \(waist\)
+percept at 0 0
+expect to \(32 0\) at 0: blocked \(head\)
+percept

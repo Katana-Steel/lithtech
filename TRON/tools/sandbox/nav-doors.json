@@ -1,0 +1,802 @@
+{
+  "comment": "Doors. A full-height wall at x 0 from z -1024 to 1024 has Door1 (a SlidingDoor, 96 wide, it opens up) in the middle and an open gap at z 780 to 900 (the long way). A gap door GapDoor (inside the wall north of the gap) slides south on ON and closes the long way. LockTrigger (locked at the start) locks Door1 when the player walks in at x -500. LateTrigger (locked at the start) unlocks and opens Door1 8 s after the player walks in. AI volumes: west, east, the doorway and the gap.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -1024
+    ],
+    "max": [
+      1536,
+      384,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "the wall, south part",
+      "min": [
+        -8,
+        0,
+        -1024
+      ],
+      "max": [
+        8,
+        384,
+        -48
+      ]
+    },
+    {
+      "comment": "the wall, middle part",
+      "min": [
+        -8,
+        0,
+        48
+      ],
+      "max": [
+        8,
+        384,
+        780
+      ]
+    },
+    {
+      "comment": "the wall, north part",
+      "min": [
+        -8,
+        0,
+        900
+      ],
+      "max": [
+        8,
+        384,
+        1024
+      ]
+    },
+    {
+      "comment": "the wall over the door",
+      "min": [
+        -8,
+        160,
+        -48
+      ],
+      "max": [
+        8,
+        384,
+        48
+      ]
+    },
+    {
+      "comment": "Door1: a sliding door that opens up into the wall over it",
+      "min": [
+        -6,
+        0,
+        -48
+      ],
+      "max": [
+        6,
+        140,
+        48
+      ],
+      "worldModel": "Door1",
+      "object": {
+        "class": "SlidingDoor",
+        "props": {
+          "MoveDir": [
+            "vector",
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "MoveDist": [
+            "real",
+            136
+          ],
+          "PowerOnTime": [
+            "real",
+            0.6
+          ],
+          "PowerOffTime": [
+            "real",
+            0.6
+          ],
+          "OnWaitTime": [
+            "real",
+            0
+          ],
+          "PlayerActivate": [
+            "bool",
+            true
+          ],
+          "AIActivate": [
+            "bool",
+            true
+          ],
+          "StartOpen": [
+            "bool",
+            false
+          ],
+          "RemainOpen": [
+            "bool",
+            true
+          ],
+          "Locked": [
+            "bool",
+            false
+          ],
+          "TriggerClose": [
+            "bool",
+            false
+          ],
+          "ActivateType": [
+            "string",
+            "<none>"
+          ],
+          "Waveform": [
+            "string",
+            "Linear"
+          ],
+          "AWMType": [
+            "longint",
+            1
+          ]
+        }
+      }
+    },
+    {
+      "comment": "GapDoor: a sliding door inside the north part of the wall. ON slides it south and closes the gap",
+      "min": [
+        -6,
+        0,
+        900
+      ],
+      "max": [
+        6,
+        384,
+        1020
+      ],
+      "worldModel": "GapDoor",
+      "object": {
+        "class": "SlidingDoor",
+        "props": {
+          "MoveDir": [
+            "vector",
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "MoveDist": [
+            "real",
+            120
+          ],
+          "PowerOnTime": [
+            "real",
+            0.5
+          ],
+          "PowerOffTime": [
+            "real",
+            0.5
+          ],
+          "PlayerActivate": [
+            "bool",
+            false
+          ],
+          "AIActivate": [
+            "bool",
+            false
+          ],
+          "StartOpen": [
+            "bool",
+            false
+          ],
+          "RemainOpen": [
+            "bool",
+            true
+          ],
+          "Locked": [
+            "bool",
+            false
+          ],
+          "ActivateType": [
+            "string",
+            "<none>"
+          ],
+          "Waveform": [
+            "string",
+            "Linear"
+          ],
+          "TriggerClose": [
+            "bool",
+            false
+          ],
+          "AWMType": [
+            "longint",
+            1
+          ]
+        }
+      }
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1200,
+            60,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "VolWest"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -772,
+            32,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            764,
+            32,
+            1000
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "VolEast"
+        ],
+        "Pos": [
+          "vector",
+          [
+            772,
+            32,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            764,
+            32,
+            1000
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "VolDoor"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            32,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            8,
+            32,
+            40
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "VolGap"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            32,
+            840
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            8,
+            32,
+            52
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "Trigger",
+      "props": {
+        "Name": [
+          "string",
+          "LateTrigger"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -600,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            64,
+            600
+          ]
+        ],
+        "NumberOfActivations": [
+          "longint",
+          1
+        ],
+        "SendDelay": [
+          "real",
+          8
+        ],
+        "TriggerDelay": [
+          "real",
+          0
+        ],
+        "TriggerTouch": [
+          "bool",
+          false
+        ],
+        "CommandTouch": [
+          "string",
+          ""
+        ],
+        "PlayerTriggerable": [
+          "bool",
+          true
+        ],
+        "PlayerKey": [
+          "string",
+          "<None>"
+        ],
+        "AITriggerable": [
+          "bool",
+          false
+        ],
+        "AITriggerName": [
+          "string",
+          ""
+        ],
+        "BodyTriggerable": [
+          "bool",
+          false
+        ],
+        "BodyTriggerName": [
+          "string",
+          ""
+        ],
+        "WeightedTrigger": [
+          "bool",
+          false
+        ],
+        "Message1Weight": [
+          "real",
+          0.5
+        ],
+        "TimedTrigger": [
+          "bool",
+          false
+        ],
+        "MinTriggerTime": [
+          "real",
+          0
+        ],
+        "MaxTriggerTime": [
+          "real",
+          10
+        ],
+        "ActivationCount": [
+          "longint",
+          1
+        ],
+        "Locked": [
+          "bool",
+          true
+        ],
+        "ActivationSound": [
+          "string",
+          ""
+        ],
+        "SoundRadius": [
+          "real",
+          200
+        ],
+        "AttachToObject": [
+          "string",
+          ""
+        ],
+        "HUDLookAtDist": [
+          "real",
+          -1
+        ],
+        "HUDAlwaysOnDist": [
+          "real",
+          -1
+        ],
+        "TriggerType": [
+          "string",
+          "<none>"
+        ],
+        "Command1": [
+          "string",
+          "msg Door1 UNLOCK; msg Door1 ON"
+        ],
+        "Command2": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "Trigger",
+      "props": {
+        "Name": [
+          "string",
+          "LockTrigger"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -500,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            64,
+            600
+          ]
+        ],
+        "NumberOfActivations": [
+          "longint",
+          1
+        ],
+        "SendDelay": [
+          "real",
+          0
+        ],
+        "TriggerDelay": [
+          "real",
+          0
+        ],
+        "TriggerTouch": [
+          "bool",
+          false
+        ],
+        "CommandTouch": [
+          "string",
+          ""
+        ],
+        "PlayerTriggerable": [
+          "bool",
+          true
+        ],
+        "PlayerKey": [
+          "string",
+          "<None>"
+        ],
+        "AITriggerable": [
+          "bool",
+          false
+        ],
+        "AITriggerName": [
+          "string",
+          ""
+        ],
+        "BodyTriggerable": [
+          "bool",
+          false
+        ],
+        "BodyTriggerName": [
+          "string",
+          ""
+        ],
+        "WeightedTrigger": [
+          "bool",
+          false
+        ],
+        "Message1Weight": [
+          "real",
+          0.5
+        ],
+        "TimedTrigger": [
+          "bool",
+          false
+        ],
+        "MinTriggerTime": [
+          "real",
+          0
+        ],
+        "MaxTriggerTime": [
+          "real",
+          10
+        ],
+        "ActivationCount": [
+          "longint",
+          1
+        ],
+        "Locked": [
+          "bool",
+          true
+        ],
+        "ActivationSound": [
+          "string",
+          ""
+        ],
+        "SoundRadius": [
+          "real",
+          200
+        ],
+        "AttachToObject": [
+          "string",
+          ""
+        ],
+        "HUDLookAtDist": [
+          "real",
+          -1
+        ],
+        "HUDAlwaysOnDist": [
+          "real",
+          -1
+        ],
+        "TriggerType": [
+          "string",
+          "<none>"
+        ],
+        "Command1": [
+          "string",
+          "msg Door1 LOCK"
+        ],
+        "Command2": [
+          "string",
+          ""
+        ]
+      }
+    }
+  ]
+}

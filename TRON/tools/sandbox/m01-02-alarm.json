@@ -1,0 +1,8 @@
+{
+  "comment": "m01-02 alarm room: the lower floor with the security rezzer SR05, its rez points, its Alarm, its voice and its backup IC template. No level script, no character but the templates. The player starts 950 from the rezzer, without permission sets.",
+  "include": "retail-base.json",
+  "keepClasses": ["SecRezzer", "SecRezzerPoint", "Alarm"],
+  "set": {
+    "GameStartPoint": { "Pos": [30, -580, -125], "Command": "" }
+  }
+}

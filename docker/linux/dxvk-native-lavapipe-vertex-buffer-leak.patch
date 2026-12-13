@@ -1,0 +1,18 @@
+diff --git a/src/dxvk/dxvk_context.cpp b/src/dxvk/dxvk_context.cpp
+index a1c67a9..10fd4a0 100644
+--- a/src/dxvk/dxvk_context.cpp
++++ b/src/dxvk/dxvk_context.cpp
+@@ -21,7 +21,12 @@ namespace dxvk {
+     m_staging     (device) {
+     if (m_device->features().extRobustness2.nullDescriptor)
+       m_features.set(DxvkContextFeature::NullDescriptors);
+-    if (m_device->features().extExtendedDynamicState.extendedDynamicState)
++    // Lavapipe leaks one buffer resource per command buffer if a vertex
++    // buffer is bound with an explicit size. Use the plain bind there.
++    bool isLavapipe = m_device->adapter()->devicePropertiesExt()
++      .khrDeviceDriverProperties.driverID == VK_DRIVER_ID_MESA_LLVMPIPE;
++
++    if (m_device->features().extExtendedDynamicState.extendedDynamicState && !isLavapipe)
+       m_features.set(DxvkContextFeature::ExtendedDynamicState);
+   }
+   
