@@ -12,11 +12,11 @@ mkdir -p "$dest/Game"
 cd "$dest"
 
 ln -sf "$build/OUT/Lithtech" Lithtech
-ln -sf "$build/NOLF2/ClientRes/TRON/libCRes.so" libCRes.so
-ln -sf "$build/NOLF2/ServerRes/TRON/libSRes.so" libSRes.so
-ln -sf "$build/NOLF2/ClientShellDLL/TRON/libCShell.so" libCShell.so
-ln -sf "$build/NOLF2/ObjectDLL/TRON/libObject.lto" Game/libObject.lto
-ln -sf "$build/NOLF2/ClientFxDLL/libClientFx.fxd" Game/libClientFx.fxd
+ln -sf "$build/TRON/ClientRes/libCRes.so" libCRes.so
+ln -sf "$build/TRON/ServerRes/libSRes.so" libSRes.so
+ln -sf "$build/TRON/ClientShellDLL/libCShell.so" libCShell.so
+ln -sf "$build/TRON/ObjectDLL/libObject.lto" Game/libObject.lto
+ln -sf "$build/TRON/ClientFxDLL/libClientFx.fxd" Game/libClientFx.fxd
 ln -sf Game/libObject.lto libObject.lto
 ln -sf Game/libClientFx.fxd libClientFx.fxd
 
