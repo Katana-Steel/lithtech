@@ -18,6 +18,7 @@
 #include <cstring>
 #include <thread>
 #ifdef __APPLE__
+#include <mach/mach.h>
 #include <sys/ucontext.h>
 #else
 #include <ucontext.h>
@@ -327,7 +328,7 @@ static void WriteStderr(const char *text)
     (void)written;
 }
 
-// A test run (LT_TESTBOT) must not leave a core: the handler writes the CRASH line
+// A test run (LT_TESTBOT) must not leave a core or a crash report: the handler writes the CRASH line
 // and the stack to the game log, then ends the process.
 static void EndTestRunCrash(int sig, siginfo_t *info, void *)
 {
@@ -345,8 +346,17 @@ static void EndTestRunCrash(int sig, siginfo_t *info, void *)
 
 static bool InstallTestRunCrashHandler()
 {
-    if (!getenv("LT_TESTBOT") || getenv("LT_DEBUG_CRASH"))
+    if (!getenv("LT_TESTBOT"))
         return false;
+#ifdef __APPLE__
+    // Without a task handler, the kernel sends a crash to the host handler (ReportCrash): the signal handlers
+    // below catch it first. Clear the task handlers too, so that no task handler gets the crash.
+    task_set_exception_ports(mach_task_self(), EXC_MASK_BAD_ACCESS | EXC_MASK_BAD_INSTRUCTION | EXC_MASK_ARITHMETIC | EXC_MASK_CRASH,
+                             MACH_PORT_NULL, EXCEPTION_DEFAULT, THREAD_STATE_NONE);
+#else
+    if (getenv("LT_DEBUG_CRASH"))
+        return false;
+#endif
     // The handler runs on its own stack: a stack overflow must also write the CRASH line.
     static char s_altStack[1 << 16];
     stack_t altStack = {};
@@ -361,7 +371,7 @@ static bool InstallTestRunCrashHandler()
     action.sa_flags = SA_SIGINFO | SA_ONSTACK;
     for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGTRAP})
         sigaction(sig, &action, nullptr);
-    WriteStderr("LTOWNER test run: crashes go to this log, without a core\n");
+    WriteStderr("LTOWNER test run: crashes go to this log, without a core or a crash report\n");
     return true;
 }
 
