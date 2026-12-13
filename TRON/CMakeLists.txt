@@ -11,4 +11,5 @@ add_custom_target(TronGitCommit
 
 add_subdirectory(ClientFxDLL)		# ClientFx.fxd
 add_subdirectory(ClientRes)			# CRes
+add_subdirectory(ClientShellDLL)	# CShell
 add_subdirectory(ServerRes)			# SRes
