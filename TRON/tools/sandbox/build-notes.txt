@@ -1,0 +1,15 @@
+# Build notes: with "notes on", a walk takes the build notes that it passes near (300, same floor, in sight), then walks on.
+# Pass: the walk takes N1 and N3 (150 and 100 from the route) and leaves N2 (700 from the route).
+@world box box-arena.json
+@define note BuildNote NoteName M02-03_Note1
+spawn note at 150 0 0 name N1
+spawn note at 700 0 300 name N2
+spawn note at -100 0 500 name N3
+notes on 300
+goto 0 0 800 timeout 90
+expect ^at
+notes
+expect 2 taken, 0 failed
+wait-for object N1 gone timeout 5
+wait-for object N3 gone timeout 5
+wait-for object N2 exists timeout 5

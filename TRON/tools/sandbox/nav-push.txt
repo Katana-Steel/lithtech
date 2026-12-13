@@ -1,0 +1,15 @@
+# Pushes during a walk east, with the two pushes of the game (CPlayerObj::PushCharacter, sandbox command push).
+# A moving world model does not push the player: the player moves on the client, and a sliding block goes through it.
+# 1. The push of an AI in melee (AITarget: speed 800) from the south side of the walk on the west half.
+# 2. The push of a door that an AI opens (AIHuman: from the door, radius 96, 1 s, strength 1000), with the bot in the doorway.
+# Pass: the walks arrive, and the bot planned again from its feet after the first push.
+@world box nav-doors.json
+cmd msg Door1 ON
+push -900 60 -200 radius 400 delay 2 for 1 strength 800
+goto -40 0 0 timeout 60
+expect ^at
+push 0 70 0 radius 96 delay 0.2 for 1 strength 1000
+goto 1200 0 0 timeout 60
+expect ^at
+percept
+expect ^perception on; [1-9] replans

@@ -4,3 +4,4 @@ Rez
 .vscode
 codeblocks
 .cache
+/build-tron*/

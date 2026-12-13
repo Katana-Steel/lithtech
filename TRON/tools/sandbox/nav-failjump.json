@@ -1,0 +1,224 @@
+{
+  "comment": "A failed jump that needs another route: a platform 112 high (a running jump rises about 100) with the goal near its west edge. The other way is long: stairs of 19 far east and a bridge back to the platform. With climb 130 the grid plans the jump up from the west; it fails, and the walk must take the stairs and the bridge.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -1024
+    ],
+    "max": [
+      1536,
+      384,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "the platform, 112 high",
+      "min": [
+        -27,
+        0,
+        -300
+      ],
+      "max": [
+        600,
+        112,
+        300
+      ]
+    },
+    {
+      "comment": "the bridge from the stairs to the platform, 112 high, 16 thick",
+      "min": [
+        600,
+        96,
+        -60
+      ],
+      "max": [
+        1000,
+        112,
+        60
+      ]
+    },
+    {
+      "comment": "step 6",
+      "min": [
+        1000,
+        0,
+        -100
+      ],
+      "max": [
+        1040,
+        112,
+        100
+      ]
+    },
+    {
+      "comment": "step 5",
+      "min": [
+        1040,
+        0,
+        -100
+      ],
+      "max": [
+        1080,
+        93.33,
+        100
+      ]
+    },
+    {
+      "comment": "step 4",
+      "min": [
+        1080,
+        0,
+        -100
+      ],
+      "max": [
+        1120,
+        74.67,
+        100
+      ]
+    },
+    {
+      "comment": "step 3",
+      "min": [
+        1120,
+        0,
+        -100
+      ],
+      "max": [
+        1160,
+        56,
+        100
+      ]
+    },
+    {
+      "comment": "step 2",
+      "min": [
+        1160,
+        0,
+        -100
+      ],
+      "max": [
+        1200,
+        37.33,
+        100
+      ]
+    },
+    {
+      "comment": "step 1",
+      "min": [
+        1200,
+        0,
+        -100
+      ],
+      "max": [
+        1240,
+        18.67,
+        100
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -800,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    }
+  ]
+}

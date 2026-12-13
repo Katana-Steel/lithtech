@@ -1,0 +1,39 @@
+# Light cycle powerups, fight mode: "ride fight" against two wandering AI riders on the grid of race 1 of m02-01 with a
+# powerup of each type (lc-powerups.json). Five rides of at most 60 s, each from a fresh start of the world. The game log
+# gives each pickup and each use of the bot with its reason ("LTCYCLE arena: picked up powerup", "use powerup").
+@world derived m02-01 lc-powerups.json
+@define wanderer Stage1CycleTemplate
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
