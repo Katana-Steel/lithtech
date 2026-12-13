@@ -144,8 +144,11 @@ static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
     // makes each move count from the center, and XInput2 relative mode
     // gets no motion from XTEST. So use the plain motion deltas.
     static const bool bAbsoluteMouse = getenv("LT_MOUSE_ABSOLUTE") != nullptr;
+    // Retail centers the cursor only while its window has the focus.
+    // Without this test, a window behind the others takes the cursor of the desktop.
+    const bool bHasFocus = (SDL_GetWindowFlags(pGlob->m_window) & SDL_WINDOW_INPUT_FOCUS) != 0;
     SDL_Rect wndRect;
-    if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus && !bAbsoluteMouse) {
+    if (g_CV_CursorCenter && bHasFocus && !g_ClientGlob.m_bLostFocus && !bAbsoluteMouse) {
         SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
         SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
         SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
