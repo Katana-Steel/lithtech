@@ -570,6 +570,10 @@ bool CPolyTubeFX::Render()
 
 	pDrawPrimLT->EndDrawPrim();
 
+	// Other FX share this draw primitive and draw with the camera it holds.
+	// This camera can be gone after the world ends, so release it here.
+	pDrawPrimLT->SetCamera( NULL );
+
 	return true;
 }
 

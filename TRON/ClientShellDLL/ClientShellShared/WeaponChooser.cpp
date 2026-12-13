@@ -1,0 +1,360 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : WeaponChooser.cpp
+//
+// PURPOSE : In-game popup for choosing weapons
+//
+// (c) 1997-2001 Monolith Productions, Inc.  All Rights Reserved
+//
+// ----------------------------------------------------------------------- //
+
+#include "StdAfx.h"
+#include "WeaponChooser.h"
+#include "InterfaceMgr.h"
+#include "GameClientShell.h"
+#include "WinUtil.h"
+#include "SoundMgr.h"
+#include "LayoutMgr.h"
+#include "ClientWeaponBase.h"
+#include "ClientWeaponMgr.h"
+#include "../TRONPlayerStats.h"
+
+extern CGameClientShell* g_pGameClientShell;
+
+
+namespace
+{
+	// Retail Tron CSHELL.DLL 100af829: the weapon chooser stays open 333 s.
+	const float kfDelayTime	= 333.0f;
+	VarTrack	g_vtChooserAutoSwitchTime;
+	VarTrack	g_vtChooserAutoSwitchFreq;
+}
+
+
+//////////////////////////////////////////////////////////////////////
+// Construction/Destruction
+//////////////////////////////////////////////////////////////////////
+
+CWeaponChooser::CWeaponChooser()
+{
+	m_nWeapon = -1;
+	m_nClass = 0;
+    m_bIsOpen = false;
+	m_nListCount = 0;
+	m_nListIndex = -1;
+}
+
+CWeaponChooser::~CWeaponChooser()
+{
+}
+
+void CWeaponChooser::Init()
+{
+	g_vtChooserAutoSwitchTime.Init(g_pLTClient, "ChooserAutoSwitchTime", NULL, 0.175f);
+	g_vtChooserAutoSwitchFreq.Init(g_pLTClient, "ChooserAutoSwitchFreq", NULL, 0.1f);
+}
+
+void CWeaponChooser::Term()
+{
+	if (m_bIsOpen)
+		Close();
+}
+
+// Retail CSHELL.DLL 0x100af490.
+bool CWeaponChooser::Open(uint8 nClass)
+{
+	if (m_bIsOpen)
+	{
+		m_nClass = nClass;
+		return true;
+	}
+
+	CClientWeaponMgr const *pClientWeaponMgr = g_pPlayerMgr->GetClientWeaponMgr();
+	IClientWeaponBase const *pClientWeapon = pClientWeaponMgr->GetCurrentClientWeapon();
+	if( !pClientWeapon )
+		return false;
+
+	m_nWeapon = pClientWeapon->GetWeaponId();
+	uint8 nWeapon = pClientWeaponMgr->GetNextWeaponId( m_nWeapon, nClass );
+	if (!g_pWeaponMgr->IsValidWeaponId(nWeapon) && g_pWeaponMgr->GetWeaponClass(m_nWeapon) != nClass )
+	{
+		m_nWeapon = -1;
+		g_pHUDMgr->QueueUpdate(kHUDChooser);
+		return false;
+	}
+	m_bIsOpen = true;
+	m_nClass = nClass;
+	BuildList();
+
+	m_AutoCloseTimer.Start(kfDelayTime);
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+	return true;
+}
+
+// The empty hand is the first player weapon. Retail leaves it out of the list.
+void CWeaponChooser::BuildList()
+{
+	m_nListCount = 0;
+	m_nListIndex = -1;
+	int nLast = g_pWeaponMgr->GetLastWeaponCommandId();
+	for (int nCommand = g_pWeaponMgr->GetFirstWeaponCommandId() + 1; nCommand <= nLast; nCommand++)
+	{
+		uint8 nWeapon = g_pWeaponMgr->GetWeaponId(nCommand);
+		if (!g_pWeaponMgr->IsValidWeaponId(nWeapon) || !g_pTronPlayerStats->IsWeaponAvailable(nWeapon))
+			continue;
+		if (m_nListCount >= kMaxListWeapons)
+		{
+			g_pLTClient->CPrint("ERROR CWeaponChooser: more than %d available weapons", (int)kMaxListWeapons);
+			break;
+		}
+		m_aListWeapon[m_nListCount] = nWeapon;
+		m_aListClass[m_nListCount] = g_pWeaponMgr->GetWeaponClass(nWeapon);
+		if (nWeapon == m_nWeapon)
+			m_nListIndex = m_nListCount;
+		m_nListCount++;
+	}
+}
+
+void CWeaponChooser::SelectListWeapon()
+{
+	if (m_nListIndex >= 0 && m_nListIndex < m_nListCount)
+		m_nWeapon = m_aListWeapon[m_nListIndex];
+
+	g_pClientSoundMgr->PlayInterfaceSound((char*)g_pInterfaceResMgr->GetSoundSelect());
+	m_AutoCloseTimer.Start(kfDelayTime);
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+}
+
+// Retail CSHELL.DLL 0x100af880: the next selectable weapon of the list in the class.
+void CWeaponChooser::NextWeapon(uint8 nClass)
+{
+	if (nClass > g_pWeaponMgr->GetNumWeaponClasses())
+		nClass = m_nClass;
+
+	for (int i = 0; i < m_nListCount; i++)
+	{
+		if (++m_nListIndex >= m_nListCount)
+			m_nListIndex = 0;
+		if (!g_pTronPlayerStats->IsWeaponSelectable(m_aListWeapon[m_nListIndex]))
+			continue;
+		if (nClass == 1 || m_aListClass[m_nListIndex] == nClass)
+			break;
+	}
+	SelectListWeapon();
+	m_NextWeaponKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
+}
+
+// Retail CSHELL.DLL 0x100af9b0: the previous selectable weapon of the list, in any class.
+void CWeaponChooser::PrevWeapon()
+{
+	for (int i = 0; i < m_nListCount; i++)
+	{
+		if (--m_nListIndex < 0)
+			m_nListIndex = m_nListCount - 1;
+		if (g_pTronPlayerStats->IsWeaponSelectable(m_aListWeapon[m_nListIndex]))
+			break;
+	}
+	SelectListWeapon();
+	m_PrevWeaponKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
+}
+
+void CWeaponChooser::Close()
+{
+	if (!m_bIsOpen)
+		return;
+
+    m_bIsOpen = false;
+	m_nClass = 0;
+	m_AutoCloseTimer.Stop();
+	m_AutoSwitchTimer.Stop();
+	m_NextWeaponKeyDownTimer.Stop();
+	m_PrevWeaponKeyDownTimer.Stop();
+
+	if (g_pHUDMgr)
+		g_pHUDMgr->QueueUpdate(kHUDChooser);
+
+}
+
+
+void CWeaponChooser::EndAutoSwitch(bool bNextWeaponKey)
+{
+	if (bNextWeaponKey)
+		m_NextWeaponKeyDownTimer.Stop();
+	else
+		m_PrevWeaponKeyDownTimer.Stop();
+	m_AutoSwitchTimer.Stop();
+}
+
+void CWeaponChooser::Update()
+{
+	// If Weapon chooser is being drawn, see if we want to change weapons...
+	if (!IsOpen()) return;
+
+
+	// See if we should close ourselves...
+	if (m_AutoCloseTimer.On() && m_AutoCloseTimer.Stopped())
+	{
+        g_pClientSoundMgr->PlayInterfaceSound((char*)g_pInterfaceResMgr->GetSoundSelect());
+		Close();
+	}
+	else if (m_NextWeaponKeyDownTimer.On() && m_NextWeaponKeyDownTimer.Stopped())
+	{
+		// See if we should switch to the next weapon...
+		if (m_AutoSwitchTimer.On())
+		{
+			if (m_AutoSwitchTimer.Stopped())
+			{
+				NextWeapon(-1);
+				m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+			}
+		}
+		else
+		{
+			m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+		}
+	}
+	else if (m_PrevWeaponKeyDownTimer.On() && m_PrevWeaponKeyDownTimer.Stopped())
+	{
+		if (m_PrevWeaponKeyDownTimer.On())
+		{
+			if (m_AutoSwitchTimer.Stopped())
+			{
+				PrevWeapon();
+				m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+			}
+		}
+		else
+		{
+			m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+		}
+	}
+
+}
+
+
+//////////////////////////////////////////////////////////////////////
+// Construction/Destruction
+//////////////////////////////////////////////////////////////////////
+
+CAmmoChooser::CAmmoChooser()
+{
+	m_nAmmo = -1;
+    m_bIsOpen = false;
+	
+}
+
+CAmmoChooser::~CAmmoChooser()
+{
+}
+
+void CAmmoChooser::Init()
+{
+
+}
+
+
+void CAmmoChooser::Term()
+{
+	if (m_bIsOpen)
+		Close();
+}
+
+bool CAmmoChooser::Open()
+{
+	// Don't allow the chooser to be opened if we're selecting/deselecting a
+	// weapon...
+
+	IClientWeaponBase *pClientWeapon = g_pPlayerMgr->GetCurrentClientWeapon();
+
+	WeaponState eState = pClientWeapon->GetState();
+	if (W_DESELECT == eState || W_SELECT == eState) return false;
+
+
+	if (m_bIsOpen)
+        return true;
+
+
+	m_nAmmo = pClientWeapon->GetAmmoId();
+
+	if (m_nAmmo == pClientWeapon->GetNextAvailableAmmo())
+	{
+		m_nAmmo = -1;
+        m_bIsOpen = false;
+        return false;
+	}
+    m_bIsOpen = true;
+
+	m_AutoCloseTimer.Start(kfDelayTime);
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+    return true;
+}
+
+void CAmmoChooser::Close()
+{
+	if (!m_bIsOpen)
+		return;
+    m_bIsOpen = false;
+	m_AutoCloseTimer.Stop();
+	m_AutoSwitchTimer.Stop();
+	m_NextAmmoKeyDownTimer.Stop();
+	if (g_pHUDMgr)
+		g_pHUDMgr->QueueUpdate(kHUDChooser);
+
+}
+
+void CAmmoChooser::NextAmmo()
+{
+	IClientWeaponBase *pClientWeapon = g_pPlayerMgr->GetCurrentClientWeapon();
+	if ( !pClientWeapon )
+	{
+		return;
+	}
+
+	m_nAmmo = pClientWeapon->GetNextAvailableAmmo(m_nAmmo);
+
+    g_pClientSoundMgr->PlayInterfaceSound((char*)g_pInterfaceResMgr->GetSoundSelect());
+
+	m_AutoCloseTimer.Start(kfDelayTime);
+	m_NextAmmoKeyDownTimer.Start(g_vtChooserAutoSwitchTime.GetFloat());
+	g_pHUDMgr->QueueUpdate(kHUDChooser);
+}
+
+void CAmmoChooser::EndAutoSwitch()
+{
+	m_NextAmmoKeyDownTimer.Stop();
+	m_AutoSwitchTimer.Stop();
+}
+
+void CAmmoChooser::Update()
+{
+	// If Weapon chooser is being drawn, see if we want to change weapons...
+	if (!IsOpen()) return;
+
+
+	// See if we should close ourselves...
+
+	// See if we should switch to the next ammo type...
+	if (m_AutoCloseTimer.On() && m_AutoCloseTimer.Stopped())
+	{
+        g_pClientSoundMgr->PlayInterfaceSound((char*)g_pInterfaceResMgr->GetSoundSelect());
+		Close();
+	}
+	else if (m_NextAmmoKeyDownTimer.On() && m_NextAmmoKeyDownTimer.Stopped())
+	{
+		if (m_AutoSwitchTimer.On())
+		{
+			if (m_AutoSwitchTimer.Stopped())
+			{
+				NextAmmo();
+				m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+			}
+		}
+		else
+		{
+			m_AutoSwitchTimer.Start(g_vtChooserAutoSwitchFreq.GetFloat());
+		}
+	}
+
+
+
+}

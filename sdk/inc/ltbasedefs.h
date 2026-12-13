@@ -405,9 +405,7 @@ inline void LTVSNPrintF(char *buffer, size_t count, const char *format, va_list 
 	if(count)
 	{
 #ifdef __LINUX
-		//!!!NOTE: There is no buffer checking on this linux version, potential buffer overruns
-		//could ensue.
-		vsprintf(buffer, format, argptr);
+		vsnprintf(buffer, count, format, argptr);
 #else
 		_vsnprintf(buffer, count, format, argptr);
 #endif
