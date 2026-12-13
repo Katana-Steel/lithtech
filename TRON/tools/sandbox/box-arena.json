@@ -1,0 +1,27 @@
+{
+  "info": "",
+  "room": {
+    "min": [-1024, 0, -1024],
+    "max": [1024, 512, 1024],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [200, 210, 230],
+    "ambient": [90, 90, 110]
+  },
+  "objects": [
+    { "class": "WorldProperties", "props": {
+      "Name": ["string", "WorldProperties0"], "Pos": ["vector", [0, 64, 0]], "Rotation": ["rotation", [0, 0, 0, 0]],
+      "FarZ": ["real", 10000], "EnvironmentMap": ["string", "Tex\\Chrome.dtx"] } },
+    { "class": "GameStartPoint", "props": {
+      "Name": ["string", "GameStartPoint0"], "Pos": ["vector", [0, 64, -512]], "Rotation": ["rotation", [0, 0, 0, 0]],
+      "GameType": ["string", "Single"], "ModelTemplate": ["string", "Player"], "PhysicsModel": ["string", "Normal"],
+      "Command": ["string", ""], "Locked": ["bool", false], "SendCommandOnRespawn": ["bool", false] } },
+    { "class": "AIVolume", "props": {
+      "Name": ["string", "AIVolume0"], "Pos": ["vector", [0, 32, 0]], "Rotation": ["rotation", [0, 0, 0, 0]],
+      "Dims": ["vector", [960, 32, 960]], "Lit": ["bool", true], "LightSwitchNode": ["string", ""],
+      "PreferredPath": ["bool", false], "Region": ["string", ""] } }
+  ]
+}

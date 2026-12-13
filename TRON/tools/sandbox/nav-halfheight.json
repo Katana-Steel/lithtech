@@ -1,0 +1,185 @@
+{
+  "comment": "Half-height obstacles that the knee and chest rays of the first grid do not see, on the way east, no AI volume: a thin rail at the feet (28 high: jump it), a bar at the waist (40 to 64) open past z 500, a bar at the head (80 to 104) open under z -500, a wall with a slot narrower than the player box at z 0 and a wide opening past z 700.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -1024
+    ],
+    "max": [
+      1536,
+      384,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "a thin rail, 28 high, over the whole width: the player jumps over it",
+      "min": [
+        -916,
+        0,
+        -1024
+      ],
+      "max": [
+        -908,
+        28,
+        1024
+      ]
+    },
+    {
+      "comment": "a bar at the waist, 40 to 64, open past z 500",
+      "min": [
+        -440,
+        40,
+        -1024
+      ],
+      "max": [
+        -424,
+        64,
+        500
+      ]
+    },
+    {
+      "comment": "a bar at the head, 80 to 104, open under z -500",
+      "min": [
+        8,
+        80,
+        -500
+      ],
+      "max": [
+        24,
+        104,
+        1024
+      ]
+    },
+    {
+      "comment": "a wall north of the slot, open past z 700",
+      "min": [
+        440,
+        0,
+        22
+      ],
+      "max": [
+        456,
+        384,
+        700
+      ]
+    },
+    {
+      "comment": "a wall south of the slot: the slot (z -22 to 22, 44 wide) is narrower than the player box",
+      "min": [
+        440,
+        0,
+        -1024
+      ],
+      "max": [
+        456,
+        384,
+        -22
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1300,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    }
+  ]
+}

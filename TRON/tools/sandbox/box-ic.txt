@@ -1,0 +1,21 @@
+# One IC in our own box world (one room, one AI volume): it walks on our AI volume and fights the bot.
+@world box box-arena.json
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+@spawn ic at 700 0 800 yaw 180 name IC1
+aidata 4000
+expect AI IC1 .*volume=AIVolume0
+grab pos=(-?\d+),(-?\d+),(-?\d+)
+# The IC walks: it leaves its spawn point on the AI volume and attacks (a short HumanPanic can come first).
+wait-for object IC1 far 40 from $1 $2 $3 timeout 30
+aidata 4000
+expect AI IC1 .*state=HumanAttack.*volume=AIVolume0
+# The IC fights: the player loses health while the bot only stands.
+wait 6
+health
+expect health ([1-9]?[0-9]) of 100
+fight 3000 timeout 120
+expect no enemy left
+expect [1-9][0-9]* damage dealt
+wait-for object IC1 dead timeout 10

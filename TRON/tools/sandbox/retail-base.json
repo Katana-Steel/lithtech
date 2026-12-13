@@ -1,0 +1,14 @@
+{
+  "comment": "Base filter of a derived retail world: keep the geometry objects, the lights, the AI navigation data and the templates; drop the scripts, the characters, the triggers and the items.",
+  "default": "drop",
+  "keepTemplates": true,
+  "keepClasses": [
+    "WorldProperties", "GameStartPoint", "SkyPointer", "BaseClass",
+    "Light", "DirLight", "ObjectLight", "LightGroup", "DynamicOccluderVolume",
+    "WorldModel", "SlidingDoor", "RotatingDoor", "SpinningWorldModel", "RotatingWorldModel", "SlidingSwitch", "RotatingSwitch",
+    "KeyFramer", "Key",
+    "AI*",
+    "VolumeBrush", "EndlessFall", "SafteyNet",
+    "SoundFX", "SoundButeFX"
+  ]
+}

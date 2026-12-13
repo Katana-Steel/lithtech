@@ -564,8 +564,22 @@ void ModelInstance::ServerUpdate( uint32 msFrameTime )
 
 
 
+// A ClientFX can keep a model instance that has no model. Without this test, the transform reads a null model.
+static bool HasModelDB( ModelInstance* pInst, const char* szCaller )
+{
+	if( pInst->GetModelDB() )
+		return true;
+	static bool s_bLogged = false;
+	if( !s_bLogged )
+		fprintf( stderr, "%s: the model instance has no model. The transform fails. (Logged once.)\n", szCaller );
+	s_bLogged = true;
+	return false;
+}
+
 bool ModelInstance::GetNodeTransform( uint32 iNode, LTransform &transform, bool bInWorldSpace )
 {
+	if( !HasModelDB( this, "ModelInstance::GetNodeTransform" ))
+		return false;
 	if( iNode > GetModelDB()->NumNodes() )
 		return false ;
 
@@ -602,6 +616,8 @@ bool ModelInstance::GetNodeTransform( uint32 iNode, LTransform &transform, bool 
 	
 bool ModelInstance::GetNodeTransform( uint32 iNode, LTMatrix &mat , bool bInWorldSpace )
 {
+	if( !HasModelDB( this, "ModelInstance::GetNodeTransform" ))
+		return false;
 	if( iNode > GetModelDB()->NumNodes() )
 		return false ;
 
@@ -625,6 +641,8 @@ bool ModelInstance::GetNodeTransform( uint32 iNode, LTMatrix &mat , bool bInWorl
 
 bool ModelInstance::GetSocketTransform( uint32 iSock, LTransform &tf, bool bInWorldSpace )
 {
+	if( !HasModelDB( this, "ModelInstance::GetSocketTransform" ))
+		return false;
 	if( iSock >= GetModelDB()->NumSockets() )
 	{
 		// GetSocketTransform is called but we don't really have a socket. 

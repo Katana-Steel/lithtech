@@ -1,0 +1,26 @@
+# Light cycle powerups: the pickup reach. lc-powerup-box.json: a box with four straight lanes along +x and, on
+# each lane, 15 Shield powerups (RespawnTime -1) at lateral offsets 0, ±50, ±70, ±90, ±98, ±102, 110, 114, -118, 125.
+# Lanes: P64 (z 0) and P256 (z 1600) for the player, A64 (z -1600) and A256 (z -3200) for two AI riders that ride
+# straight (GoForward). The powerups float 64 or 256 above the floor, as in the levels (m02-01, m05-03).
+# Run it with LT_DEBUG_LIGHTCYCLE=1: the game log gives each pickup with the offset of the rider from the powerup
+# (`LTCYCLE powerup <lane>_<p|m><offset> Shield taken by <rider> offset (x y z)`).
+# The player rides two times with no key pressed: lane P64, then lane P256 after a reset.
+# Retail reach across the heading: 97 + the half width of the rider (player 4: 101; AI 19: 116).
+# Pass: the riders take the powerups at 98 (player) and 114 (AI) on both heights. Run it at TimeScale 1: the checks
+# wait for the log lines in the order of the rides.
+@world box lc-powerup-box.json
+@define straight AILightCycle GoForward 1; CycleColor LightCycleYellow
+spawn straight at -600 0 -1600 yaw 90 name A1
+spawn straight at -600 0 -3200 yaw 90 name A2
+cmd msg player (startlightcycle)
+wait-for log LTCYCLE powerup P64_m98 \S+ taken by Player timeout 10
+wait-for log LTCYCLE powerup A64_p114 \S+ taken by A1 timeout 10
+wait-for log LTCYCLE powerup A256_p114 \S+ taken by A2 timeout 10
+wait 4
+reset
+wait-for playing
+setpos -600 64 1600
+face P256_p0
+cmd msg player (startlightcycle)
+wait-for log LTCYCLE powerup P256_p98 \S+ taken by Player timeout 10
+wait 4

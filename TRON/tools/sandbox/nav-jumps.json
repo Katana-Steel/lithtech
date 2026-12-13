@@ -1,0 +1,198 @@
+{
+  "comment": "Jumps and steps: three platforms 256 high with gaps of 128 and 160 between them (a fall into a gap is no death), and three steps of 16, 20 and 24 on the floor.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -1024
+    ],
+    "max": [
+      1536,
+      512,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "platform A",
+      "min": [
+        -1400,
+        0,
+        -150
+      ],
+      "max": [
+        -200,
+        256,
+        150
+      ]
+    },
+    {
+      "comment": "platform B, after a gap of 128",
+      "min": [
+        -72,
+        0,
+        -150
+      ],
+      "max": [
+        300,
+        256,
+        150
+      ]
+    },
+    {
+      "comment": "platform C, after a gap of 160",
+      "min": [
+        460,
+        0,
+        -150
+      ],
+      "max": [
+        1400,
+        256,
+        150
+      ]
+    },
+    {
+      "comment": "a step of 16",
+      "min": [
+        -600,
+        0,
+        400
+      ],
+      "max": [
+        -500,
+        16,
+        500
+      ]
+    },
+    {
+      "comment": "a step of 20",
+      "min": [
+        -600,
+        0,
+        600
+      ],
+      "max": [
+        -500,
+        20,
+        700
+      ]
+    },
+    {
+      "comment": "a step of 24",
+      "min": [
+        -600,
+        0,
+        800
+      ],
+      "max": [
+        -500,
+        24,
+        900
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1000,
+            320,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    }
+  ]
+}
