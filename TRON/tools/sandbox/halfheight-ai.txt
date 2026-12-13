@@ -1,0 +1,6 @@
+# Half-height obstacles on an AI path: the AI volumes cover a crate and a glass pane (world models that never move).
+# The dry run of the walk must not pass them as doors. Pass: the walk arrives without a stop.
+@world box halfheight-ai.json
+goto 1300 0 0 timeout 90
+expect ^at
+expect ^(?!.*stops without progress)

@@ -1,0 +1,38 @@
+# Corruption of the armour subroutines: the player has the five Gold armour pieces, and an IC hits the player
+# with the armour clean, then with submask and truncate_plate corrupt.
+# Run: LT_DEBUG_DAMAGE=1 LT_DEBUG_UTILITY=1 node TRON/tools/test/testbot.mjs --out <out> TRON/tools/sandbox/infect-defences.txt
+# Check: node TRON/tools/sandbox/infect-check.mjs defences <out>/game.log
+# Retail sets the armour at a compile only, not at an infect (0x10094c00), so each step compiles.
+# A corrupt phase lasts less than 10 s: a corrupt Gold copy is full after two cell times (10 s at Normal) and then infects its neighbours.
+@world box box-arena.json
+@name infect-defences
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+give sub submask gold normal
+give sub truncate_plate gold normal
+give sub peripheral_seal gold normal
+give sub support_safeguard gold normal
+give sub base_damping gold normal
+install submask
+install truncate_plate
+install peripheral_seal
+install support_safeguard
+install base_damping
+subs
+compile
+health 100
+@spawn ic at 0 0 -300 yaw 180 name ICclean
+wait 8
+remove ICclean
+infect submask
+infect truncate_plate
+compile
+health 100
+@spawn ic at 0 0 -300 yaw 180 name ICcorrupt
+wait 8
+remove ICcorrupt
+disinfect submask
+disinfect truncate_plate
+compile
+subs

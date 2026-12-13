@@ -1,0 +1,544 @@
+{
+  "comment": "Two stacked floors: a mezzanine slab (top 176, under side 160) over the middle of the room, stairs up to it at its west end (16 steps of 11, a wall on the north side), and InfoString panels: objects that the player can target but walks through (not solid). A panel 22 to 112 over the lower floor under the slab (the m01-01 s75 shape), a panel at the chest over the mezzanine, and a panel over the stairs. No AI volume: the walks are grid walks.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -1024
+    ],
+    "max": [
+      1536,
+      512,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "the mezzanine slab, 16 thick, top 176",
+      "min": [
+        -800,
+        160,
+        -240
+      ],
+      "max": [
+        800,
+        176,
+        240
+      ]
+    },
+    {
+      "comment": "stairs up to the mezzanine at its west end: 16 steps of 11 high and 32 deep; the edges lie on cell edges",
+      "min": [
+        -1312,
+        0,
+        -240
+      ],
+      "max": [
+        -1280,
+        11,
+        -80
+      ]
+    },
+    {
+      "comment": "step 2",
+      "min": [
+        -1280,
+        0,
+        -240
+      ],
+      "max": [
+        -1248,
+        22,
+        -80
+      ]
+    },
+    {
+      "comment": "step 3",
+      "min": [
+        -1248,
+        0,
+        -240
+      ],
+      "max": [
+        -1216,
+        33,
+        -80
+      ]
+    },
+    {
+      "comment": "step 4",
+      "min": [
+        -1216,
+        0,
+        -240
+      ],
+      "max": [
+        -1184,
+        44,
+        -80
+      ]
+    },
+    {
+      "comment": "step 5",
+      "min": [
+        -1184,
+        0,
+        -240
+      ],
+      "max": [
+        -1152,
+        55,
+        -80
+      ]
+    },
+    {
+      "comment": "step 6",
+      "min": [
+        -1152,
+        0,
+        -240
+      ],
+      "max": [
+        -1120,
+        66,
+        -80
+      ]
+    },
+    {
+      "comment": "step 7",
+      "min": [
+        -1120,
+        0,
+        -240
+      ],
+      "max": [
+        -1088,
+        77,
+        -80
+      ]
+    },
+    {
+      "comment": "step 8",
+      "min": [
+        -1088,
+        0,
+        -240
+      ],
+      "max": [
+        -1056,
+        88,
+        -80
+      ]
+    },
+    {
+      "comment": "step 9",
+      "min": [
+        -1056,
+        0,
+        -240
+      ],
+      "max": [
+        -1024,
+        99,
+        -80
+      ]
+    },
+    {
+      "comment": "step 10",
+      "min": [
+        -1024,
+        0,
+        -240
+      ],
+      "max": [
+        -992,
+        110,
+        -80
+      ]
+    },
+    {
+      "comment": "step 11",
+      "min": [
+        -992,
+        0,
+        -240
+      ],
+      "max": [
+        -960,
+        121,
+        -80
+      ]
+    },
+    {
+      "comment": "step 12",
+      "min": [
+        -960,
+        0,
+        -240
+      ],
+      "max": [
+        -928,
+        132,
+        -80
+      ]
+    },
+    {
+      "comment": "step 13",
+      "min": [
+        -928,
+        0,
+        -240
+      ],
+      "max": [
+        -896,
+        143,
+        -80
+      ]
+    },
+    {
+      "comment": "step 14",
+      "min": [
+        -896,
+        0,
+        -240
+      ],
+      "max": [
+        -864,
+        154,
+        -80
+      ]
+    },
+    {
+      "comment": "step 15",
+      "min": [
+        -864,
+        0,
+        -240
+      ],
+      "max": [
+        -832,
+        165,
+        -80
+      ]
+    },
+    {
+      "comment": "step 16",
+      "min": [
+        -832,
+        0,
+        -240
+      ],
+      "max": [
+        -800,
+        176,
+        -80
+      ]
+    },
+    {
+      "comment": "a wall along the north side of the stairs",
+      "min": [
+        -1216,
+        0,
+        -80
+      ],
+      "max": [
+        -800,
+        300,
+        -64
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1400,
+            60,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    },
+    {
+      "class": "InfoString",
+      "props": {
+        "Name": [
+          "string",
+          "PanelLow"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            67,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "ID": [
+          "longint",
+          0
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            45,
+            24
+          ]
+        ]
+      }
+    },
+    {
+      "class": "InfoString",
+      "props": {
+        "Name": [
+          "string",
+          "PanelLow2"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            67,
+            64
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "ID": [
+          "longint",
+          0
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            45,
+            24
+          ]
+        ]
+      }
+    },
+    {
+      "class": "InfoString",
+      "props": {
+        "Name": [
+          "string",
+          "PanelLow3"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            67,
+            -64
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "ID": [
+          "longint",
+          0
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            45,
+            24
+          ]
+        ]
+      }
+    },
+    {
+      "class": "InfoString",
+      "props": {
+        "Name": [
+          "string",
+          "PanelHigh"
+        ],
+        "Pos": [
+          "vector",
+          [
+            300,
+            250,
+            -180
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "ID": [
+          "longint",
+          0
+        ],
+        "Dims": [
+          "vector",
+          [
+            24,
+            40,
+            60
+          ]
+        ]
+      }
+    },
+    {
+      "class": "InfoString",
+      "props": {
+        "Name": [
+          "string",
+          "PanelStairs"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1000,
+            200,
+            -190
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "ID": [
+          "longint",
+          0
+        ],
+        "Dims": [
+          "vector",
+          [
+            40,
+            30,
+            40
+          ]
+        ]
+      }
+    }
+  ]
+}

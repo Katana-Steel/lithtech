@@ -1,0 +1,5 @@
+# A closed door on the AI path: Door1 (a SlidingDoor that the player can open) in the wall at x 0. The walk east must
+# open it with the activate key and pass. Pass: the walk arrives, and Door1 is open.
+@world box nav-doors.json
+goto 1200 0 0 timeout 90
+expect ^at

@@ -1,0 +1,25 @@
+# Head aim A/B on one build: two ICs with "fight aimchest" (the chest first, the old aim), then, after a reset, two
+# ICs with the head aim. A disc hit on the head or the neck of an AI does twice the damage of a torso hit (node damage
+# factors 10 and 5 of the retail model butes). God mode keeps the player alive: the measure is the shots and the
+# damage for each kill. Pass: the four fights end with no enemy left and the head fights aim at the head.
+@world box box-arena.json
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+god on
+spawn ic at 600 0 700 yaw 180 name A1
+fight 3000 aimchest timeout 120
+expect no enemy left
+spawn ic at -600 0 700 yaw 180 name A2
+fight 3000 aimchest timeout 120
+expect no enemy left
+reset
+give weapon Disc
+weapon Disc
+god on
+spawn ic at 600 0 700 yaw 180 name B1
+fight 3000 timeout 120
+expect no enemy left.* [1-9][0-9]* throws at the head
+spawn ic at -600 0 700 yaw 180 name B2
+fight 3000 timeout 120
+expect no enemy left.* [1-9][0-9]* throws at the head

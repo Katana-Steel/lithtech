@@ -50,7 +50,8 @@ LTBOOL CHUDDamage::Init()
 
 	for( int i = 0; i < nNumDmgFX; ++i )
 	{
-		m_hIcon[i] = g_pInterfaceResMgr->GetTexture( g_pDamageFXMgr->GetDamageFX( i )->m_szIcon );
+		const char *szIcon = g_pDamageFXMgr->GetDamageFX( i )->m_szIcon;
+		m_hIcon[i] = ( szIcon && szIcon[0] ) ? g_pInterfaceResMgr->GetTexture( szIcon ) : LTNULL;
 
 		g_pDrawPrim->SetRGBA( &m_Poly[i], argbWhite );
 		SetupQuadUVs( m_Poly[i], m_hIcon[i], 0.0f, 0.0f, 1.0f, 1.0f );

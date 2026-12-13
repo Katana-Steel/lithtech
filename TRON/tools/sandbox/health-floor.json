@@ -1,0 +1,309 @@
+{
+  "comment": "Health floor: a wall splits the room into a south and a north half, open past x 700. The player starts in the south-west (2800 from the IC: the fight asks the server for the threats within 3000), a health patch routine stands in the north-west, an IC waits in a closed cell in the south-east: it is on the server but cannot see the player. Three AI volumes: south, east (the way around the wall end) and north.",
+  "info": "",
+  "room": {
+    "min": [
+      -2048,
+      0,
+      -1024
+    ],
+    "max": [
+      2048,
+      384,
+      1024
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "the wall between the halves, full height, open past x 700",
+      "min": [
+        -2048,
+        0,
+        -32
+      ],
+      "max": [
+        700,
+        384,
+        32
+      ]
+    },
+    {
+      "comment": "the west wall of the IC cell",
+      "min": [
+        1400,
+        0,
+        -1024
+      ],
+      "max": [
+        1464,
+        384,
+        -400
+      ]
+    },
+    {
+      "comment": "the north wall of the IC cell",
+      "min": [
+        1400,
+        0,
+        -464
+      ],
+      "max": [
+        2048,
+        384,
+        -400
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1000,
+            64,
+            -700
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "AIVolumeSouth"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -650,
+            32,
+            -520
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            1350,
+            32,
+            480
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "AIVolumeEast"
+        ],
+        "Pos": [
+          "vector",
+          [
+            1040,
+            32,
+            310
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            340,
+            32,
+            690
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "AIVolumeNorth"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -650,
+            32,
+            520
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            1350,
+            32,
+            480
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    }
+  ]
+}

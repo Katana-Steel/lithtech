@@ -135,6 +135,47 @@ bool CD3D_Shell::BuildDeviceList()
 		}
 		}
 
+#if defined(USE_DXVK) && !defined(LT_D3D9_GLES)
+		// The game draws into a window, so a render mode needs no display mode.
+		// dxvk lists only the display modes: a screen with one mode would refuse the 1024x768 default.
+		if (!modes.empty())
+		{
+			static const struct { UINT w, h; } s_WindowSizes[] = {
+				{640, 480}, {800, 600}, {1024, 768}, {1152, 864}, {1280, 720}, {1280, 800}, {1280, 960},
+				{1280, 1024}, {1366, 768}, {1440, 900}, {1600, 900}, {1600, 1200}, {1680, 1050},
+				{1920, 1080}, {1920, 1200}, {2560, 1440}, {2560, 1600},
+			};
+			UINT nMaxW = 0, nMaxH = 0;
+			for (uint32 m = 0; m < modes.size(); ++m)
+			{
+				if (modes[m].Width > nMaxW) nMaxW = modes[m].Width;
+				if (modes[m].Height > nMaxH) nMaxH = modes[m].Height;
+			}
+			const D3DFORMAT nFormat = modes[0].Format;
+			uint32 nAdded = 0;
+			for (uint32 i = 0; i < sizeof(s_WindowSizes) / sizeof(s_WindowSizes[0]); ++i)
+			{
+				if (s_WindowSizes[i].w > nMaxW || s_WindowSizes[i].h > nMaxH)
+					continue;
+				uint32 m;
+				for (m = 0; m < modes.size(); ++m)
+				{
+					if (modes[m].Width == s_WindowSizes[i].w && modes[m].Height == s_WindowSizes[i].h && modes[m].Format == nFormat)
+						break;
+				}
+				if (m < modes.size())
+					continue;
+				D3DModeInfo WindowMode = modes[0];
+				WindowMode.Width = s_WindowSizes[i].w;
+				WindowMode.Height = s_WindowSizes[i].h;
+				LT_MEM_TRACK_ALLOC(modes.push_back(WindowMode), LT_MEM_TYPE_RENDERER);
+				++nAdded;
+			}
+			if (nAdded)
+				g_pStruct->ConsolePrint("Renderer: %u window sizes added to the %ux%u display modes", nAdded, nMaxW, nMaxH);
+		}
+#endif
+
         sort(modes.begin(),modes.end()); // Sort the list of display modes...
 
         // Add devices to adapter (these are the device types we care about)...

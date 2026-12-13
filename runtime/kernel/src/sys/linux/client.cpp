@@ -11,6 +11,18 @@
 #include <iostream>
 #include <vector>
 #include <SDL_syswm.h>
+#include <csignal>
+#include <dlfcn.h>
+#include <execinfo.h>
+#include <cerrno>
+#include <cstring>
+#include <thread>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <sys/ucontext.h>
+#else
+#include <ucontext.h>
+#endif
 
 //holder for command line argument mgr interface.
 #include "icommandlineargs.h"
@@ -67,6 +79,15 @@ static bool StartClient(ClientGlob *pGlob)
     resTree.push_back("game2.rez");
     resTree.push_back("sound.rez");
 
+    // The file manager searches the last tree first, so a "-rez" archive overrides the default archives.
+    for (uint32 i = 0; i + 1 < command_line_args->Argc() && resTree.size() < MAX_RESTREES; i++)
+    {
+        if (strcasecmp(command_line_args->Argv(i), "-rez") == 0)
+        {
+            resTree.push_back(command_line_args->Argv(++i));
+        }
+    }
+
     if (command_line_args->FindArgDash("noinput"))
     {
         pGlob->m_bInputEnabled = false;
@@ -101,6 +122,73 @@ static bool StartClient(ClientGlob *pGlob)
 
     return true;
 }
+
+// Runs one iteration of the main loop. Returns false when the client must stop.
+static bool RunFrame(ClientGlob *pGlob, bool &bPrevHighPriority)
+{
+    if (g_pClientMgr->Update() != LT_OK)
+        return false;
+
+    // Give our process high priority?
+    if (g_CV_HighPriority != bPrevHighPriority) {
+        if (g_CV_HighPriority) {
+            dsi_PrintToConsole("Setting process to high priority");
+            setpriority(PRIO_PROCESS, 0, -10);
+        }
+        else {
+            dsi_PrintToConsole("Setting process to normal priority");
+            setpriority(PRIO_PROCESS, 0, 0);
+        }
+    }
+
+    if (g_bShowRunningTime) {
+        dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
+    }
+
+    // A VNC client sends absolute positions. A warp to the window center
+    // makes each move count from the center, and XInput2 relative mode
+    // gets no motion from XTEST. So use the plain motion deltas.
+    static const bool bAbsoluteMouse = getenv("LT_MOUSE_ABSOLUTE") != nullptr;
+    // Retail centers the cursor only while its window has the focus.
+    // Without this test, a window behind the others takes the cursor of the desktop.
+    const bool bHasFocus = (SDL_GetWindowFlags(pGlob->m_window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    SDL_Rect wndRect;
+    if (g_CV_CursorCenter && bHasFocus && !g_ClientGlob.m_bLostFocus && !bAbsoluteMouse) {
+        SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
+        SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
+        SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+    else
+    {
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+    }
+    return true;
+}
+
+static int EndClientApp(ClientGlob *pGlob, bool bOutOfMemory)
+{
+    if (pGlob->m_ExitMessage[0]) {
+        r_TermRender(2, true);
+        std::cout << pGlob->m_ExitMessage << '\n';
+    }
+    pGlob->m_bProcessWindowMessages = LTFALSE;
+
+    g_pClientMgr->Term();
+    delete g_pClientMgr;
+    g_pClientMgr = nullptr;
+
+    if(pGlob->m_window) {
+        SDL_DestroyWindow(pGlob->m_window);
+    }
+
+    if (bOutOfMemory) {
+        std::cout << "Error: Out Of Memory\n";
+    }
+
+    return 0;
+}
+
 
 int RunClientApp()
 {
@@ -164,72 +252,18 @@ int RunClientApp()
 	SDL_VERSION(&info.version);
 	SDL_GetWindowWMInfo(pGlob->m_window, &info);
 
-	bool bOutOfMemory = false;
-    bool bPrevHighPriority = false;
-    SDL_Rect wndRect;
     if(StartClient(pGlob)) {
+        if (getenv("LT_MOUSE_ABSOLUTE")) {
+            dsi_PrintToConsole("LT_MOUSE_ABSOLUTE: no relative mouse mode and no cursor warp");
+        }
         pGlob->m_bProcessWindowMessages = true;
-        // MainLoop
-        LTRESULT dResult = LT_OK;
-        for(;;)
+        bool bPrevHighPriority = false;
+        while (RunFrame(pGlob, bPrevHighPriority))
         {
-            dResult = g_pClientMgr->Update();
-            if(dResult != LT_OK)
-                break;
-
-            // Give our process high priority?
-            if (g_CV_HighPriority != bPrevHighPriority) {
-                if (g_CV_HighPriority) {
-                    dsi_PrintToConsole("Setting process to high priority");
-                    setpriority(PRIO_PROCESS, 0, -10);
-                }
-                else {
-                    dsi_PrintToConsole("Setting process to normal priority");
-                    setpriority(PRIO_PROCESS, 0, 0);
-                }
-            }
-
-            if (g_bShowRunningTime) {
-                dsi_PrintToConsole("Running for %.1f seconds", (float)(SDL_GetTicks() - g_EngineStartMS) / 1000.0f);
-            }
-
-            if (g_CV_CursorCenter && !g_ClientGlob.m_bLostFocus) {
-                SDL_GetWindowSize(pGlob->m_window, &wndRect.w,&wndRect.h);
-                SDL_GetWindowPosition(pGlob->m_window, &wndRect.x,&wndRect.y);
-#if 0
-                SDL_WarpMouseGlobal((screenRect.x - screenRect.w) / 2, (screenRect.h - screenRect.y) / 2);
-#else
-                SDL_WarpMouseInWindow(pGlob->m_window, wndRect.w/2, wndRect.h/2);
-#endif
-                SDL_SetRelativeMouseMode(SDL_TRUE);
-            }
-			else
-			{
-				SDL_SetRelativeMouseMode(SDL_FALSE);
-			}
-
         }
     }
 
-    if (pGlob->m_ExitMessage[0]) {
-        r_TermRender(2, true);
-        std::cout << pGlob->m_ExitMessage << '\n';
-    }
-    pGlob->m_bProcessWindowMessages = LTFALSE;
-
-    g_pClientMgr->Term();
-    delete g_pClientMgr;
-    g_pClientMgr = nullptr;
-
-    if(pGlob->m_window) {
-        SDL_DestroyWindow(pGlob->m_window);
-    }
-
-    if (bOutOfMemory) {
-        std::cout << "Error: Out Of Memory\n";
-    }
-
-    return 0;
+    return EndClientApp(pGlob, false);
 }
 
 bool SetupArgs(int argc, char *argv[])
@@ -239,9 +273,180 @@ bool SetupArgs(int argc, char *argv[])
     return true;
 }
 
+// Raises sig with the default action. Under Rosetta the raised signal can get lost,
+// so abort() then writes the core.
+static void EndAfterCrash(int sig)
+{
+    sigset_t set;
+    sigemptyset(&set);
+    sigaddset(&set, sig);
+    sigaddset(&set, SIGABRT);
+    signal(sig, SIG_DFL);
+    signal(SIGABRT, SIG_DFL);
+    pthread_sigmask(SIG_UNBLOCK, &set, nullptr);
+    raise(sig);
+    abort();
+}
+
+// LT_DEBUG_CRASH=1 prints the faulting address and the stack of a fatal signal once.
+static void PrintCrash(int sig, siginfo_t *info, void *context)
+{
+    static volatile sig_atomic_t s_bCrashed = 0;
+    if (s_bCrashed)
+        _exit(128 + sig);
+    s_bCrashed = 1;
+
+    void *pc = nullptr;
+#if defined(__APPLE__) && defined(__aarch64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext->__ss.__pc);
+#elif defined(__x86_64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.gregs[REG_RIP]);
+#elif defined(__aarch64__)
+    pc = reinterpret_cast<void *>(static_cast<ucontext_t *>(context)->uc_mcontext.pc);
+#endif
+    Dl_info where = {};
+    dladdr(pc, &where);
+    fprintf(stderr, "LTCRASH signal=%d addr=%p pc=%s+%#lx\n", sig, info->si_addr,
+            where.dli_fname ? where.dli_fname : "?",
+            static_cast<unsigned long>(static_cast<char *>(pc) - static_cast<char *>(where.dli_fbase)));
+    void *frames[64];
+    backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
+
+    // After a real fault, return with the default action set. The instruction faults again,
+    // and the core then holds the faulting stack. A sent signal does not repeat, so raise it.
+    if (info->si_code > 0 && sig != SIGABRT)
+    {
+        signal(sig, SIG_DFL);
+        return;
+    }
+    EndAfterCrash(sig);
+}
+
+static void WriteStderr(const char *text)
+{
+    ssize_t written = write(2, text, strlen(text));
+    (void)written;
+}
+
+// A test run (LT_TESTBOT) must not leave a core or a crash report: the handler writes the CRASH line
+// and the stack to the game log, then ends the process.
+static void EndTestRunCrash(int sig, siginfo_t *info, void *)
+{
+    static volatile sig_atomic_t s_bCrashed = 0;
+    if (s_bCrashed)
+        _exit(128 + sig);
+    s_bCrashed = 1;
+    char line[160];
+    snprintf(line, sizeof(line), "CRASH %s (signal %d) at address %p\n", strsignal(sig), sig, info ? info->si_addr : nullptr);
+    WriteStderr(line);
+    void *frames[64];
+    backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
+    _exit(128 + sig);
+}
+
+static bool InstallTestRunCrashHandler()
+{
+    if (!getenv("LT_TESTBOT"))
+        return false;
+#ifdef __APPLE__
+    // Without a task handler, the kernel sends a crash to the host handler (ReportCrash): the signal handlers
+    // below catch it first. Clear the task handlers too, so that no task handler gets the crash.
+    task_set_exception_ports(mach_task_self(), EXC_MASK_BAD_ACCESS | EXC_MASK_BAD_INSTRUCTION | EXC_MASK_ARITHMETIC | EXC_MASK_CRASH,
+                             MACH_PORT_NULL, EXCEPTION_DEFAULT, THREAD_STATE_NONE);
+#else
+    if (getenv("LT_DEBUG_CRASH"))
+        return false;
+#endif
+    // The handler runs on its own stack: a stack overflow must also write the CRASH line.
+    static char s_altStack[1 << 16];
+    stack_t altStack = {};
+    altStack.ss_sp = s_altStack;
+    altStack.ss_size = sizeof(s_altStack);
+    sigaltstack(&altStack, nullptr);
+    void *warmup[1];
+    backtrace(warmup, 1);
+
+    struct sigaction action = {};
+    action.sa_sigaction = EndTestRunCrash;
+    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGTRAP})
+        sigaction(sig, &action, nullptr);
+    WriteStderr("LTOWNER test run: crashes go to this log, without a core or a crash report\n");
+    return true;
+}
+
+// A test run must not outlive its owners: the agent and the driver that started it. LT_OWNER_PID
+// lists their PIDs ("123,456"). Without it, the owner is the parent at the start. When one owner
+// is gone, the game quits at once, without a save.
+static void StartOwnerWatchdog()
+{
+    const char *ownerEnv = getenv("LT_OWNER_PID");
+    if (!ownerEnv && !getenv("LT_TESTBOT"))
+        return;
+    std::vector<pid_t> owners;
+    if (ownerEnv)
+    {
+        for (const char *p = ownerEnv; *p;)
+        {
+            char *end = nullptr;
+            const long pid = strtol(p, &end, 10);
+            if (end == p)
+                break;
+            if (pid > 1)
+                owners.push_back(static_cast<pid_t>(pid));
+            p = *end ? end + 1 : end;
+        }
+    }
+    else if (getppid() > 1)
+        owners.push_back(getppid());
+    std::string text = "LTOWNER watch owner pids";
+    for (pid_t pid : owners)
+        text += " " + std::to_string(pid);
+    if (owners.empty())
+        text = std::string("LTOWNER no owner to watch (LT_OWNER_PID ") + (ownerEnv ? ownerEnv : "unset") + ", parent " + std::to_string(getppid()) + ")";
+    WriteStderr((text + "\n").c_str());
+    if (owners.empty())
+        return;
+    std::thread([owners]() {
+        for (;;)
+        {
+            for (pid_t pid : owners)
+            {
+                if (kill(pid, 0) == 0 || errno != ESRCH)
+                    continue;
+                char gone[128];
+                snprintf(gone, sizeof(gone), "LTOWNER owner pid %d is gone: quit\n", static_cast<int>(pid));
+                WriteStderr(gone);
+                _exit(3);
+            }
+            sleep(1);
+        }
+    }).detach();
+}
+
+static void InstallCrashHandler()
+{
+    StartOwnerWatchdog();
+    if (InstallTestRunCrashHandler() || !getenv("LT_DEBUG_CRASH"))
+        return;
+    struct sigaction action = {};
+    action.sa_sigaction = PrintCrash;
+    action.sa_flags = SA_SIGINFO | SA_RESETHAND;
+    for (int sig : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT})
+        sigaction(sig, &action, nullptr);
+}
+
+#if defined(LT_D3D9_GLES) && !defined(__EMSCRIPTEN__)
+extern "C" void d3dgl_ConfigureSDL();
+#endif
+
 int main(int p1, char *p2[])
 {
 	SDL_Init(SDL_INIT_EVERYTHING);
+#ifdef LT_D3D9_GLES
+	d3dgl_ConfigureSDL();
+#endif
+    InstallCrashHandler();
     LTMemInit();
 
     g_EngineStartMS = timeGetTime();

@@ -1,0 +1,12 @@
+# Light cycles in the sandbox: the grid of race 1 of m02-01 (retail geometry, powerups and speed zones; no race
+# script). The player rides with the autopilot of the bot against two wandering AI riders of the race 1 templates.
+# Pass: the bot rides 60 s without a crash.
+@world derived m02-01 lc-arena.json
+@define wanderer Stage1CycleTemplate
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+ride for 60
+# The riders that still ride after the ride (a crashed rider derezzes).
+?wait-for object R1 exists timeout 1
+?wait-for object R2 exists timeout 1

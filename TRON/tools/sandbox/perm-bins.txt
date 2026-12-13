@@ -1,0 +1,14 @@
+# Permissions: the bot never downloads a permission set that the player has already (archive bins and item windows).
+# Pass: the first download of set 4 runs; the second one, and the download of set 3 after "give pset 3", skip with
+# a log line; "use ArchiveBin02" skips the set 3 item of the window and takes the other item.
+@world derived m02-02 perm-bins.json
+energy 100
+download ArchiveBin01 1 timeout 60
+expect downloaded slot 1
+download ArchiveBin01 1 timeout 60
+expect skipped slot 1 of ArchiveBin01: the player has permission set 4 already
+give pset 3
+download ArchiveBin02 1 timeout 60
+expect skipped slot 1 of ArchiveBin02: the player has permission set 3 already
+use ArchiveBin02 timeout 60
+expect skipped item 1: the player has permission set 3 already

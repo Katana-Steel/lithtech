@@ -1,0 +1,13 @@
+# A narrow ledge: the player steps off the walkway (48 high) to the floor beside it, under the AI volume of the walkway,
+# then walks to the platform at the east end (64 over the walkway, 112 over the floor). The way back up is a jump onto
+# the walkway or the stairs at its west end. Pass: the walk arrives, and no jump is tried more than twice.
+@world box nav-ledge.json
+speed run
+goto -400 48 0 timeout 60
+goto -400 0 -110 16 straight timeout 30
+expect ^at
+goto -400 0 -44 8 straight timeout 30
+expect ^at
+goto 900 112 0 timeout 120
+expect ^at
+percept
