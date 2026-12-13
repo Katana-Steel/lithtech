@@ -44,6 +44,7 @@
 #include "ltobjectcreate.h"
 #include <time.h>
 #include "ltobjref.h"
+#include "timescale.h"
 
 
 // [KLS 4/19/02] - All the class-tick stuff is really just debugging info, so make sure we aren't
@@ -97,7 +98,6 @@ extern float g_ServerFPS;
 #ifdef DE_SERVER_COMPILE
 extern int32 g_LockServerFPS;
 #endif // DE_SERVER_COMPILE
-extern float g_ServerTimeScale;
 
 uint32 g_ObjectMemory;
 
@@ -1171,22 +1171,36 @@ bool CServerMgr::Update(int32 updateFlags, uint32 nCurTimeMS)
 				#endif // DE_SERVER_COMPILE
 			}
 	
-			m_FrameTime = ((LTCLAMP(m_nTrueFrameTimeMS / 1000.0f, 0.0f, 0.2f)) * g_ServerTimeScale);
-			m_GameTime += m_FrameTime;
+			// Above scale 1, split the frame into several steps, so that each
+			// step stays as short as at scale 1.
+			float fRealFrameTime = LTCLAMP(m_nTrueFrameTimeMS / 1000.0f, 0.0f, 0.2f);
+			uint32 nSteps = ts_GetStepCount(fRealFrameTime);
+			float fStepTime = fRealFrameTime * ts_GetTimeScale() / nSteps;
 
-			
 			// Update the sounds the server controls...
 			// MAG - 2/14/02 - use true frame time
 			// to keep client and server sound calcs in sync
-			UpdateSounds(m_nTrueFrameTimeMS / 1000.0f);
+			UpdateSounds(m_nTrueFrameTimeMS / 1000.0f * ts_GetSoundPitch());
 
-			// Update the server shell.
-			if (i_server_shell != NULL) {
-				i_server_shell->Update(m_FrameTime);
+			for (uint32 nStep = 0; nStep < nSteps; ++nStep)
+			{
+				if (nStep > 0)
+				{
+					sm_FinishUpdateFrame();
+					RemoveSounds();
+				}
+
+				m_FrameTime = fStepTime;
+				m_GameTime += m_FrameTime;
+
+				// Update the server shell.
+				if (i_server_shell != NULL) {
+					i_server_shell->Update(m_FrameTime);
+				}
+
+				// Update the objects.
+				PreUpdateObjects();
 			}
-
-			// Update the objects.
-			PreUpdateObjects();
 
 			m_nTrueFrameTimeMS = 0; // Reset 
 

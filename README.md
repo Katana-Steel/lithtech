@@ -33,6 +33,7 @@ Requirements
 ------------
 
 - cmake
+- Node.js (the build runs its scripts)
 - gcc or clang (Linux)
 - ms vs2017 (windows only)
 - SDL2
@@ -56,7 +57,7 @@ TOP=`pwd`
 meson --buildtype "release" --prefix /usr/local/ -Dbuild_id=false build
 cd build
 sudo ninja install
-LIB_DIR=$(meson introspect --installed | python3 -c 'import sys,json; o = list(json.loads(sys.stdin.read()).values()); print("/".join(o[0].split("/")[:-1]))')
+LIB_DIR=$(meson introspect --installed | node -e 'const o = Object.values(JSON.parse(require("fs").readFileSync(0, "utf8"))); console.log(o[0].split("/").slice(0, -1).join("/"))')
 #install headers
 cd $TOP;
 INC_DIR=/usr/local/include/dxvk-native
@@ -139,7 +140,7 @@ Builds on linux
 Since Linux doesn't have a global registry systems, the RegMgr was reimplemented with a JSON file as the backend.
 
 The CRes.dll or Client Resources was replaced by libDynRes which currently only supports compiling strings(stringtable) from a Windows style rc file.
-The RC file is parsed by a python script which generates a single source C++ file that inturn is compiled into a dynamic library.
+The RC file is parsed by a Node.js script (libs/DynRes/rc-parser.mjs) which generates a single source C++ file that inturn is compiled into a dynamic library.
 
 and generally stubbed out every function/class needed to compile the engine.
 

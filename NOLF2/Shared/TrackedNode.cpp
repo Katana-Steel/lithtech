@@ -38,7 +38,7 @@ CTrackedNode::CTrackedNode() :
 
 	m_pNodeMgr(NULL),
 
-	m_LastUpdate(0)
+	m_fLastUpdate(-1.0f)
 {
 	m_mInvTargetTransform.Identity();
 }

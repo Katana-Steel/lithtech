@@ -5,6 +5,7 @@
 #include "de_objects.h"
 #include "clientmgr.h"
 #include "clientshell.h"
+#include "timescale.h"
 
 //	===========================================================================
 #ifdef USE_ABSTRACT_SOUND_INTERFACES
@@ -154,7 +155,7 @@ LTRESULT	CSoundInstance::Init( CSoundBuffer &soundBuffer, PlaySoundInfo &playSou
 	m_dwListIndex = 0;
 
 	// Set timer.  Adjust for pitch shift.
-	m_dwDuration = ( uint32 )(( float )m_pSoundBuffer->GetDuration( ) / m_fPitchShift );
+	m_dwDuration = ( uint32 )(( float )m_pSoundBuffer->GetDuration( ) / ( m_fPitchShift * ts_GetSoundPitch( )));
 	SetTimer( m_dwDuration );
 
 	// Check if there is an offset into the sound

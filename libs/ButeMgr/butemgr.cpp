@@ -1239,7 +1239,39 @@ bool CButeMgr::Save(const char* szNewFileName)
 
 	m_bPutChar = false;
 
+	// The file now has the added items. A next save copies them from the file, so they must not be added again.
+	if (!szNewFileName || strcmp(m_sAttributeFilename, szNewFileName) == 0)
+		MoveAddedItemsToParsedTables();
+
 	return true;
+}
+
+
+
+void CButeMgr::MoveAddedItemsToParsedTables()
+{
+	TableOfTags* aAddedTabs[2] = { &m_auxTagTab, &m_newTagTab };
+	for (TableOfTags* pAddedTab : aAddedTabs)
+	{
+		for (TableOfTags::iterator iterTag = pAddedTab->begin(); iterTag != pAddedTab->end(); ++iterTag)
+		{
+			TableOfItems* pAddedItems = iterTag->second;
+			if (!pAddedItems)
+				continue;
+
+			TableOfItems* pParsedItems = FindTableOfItems( m_tagTab, iterTag->first );
+			if (!pParsedItems)
+			{
+				m_tagTab[iterTag->first] = pAddedItems;
+				continue;
+			}
+
+			for (TableOfItems::iterator iterItem = pAddedItems->begin(); iterItem != pAddedItems->end(); ++iterItem)
+				(*pParsedItems)[iterItem->first] = iterItem->second;
+			delete pAddedItems;
+		}
+		pAddedTab->clear();
+	}
 }
 
 

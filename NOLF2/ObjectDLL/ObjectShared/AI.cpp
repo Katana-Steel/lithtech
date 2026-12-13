@@ -3782,29 +3782,26 @@ HMODELSOCKET CAI::GetWeaponSocket(CWeapon* pWeapon)
 {
 	AIASSERT( pWeapon, m_hObject, "CAIHuman::GetWeaponPosition: No weapon" );
 
-	// Set up the weapon and attachment arrays so we can Enumerate the weapons
-	CWeapon* apWeapons[kMaxWeapons];
-	CAttachmentPosition* apAttachmentPositions[kMaxWeapons];
-	const uint32 cWeapons = GetAttachments()->EnumerateWeapons(apWeapons,
-		apAttachmentPositions, kMaxWeapons);
-
-	// Loop through the weapon array, looking for the weapon with the same ID.
-	// When found, save it to the selectedattachmentposition.
+	// The AI weapon list holds up to AI_MAX_WEAPONS weapons. CCharacter::kMaxWeapons
+	// is 2, and an enumeration with that limit misses the other weapons of an AI.
 	CAttachmentPosition* pSelectedAttachment = NULL;
-	for ( uint32 i = 0; i < cWeapons; i++ )
+	for ( int32 i = 0; i < m_cWeapons; i++ )
 	{
-		AIASSERT( apWeapons[i], m_hObject, "GetWeaponSocket: Invalid weapon pointer" );
-		if ( apWeapons[i]->GetId() == pWeapon->GetId() )
+		if ( m_apWeapons[i] && pWeapon && m_apWeapons[i]->GetId() == pWeapon->GetId() )
 		{
-			AIASSERT( pSelectedAttachment == NULL, m_hObject, "GetWeaponSocket: Attachment found at multiple positions" );
-			pSelectedAttachment = apAttachmentPositions[i];
+			pSelectedAttachment = m_apWeaponPositions[i];
+			break;
 		}
 	}
 
-	AIASSERT( pSelectedAttachment, m_hObject, "GetWeaponSocket: Position not found" );
+	HMODELSOCKET hSocket = INVALID_MODEL_SOCKET;
+	if ( !pSelectedAttachment )
+	{
+		g_pLTServer->CPrint( "AI %s: GetWeaponSocket finds no attachment position for the weapon.", GetName() );
+		return hSocket;
+	}
 
 	// Retreive the socket based on the attachment name
-	HMODELSOCKET hSocket;
 	LTRESULT SocketResult = g_pModelLT->GetSocket(m_hObject, const_cast<char*>(pSelectedAttachment->GetName()), hSocket);
 	AIASSERT( SocketResult == LT_OK, m_hObject, "GetWeaponSocket: Unable to get socket for transform" );
 
@@ -5937,6 +5934,13 @@ void CAI::SetAITemplate(const char* pszName )
 
 	int nTemplate = g_pAIButeMgr->GetTemplateIDByName( pszName );
 	AIASSERT( nTemplate >= 0 && nTemplate < g_pAIButeMgr->GetNumTemplates(), m_hObject, "Template out of bounds" );
+
+	// Some retail models name an AI template that does not exist.
+	if ( nTemplate < 0 || nTemplate >= g_pAIButeMgr->GetNumTemplates() )
+	{
+		g_pLTServer->CPrint( "AI template %s does not exist. Using the first template.", pszName ? pszName : "" );
+		nTemplate = 0;
+	}
 
 	AIBM_Template* pTemplate = g_pAIButeMgr->GetTemplate( nTemplate );
 

@@ -186,6 +186,8 @@ RCONVAR(g_CV_MaxModelLights, "MaxModelLights", int, 4);
 RCONVAR(g_CV_LightModels, "LightModels", int, 1);
 RCONVAR(g_CV_ModelApplyAmbient, "ModelApplyAmbient", int, 1);
 RCONVAR(g_CV_ModelLightingSkipRootNode, "ModelLightingSkipRootNode", int, 0);
+// Older LithTech renderers lit models with static spot lights as point lights.
+RCONVAR(g_CV_ModelLightIgnoreSpotFOV, "ModelLightIgnoreSpotFOV", int, 0);
 
 //------------------------------
 // Model Render Controls
