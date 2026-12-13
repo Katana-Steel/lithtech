@@ -144,7 +144,7 @@ CSysSerialVar::CSysSerialVar()
 {
 	// allow a thread to call multiple times in a row
 	pthread_mutexattr_init(&m_MutexAttr);
-	pthread_mutexattr_settype(&m_MutexAttr, PTHREAD_MUTEX_RECURSIVE_NP);
+	pthread_mutexattr_settype(&m_MutexAttr, PTHREAD_MUTEX_RECURSIVE);
 	pthread_mutex_init(&m_Mutex, &m_MutexAttr);
 
 

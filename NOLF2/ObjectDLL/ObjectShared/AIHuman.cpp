@@ -2107,6 +2107,11 @@ LTVector CAIHuman::GetApproximateWeaponPosition(CWeapon* pWeapon)
 LTVector CAIHuman::GetTrueWeaponPosition(CWeapon* pWeapon)
 {
 	HMODELSOCKET hSocket = GetWeaponSocket( pWeapon );
+	if( hSocket == INVALID_MODEL_SOCKET )
+	{
+		return GetApproximateWeaponPosition( pWeapon );
+	}
+
 	LTransform transform;
 	LTRESULT SocketTransform = g_pModelLT->GetSocketTransform(m_hObject, hSocket, transform, LTTRUE);
 	AIASSERT( SocketTransform == LT_OK, m_hObject, "Unable to get socket for transform" );

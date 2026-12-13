@@ -6,6 +6,7 @@
 */
 #include "linregmgr.h"
 
+#include <cstdio>
 #include <fstream>
 #include <vector>
 #include "base_string_manip.h"
@@ -70,10 +71,13 @@ bool CRegMgr::Init(const char* sCompany, const char* sApp, const char* sVersion,
 {
     const char *pSubKey = (sRoot2 != nullptr) ? sRoot2 : "software";
     std::string base{"{\"HKEY_LOCAL_MACHINE\":{\"software\":{}},\"HKEY_CURRENT_USER\":{\"software\":{}}}\n"};
-    auto a = split(base, ',');
     std::ifstream json_file{"LithTech.reg.json"};
     if (json_file.is_open()) {
-        m_jDoc = json::parse(json_file);
+        m_jDoc = json::parse(json_file, nullptr, false);
+        if (m_jDoc.is_discarded()) {
+            fprintf(stderr, "RegMgr: LithTech.reg.json is not valid JSON, starting from an empty registry\n");
+            m_jDoc = nullptr;
+        }
     } 
     if (m_jDoc.is_null()) {
         m_jDoc = json::parse(base);
@@ -83,15 +87,20 @@ bool CRegMgr::Init(const char* sCompany, const char* sApp, const char* sVersion,
     m_jCurKey = &(m_jDoc[hRootKey->key][pSubKey][sCompany][sApp]);
 
     m_bInitialized = true;
+    Changed();
     return m_bInitialized;
 }
 
-void CRegMgr::Term()
+void CRegMgr::Save()
 {
     std::ofstream json_file{"LithTech.reg.json"};
     if(json_file.is_open())
         json_file << m_jDoc << '\n';
+}
 
+void CRegMgr::Term()
+{
+    Save();
     m_bInitialized = false;
 }
 
@@ -109,6 +118,7 @@ bool CRegMgr::Set(const char* sKey, const char* sValue){
         key[sKey] = sValue;
     else
         return false;
+    Changed();
     return true;
 }
 
@@ -116,6 +126,7 @@ bool CRegMgr::Set(const char* sKey, void* pValue, int nLen){
     json &key = *m_jCurKey;
     if (key[sKey].is_null() || key[sKey].find("base64") != key[sKey].end()) {
         key[sKey]["base64"] = b64enc(pValue, nLen);
+        Changed();
         return true;
     }
     return false;
@@ -127,6 +138,7 @@ bool CRegMgr::Set(const char* sKey, DWORD nValue){
         key[sKey] = nValue;
     else if(!key.is_null())
         return false;
+    Changed();
     return true;
 }
 
@@ -192,6 +204,9 @@ std::vector<std::basic_string<B>> split(const std::basic_string<B> &src, B sep)
     
     return vec;        
 }
+
+// The game modules call split<char>. They only see the declaration in their headers.
+template std::vector<std::string> split<char>(const std::string &src, char sep);
 
 #include "cppcodec/base64_rfc4648.hpp"
 
