@@ -1616,6 +1616,16 @@
     "docker/linux/dxvk-native-descriptor-pool-limit.patch",
     "docker/linux/dxvk-native-lavapipe-vertex-buffer-leak.patch"
    ]
+  },
+  "docs": {
+   "ref": "main",
+   "commit": "a57435968b237547fdaea81c3f64ae4648c75a7a",
+   "files": [
+    "TRON/docs/linux.md",
+    "TRON/docs/sandbox.md",
+    "TRON/docs/save-versions.md",
+    "TRON/docs/test-bot.md"
+   ]
   }
  }
 }

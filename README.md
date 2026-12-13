@@ -17,6 +17,8 @@ Status
 
 Currently the engine and NOLF2 game code will build with CMake to generate the project.
 
+Tron 2.0 builds from the `TRON/` folder with `-DBUILD_TRON=ON`. See [TRON/README.md](TRON/README.md).
+
 Windows screenshot:
 
 ![nolf2 windows](https://cdn.discordapp.com/attachments/270406768750886912/642060349767680012/nolf2.jpg)
