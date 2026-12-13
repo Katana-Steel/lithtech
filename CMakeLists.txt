@@ -196,12 +196,8 @@ if(BUILD_TRON)
         add_subdirectory(libs/LTGUIMgr)
         add_subdirectory(libs/ServerDir)
         add_subdirectory(libs/WONAPI)
-        add_subdirectory(NOLF2/ClientFxDLL)		# ClientFXDLL
     endif(NOT BUILD_NOLF2)
-    add_subdirectory(NOLF2/ClientRes/TRON)		# ClientRes
-    add_subdirectory(NOLF2/ClientShellDLL/TRON)	# ClientShellDLL
-    add_subdirectory(NOLF2/ObjectDLL/TRON)		# ObjectDLL
-    add_subdirectory(NOLF2/ServerRes/TRON)		# ServerRes
+    add_subdirectory(TRON)
 endif(BUILD_TRON)
 
 if(BUILD_TOOLS)
