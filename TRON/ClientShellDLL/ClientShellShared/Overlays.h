@@ -1,0 +1,47 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : Overlays.h
+//
+// PURPOSE : definitions for overlays
+//
+// CREATED : 1/28/00
+//
+// ----------------------------------------------------------------------- //
+
+#ifndef __OVERLAYS_H__
+#define __OVERLAYS_H__
+
+// the order of the eOverlayMask enum determines drawing priority, only the first
+// exclusive overlay is drawn, while all active non-exclusive overlays are drawn
+enum eOverlayMask
+{
+	OVM_NONE  = -1,
+
+	//exclusive overlays
+	OVM_SCOPE = 0,
+	OVM_BINOC,
+	OVM_SS_MASK,
+
+	//non-exclusive overlays
+	OVM_NON_EXCLUSIVE,
+	OVM_STATIC = OVM_NON_EXCLUSIVE,
+	OVM_CAMERA,
+	OVM_CAMERA_TARGET,
+	OVM_ZOOM_IN,
+	OVM_ZOOM_OUT,
+
+	// Retail Tron: [Overlay] 8..14 of LAYOUT.TXT. The zoom in and zoom out overlays of the LOL are
+	// OVM_ZOOM_IN and OVM_ZOOM_OUT.
+	OVM_LOL_LOOP,
+	OVM_TRIANGULATE_IN,
+	OVM_TRIANGULATE_OUT,
+	OVM_TRIANGULATE_LOOP,
+	OVM_TRIANGULATE_CORRUPT_IN,
+	OVM_TRIANGULATE_CORRUPT_OUT,
+	OVM_TRIANGULATE_CORRUPT_LOOP,
+
+	NUM_OVERLAY_MASKS
+};
+
+
+#endif  // __OVERLAYS_H__
