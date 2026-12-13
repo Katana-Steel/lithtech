@@ -1,3 +1,8 @@
+// The SDL2 builds compile some files of this folder. They must use the video manager of sys/linux.
+#ifdef __LINUX
+#include "../linux/videomgr.h"
+#else
+
 
 #ifndef __VIDEOMGR_H__
 #define __VIDEOMGR_H__
@@ -74,3 +79,5 @@ extern VideoMgr* CreateVideoMgr(const char *pName);
 
 #endif
 
+
+#endif // __LINUX

@@ -39,10 +39,8 @@ public:
 #ifdef __LINUX
 void getLevelName(const std::string&,char*);
 #include <dlfcn.h>
-#include <linux/stddef.h>
-// copied definition from unistd.h
-extern "C" int rmdir (const char *__path) __THROW __nonnull ((1));
-extern "C" char* getcwd (char *__path, size_t __len) __THROW __nonnull ((1));
+#include <stddef.h>
+#include <unistd.h>
 
 static inline int _rmdir(const char *p){
 	return rmdir(p);

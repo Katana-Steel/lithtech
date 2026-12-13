@@ -112,6 +112,7 @@ public:
 
 	// Mouse Messages
     static void OnChar(HWND hWnd, char c, int rep);
+	static void SendTextAsLatin1(const char *pszUtf8);
 	static void OnLButtonUp(HWND hwnd, int x, int y, UINT keyFlags);
 	static void OnLButtonDown(HWND hwnd, BOOL fDoubleClick, int x, int y, UINT keyFlags);
 	static void OnLButtonDblClick(HWND hwnd, BOOL fDoubleClick, int x, int y, UINT keyFlags);
