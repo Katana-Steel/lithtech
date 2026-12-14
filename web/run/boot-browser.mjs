@@ -204,7 +204,16 @@ const record = (s) => {
   lines.push(s);
   console.log(s);
   for (const w of [...waiters]) if (w.re.test(s)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(s); }
+  if (/screen: ScreenPostload$/.test(s) && !scenario.holdPostload) pressPostloadKey();
 };
+// Retail Tron starts a single player level only after a key on the post-load screen. The harness presses Space,
+// as the native test bot does. A scenario with holdPostload: true presses no key.
+function pressPostloadKey() {
+  setTimeout(() => {
+    record('harness: post-load screen, pressing Space');
+    page.keyboard.press('Space').catch(() => {});
+  }, 1000);
+}
 page.on('console', (m) => record(m.text()));
 page.on('pageerror', (e) => record(`pageerror: ${e.message}`));
 page.on('crash', () => record('page crashed'));

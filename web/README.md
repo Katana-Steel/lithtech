@@ -73,6 +73,7 @@ WEB_BUILD_VOLUME=web-engine-build-null web/run/boot-node.sh 75
   read-only. The page server listens on 127.0.0.1 inside the container; no port is published.
 - `boot-browser.mjs` runs a scenario from `web/run/scenarios.mjs`. A step waits for a log line, presses keys, clicks a point of the canvas or the overlay, or takes a screenshot.
 - The log and the screenshots go to `web/run/out/<scenario>/`.
+- Retail Tron starts a single player level only after a key on the post-load screen. The harness presses Space 1 s after each `screen: ScreenPostload` line; a scenario with `holdPostload: true` presses no key.
 
 | Scenario | What it shows |
 |---|---|
