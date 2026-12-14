@@ -1,0 +1,28 @@
+# m01-02 alarm room: the bot and the security rezzer SR05 (the alarm of Tron 2.0, permission sets 1, 2 and 4).
+# 1. Without the permission sets, a walk past the rezzer leaves it on, and the log says why.
+# 2. With the sets, the alarm sounds first (setup: the rezzer turns on and rezzes its backup IC). A walk waits while
+#    the rezzer spawns and while the IC can shoot the player. The bot fights the IC, then a walk switches the rezzer off.
+# 3. A walk past the switched-off rezzer starts no detour.
+# Pass: the server says that the rezzer is on after part 1 and disabled after part 2 (the alarms result gives the
+# state of each rezzer from the last server reply).
+@world derived m01-02 m01-02-alarm.json
+@timescale 1
+give weapon Disc
+weapon Disc
+goto -150 -613 380 timeout 120
+goto 30 -559 -125 timeout 120
+alarms
+expect SR05\.SecRezzer no sets 0
+give pset 1
+give pset 2
+give pset 4
+cmd msg SR05.SecRezzer ON
+goto -150 -613 380 timeout 180
+fight 1500 norezzer timeout 150
+goto 30 -559 -125 timeout 180
+alarms
+expect SR05\.SecRezzer off by s\d+a\d+
+grab , (\d+) detours
+goto -150 -613 380 timeout 120
+alarms
+expect , $1 detours

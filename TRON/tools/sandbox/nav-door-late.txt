@@ -1,0 +1,10 @@
+# A door that opens late: Door1 is locked and the gap door of the long way is closed and locked, so no way leads east.
+# LateTrigger (x -600) unlocks and opens Door1 8 s after the player walks in. The walk must wait for the door, then pass.
+# Pass: the walk arrives east of the wall.
+@world box nav-doors.json
+cmd msg Door1 LOCK
+cmd msg GapDoor ON
+cmd msg GapDoor LOCK
+cmd msg LateTrigger UNLOCK
+goto 1200 0 0 timeout 120
+expect ^at

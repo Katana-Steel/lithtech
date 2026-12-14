@@ -318,8 +318,23 @@ void CMusicMgr::DoEvent(Event eEvent)
 
 bool CMusicMgr::SetMood( Mood eMood )
 {
+#ifdef _TRONBUILD
+    if ( eMood == m_eLastMood )
+    {
+        return false;
+    }
+#endif
+
+    if ( m_acMoods[eMood] == 0 )
+    {
+        g_pLTServer->CPrint("MusicMgr: theme '%s' has no level for mood %s in Attributes\\Music.txt. The music does not change.", m_szTheme, s_aszMusicMoods[eMood]);
+        // Update calls SetMood again until the mood is the last mood.
+        m_eLastMood = eMood;
+        return false;
+    }
+
     char szMusic[128];
-    uint32 iLevel = GetRandom(0, m_acMoods[eMood]); // MW-TODO: 64-bit crashes here with the minus 1? -1);
+    uint32 iLevel = GetRandom(0, m_acMoods[eMood] - 1);
     sprintf(szMusic, "MUSIC I %d measure", m_aanMoods[eMood][iLevel]);
 
 #ifndef _FINAL

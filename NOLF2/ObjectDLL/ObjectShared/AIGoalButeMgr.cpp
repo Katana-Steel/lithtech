@@ -310,6 +310,15 @@ void CAIGoalButeMgr::ReadGoalSet()
 		// First token is AIGoalType.
 		tok = strtok(szGoalString, " ");
 		eGoalType = ConvertToGoalTypeEnum(tok);
+		if( eGoalType == kGoal_Count )
+		{
+			if( g_pLTServer )
+			{
+				g_pLTServer->CPrint( "AI goal set %s: unknown goal type %s. The goal is ignored.", pGoalSet->szName, tok ? tok : "" );
+			}
+			++iGoal;
+			continue;
+		}
 
 		// All following tokens are parameters.
 		gsd.hstrParams = LTNULL;

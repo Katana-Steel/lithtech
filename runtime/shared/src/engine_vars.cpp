@@ -24,6 +24,10 @@ int32	g_CV_CursorCenter = LTTRUE;	// Automatically resets the cursor to the cent
 
 int32	g_CV_VideoDebug = LTFALSE;
 
+// The game window mode on SDL platforms. Windowed is the retail name.
+int32	g_CV_Windowed = LTTRUE;
+int32	g_CV_BorderlessFullscreen = LTTRUE;
+
 int32	g_CV_DebugLoaders = LTFALSE; // Debug output for loader threads?
 
 
@@ -222,6 +226,8 @@ static LTEngineVar g_LTEngineVars[] =
 	EV_LONG("ForceNoSound", &g_CV_ForceNoSound),
 	
 	EV_LONG("CursorCenter", &g_CV_CursorCenter),
+	EV_LONG("Windowed", &g_CV_Windowed),
+	EV_LONG("BorderlessFullscreen", &g_CV_BorderlessFullscreen),
 	
 
 	EV_LONG("VideoDebug", &g_CV_VideoDebug),

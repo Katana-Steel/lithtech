@@ -1,0 +1,3116 @@
+{
+ "info": "",
+ "room": {
+  "min": [
+   -1024,
+   0,
+   -4096
+  ],
+  "max": [
+   7400,
+   1024,
+   3072
+  ],
+  "textures": {
+   "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+   "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+  },
+  "textureScale": 256,
+  "light": [
+   200,
+   210,
+   230
+  ],
+  "ambient": [
+   90,
+   90,
+   110
+  ]
+ },
+ "objects": [
+  {
+   "class": "WorldProperties",
+   "props": {
+    "Name": [
+     "string",
+     "WorldProperties0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      0,
+      64,
+      0
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "FarZ": [
+     "real",
+     30000
+    ],
+    "EnvironmentMap": [
+     "string",
+     "Tex\\Chrome.dtx"
+    ]
+   }
+  },
+  {
+   "class": "GameStartPoint",
+   "props": {
+    "Name": [
+     "string",
+     "GameStartPoint0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      -600,
+      64,
+      0
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      1.5707963267948966,
+      0,
+      0
+     ]
+    ],
+    "GameType": [
+     "string",
+     "Single"
+    ],
+    "ModelTemplate": [
+     "string",
+     "Player"
+    ],
+    "PhysicsModel": [
+     "string",
+     "Normal"
+    ],
+    "Command": [
+     "string",
+     ""
+    ],
+    "Locked": [
+     "bool",
+     false
+    ],
+    "SendCommandOnRespawn": [
+     "bool",
+     false
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      600,
+      64,
+      0
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      820,
+      64,
+      50
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1040,
+      64,
+      -50
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1260,
+      64,
+      70
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1480,
+      64,
+      -70
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1700,
+      64,
+      90
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1920,
+      64,
+      -90
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2140,
+      64,
+      98
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2360,
+      64,
+      -98
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2580,
+      64,
+      102
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2800,
+      64,
+      -102
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p110"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3020,
+      64,
+      110
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p114"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3240,
+      64,
+      114
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_m118"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3460,
+      64,
+      -118
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P64_p125"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3680,
+      64,
+      125
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      600,
+      256,
+      1600
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      820,
+      256,
+      1650
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1040,
+      256,
+      1550
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1260,
+      256,
+      1670
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1480,
+      256,
+      1530
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1700,
+      256,
+      1690
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1920,
+      256,
+      1510
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2140,
+      256,
+      1698
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2360,
+      256,
+      1502
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2580,
+      256,
+      1702
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2800,
+      256,
+      1498
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p110"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3020,
+      256,
+      1710
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p114"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3240,
+      256,
+      1714
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_m118"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3460,
+      256,
+      1482
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "P256_p125"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3680,
+      256,
+      1725
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      600,
+      64,
+      -1600
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      820,
+      64,
+      -1550
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1040,
+      64,
+      -1650
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1260,
+      64,
+      -1530
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1480,
+      64,
+      -1670
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1700,
+      64,
+      -1510
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1920,
+      64,
+      -1690
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2140,
+      64,
+      -1502
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2360,
+      64,
+      -1698
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2580,
+      64,
+      -1498
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2800,
+      64,
+      -1702
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p110"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3020,
+      64,
+      -1490
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p114"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3240,
+      64,
+      -1486
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_m118"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3460,
+      64,
+      -1718
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A64_p125"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3680,
+      64,
+      -1475
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p0"
+    ],
+    "Pos": [
+     "vector",
+     [
+      600,
+      256,
+      -3200
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      820,
+      256,
+      -3150
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m50"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1040,
+      256,
+      -3250
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1260,
+      256,
+      -3130
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m70"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1480,
+      256,
+      -3270
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1700,
+      256,
+      -3110
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m90"
+    ],
+    "Pos": [
+     "vector",
+     [
+      1920,
+      256,
+      -3290
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2140,
+      256,
+      -3102
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m98"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2360,
+      256,
+      -3298
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2580,
+      256,
+      -3098
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m102"
+    ],
+    "Pos": [
+     "vector",
+     [
+      2800,
+      256,
+      -3302
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p110"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3020,
+      256,
+      -3090
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p114"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3240,
+      256,
+      -3086
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_m118"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3460,
+      256,
+      -3318
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  },
+  {
+   "class": "LightCyclePowerup",
+   "props": {
+    "Name": [
+     "string",
+     "A256_p125"
+    ],
+    "Pos": [
+     "vector",
+     [
+      3680,
+      256,
+      -3075
+     ]
+    ],
+    "Rotation": [
+     "rotation",
+     [
+      0,
+      0,
+      0,
+      0
+     ]
+    ],
+    "Type": [
+     "string",
+     "Shield"
+    ],
+    "RespawnTime": [
+     "real",
+     -1
+    ],
+    "PickupCommand": [
+     "string",
+     ""
+    ],
+    "AllowInCustom": [
+     "bool",
+     true
+    ],
+    "Dims": [
+     "vector",
+     [
+      47,
+      47,
+      47
+     ]
+    ]
+   }
+  }
+ ]
+}

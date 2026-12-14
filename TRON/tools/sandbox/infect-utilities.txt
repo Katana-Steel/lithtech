@@ -1,0 +1,65 @@
+# Corruption of the utility subroutines (Gold): the YAmp jump, then Disc shots and footsteps with MegaHurtz,
+# Corrode, Primitive_charge and Fuzzy_signature. The scenario infects one utility at a time.
+# Run: LT_DEBUG_DAMAGE=1 LT_DEBUG_UTILITY=1 node TRON/tools/test/testbot.mjs --out <out> TRON/tools/sandbox/infect-utilities.txt
+# Check: node TRON/tools/sandbox/infect-check.mjs utilities <out>/game.log
+# The Disc must be back in the hand before the next shot, so the bot calls it back after each shot.
+# A corrupt phase lasts less than 10 s: a corrupt Gold copy is full after two cell times (10 s at Normal) and then infects its neighbours.
+@world box box-arena.json
+@name infect-utilities
+@define target CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; HitPoints 100000
+god on
+give weapon Disc
+weapon Disc
+press jump 1
+give sub YAmp gold normal
+install YAmp
+wait 1
+press jump 1
+infect YAmp
+wait 1
+press jump 1
+disinfect YAmp
+give sub MegaHurtz gold normal
+install MegaHurtz
+give sub Corrode gold normal
+install Corrode
+give sub Primitive_charge gold normal
+install Primitive_charge
+give sub Fuzzy_signature gold normal
+install Fuzzy_signature
+subs
+@spawn target at 0 0 -300 yaw 180 name TU
+wait 1
+energy 100
+fire at TU
+wait 2
+recall
+wait 2
+move forward 1
+infect MegaHurtz
+energy 100
+fire at TU
+wait 2
+recall
+wait 2
+disinfect MegaHurtz
+infect Corrode
+energy 100
+fire at TU
+wait 2
+recall
+wait 2
+disinfect Corrode
+infect Primitive_charge
+energy 100
+fire at TU
+wait 2
+recall
+wait 2
+disinfect Primitive_charge
+infect Fuzzy_signature
+move back 1
+disinfect Fuzzy_signature
+# No subroutine is corrupt at the end: the corrupt phases are shorter than the spread time.
+subs
+expect ^(?!.*corrupt).*$

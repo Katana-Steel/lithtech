@@ -1,0 +1,7 @@
+{
+  "comment": "m02-03 arena: the crate maze at the west of the level (many cover nodes and AI volumes). The player starts at its east side and looks west. No level script, no character but the templates.",
+  "include": "retail-base.json",
+  "set": {
+    "GameStartPoint0": { "Pos": [-10184, -450, 2552], "Rotation": [0, -1.5707963, 0, 0], "Command": "" }
+  }
+}

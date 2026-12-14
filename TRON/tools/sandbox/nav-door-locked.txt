@@ -1,0 +1,7 @@
+# A door that locks on the way: the AI path goes through Door1, then LockTrigger (x -500) locks it. The walk must find
+# the door locked, leave its link and plan again through the open gap at the north end of the wall.
+# Pass: the walk arrives east of the wall, through the gap.
+@world box nav-doors.json
+cmd msg LockTrigger UNLOCK
+goto 1200 0 0 timeout 120
+expect ^at

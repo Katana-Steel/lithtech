@@ -1,0 +1,18 @@
+# m01-02 corridor set: the bot walks the corridors of m01-02 on the AI path (retail geometry and AI volumes; no
+# level script), meets an IC in a corridor and fights it, then walks back to the start. Pass: each walk arrives
+# and the bot kills the IC.
+@world derived m01-02 m01-02-corridor.json
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+goto 1160 809 -5652 timeout 120
+expect AI volumes .* to AIVolume80
+spawn ic at 1160 800 -6080 yaw 0 name IC1
+aidata 2000
+expect AI IC1 .*volume=AIVolume
+fight 2000 timeout 180
+expect no enemy left
+wait-for object IC1 dead timeout 5
+goto 964 793 -6712 timeout 120
+goto 736 913 -3384 timeout 180
+health

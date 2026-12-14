@@ -1,0 +1,485 @@
+{
+  "comment": "A narrow ledge: a walkway 48 high and 56 wide along x, stairs at its west end, a platform 112 high (64 over the walkway) at its east end. The AI volume of the walkway is wider than the walkway (as in m02-03): a player on the floor beside the walkway stands under it. A jump from the floor does not reach the platform.",
+  "info": "",
+  "room": {
+    "min": [
+      -1536,
+      0,
+      -768
+    ],
+    "max": [
+      1536,
+      384,
+      768
+    ],
+    "textures": {
+      "default": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\m06k_b01.dtx",
+      "floor": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx",
+      "block": "tex\\prototype\\m06\\geoff\\globalm06k\\base\\lt_blue.dtx"
+    },
+    "textureScale": 256,
+    "light": [
+      200,
+      210,
+      230
+    ],
+    "ambient": [
+      90,
+      90,
+      110
+    ]
+  },
+  "blocks": [
+    {
+      "comment": "the walkway, 48 high, z -28 to 28",
+      "min": [
+        -700,
+        0,
+        -28
+      ],
+      "max": [
+        700,
+        48,
+        28
+      ]
+    },
+    {
+      "comment": "stairs up to the walkway: steps of 16",
+      "min": [
+        -796,
+        0,
+        -28
+      ],
+      "max": [
+        -764,
+        16,
+        28
+      ]
+    },
+    {
+      "comment": "step 2",
+      "min": [
+        -764,
+        0,
+        -28
+      ],
+      "max": [
+        -732,
+        32,
+        28
+      ]
+    },
+    {
+      "comment": "step 3",
+      "min": [
+        -732,
+        0,
+        -28
+      ],
+      "max": [
+        -700,
+        48,
+        28
+      ]
+    },
+    {
+      "comment": "the platform, 112 high",
+      "min": [
+        700,
+        0,
+        -300
+      ],
+      "max": [
+        1100,
+        112,
+        300
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "class": "WorldProperties",
+      "props": {
+        "Name": [
+          "string",
+          "WorldProperties0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            64,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "FarZ": [
+          "real",
+          10000
+        ],
+        "EnvironmentMap": [
+          "string",
+          "Tex\\Chrome.dtx"
+        ]
+      }
+    },
+    {
+      "class": "GameStartPoint",
+      "props": {
+        "Name": [
+          "string",
+          "GameStartPoint0"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -400,
+            112,
+            -200
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            1.5707963,
+            0,
+            0
+          ]
+        ],
+        "GameType": [
+          "string",
+          "Single"
+        ],
+        "ModelTemplate": [
+          "string",
+          "Player"
+        ],
+        "PhysicsModel": [
+          "string",
+          "Normal"
+        ],
+        "Command": [
+          "string",
+          ""
+        ],
+        "Locked": [
+          "bool",
+          false
+        ],
+        "SendCommandOnRespawn": [
+          "bool",
+          false
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "FloorWest"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -1148,
+            32,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            352,
+            32,
+            700
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "FloorSouth"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -48,
+            32,
+            -395
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            748,
+            32,
+            305
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "FloorNorth"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -48,
+            32,
+            395
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            748,
+            32,
+            305
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "Stairs"
+        ],
+        "Pos": [
+          "vector",
+          [
+            -748,
+            32,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            48,
+            32,
+            90
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "Walkway"
+        ],
+        "Pos": [
+          "vector",
+          [
+            0,
+            88,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            700,
+            40,
+            90
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    },
+    {
+      "class": "AIVolume",
+      "props": {
+        "Name": [
+          "string",
+          "Platform"
+        ],
+        "Pos": [
+          "vector",
+          [
+            900,
+            144,
+            0
+          ]
+        ],
+        "Rotation": [
+          "rotation",
+          [
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "Dims": [
+          "vector",
+          [
+            200,
+            32,
+            300
+          ]
+        ],
+        "Lit": [
+          "bool",
+          true
+        ],
+        "LightSwitchNode": [
+          "string",
+          ""
+        ],
+        "PreferredPath": [
+          "bool",
+          false
+        ],
+        "Region": [
+          "string",
+          ""
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# Light cycle measure, fight mode: "ride fight" against two wandering AI riders of the race 1 templates on the grid
+# of race 1 of m02-01. Five rides of at most 60 s, each from a fresh start of the world. testbot-summary.mjs counts
+# the rides, the crashes and the wins (no crash, and no rider left after the ride). Pass: the five rides ran.
+@world derived m02-01 lc-arena.json
+@define wanderer Stage1CycleTemplate
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1
+reset
+cmd msg player (startlightcycle)
+spawn wanderer at 10240 -6016 -26112 yaw 90 name R1
+spawn wanderer at 10240 -6016 -42496 yaw 90 name R2 CycleColor LightCycleYellow
+?ride fight for 60
+?wait-for object R1 gone timeout 1
+?wait-for object R2 gone timeout 1

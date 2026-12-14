@@ -1,0 +1,18 @@
+# Health floor: under 50 % health, a guard fight that ends while enemies are near retreats to a health item first
+# (rule "retreat to ... before the walk"). It also runs the two fixes of round 2:
+#  - the time limit of the retreat walk is 10 s plus 1 s for each 250 units to the item: the walk around the wall
+#    takes more than 10 s;
+#  - the retreat goes on until the player uses the item: 45 % is over the 40 % of the plain low-health retreat.
+# Pass: the bot walks around the wall, uses P1 (health 45 -> more), and logs no "cannot reach".
+@world box health-floor.json
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+spawn PatchRoutine at -1700 0 600 name P1 Health 50 Energy 0 DistAboveFloor 60
+@spawn ic at 1800 0 -800 yaw 180 name IC1
+health 45
+expect health 45 of 100
+fight 4000 nochase minhealth 10 timeout 120
+expect ^(?!.*cannot reach)
+health
+expect health (9[0-9]|100) of 100

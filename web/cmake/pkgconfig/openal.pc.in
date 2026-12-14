@@ -1,0 +1,5 @@
+Name: openal
+Description: OpenAL headers; web/engine/web_al.cpp implements the functions
+Version: 1.1
+Libs:
+Cflags:

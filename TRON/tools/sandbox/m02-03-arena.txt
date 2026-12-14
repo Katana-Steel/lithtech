@@ -1,0 +1,21 @@
+# m02-03 arena: two ICs, a launcher IC and a Finder in the crate maze of m02-03 (retail geometry, cover nodes and
+# AI volumes; no level script). Pass: the bot kills all of them and stays alive.
+@world derived m02-03 m02-03-arena.json
+@define ic RegularTemplate02 GoalSet ICRegularGuard
+@define launcher Launcher02 GoalSet ICLauncherGuard
+@define finder Finder Type IC_Finder; FOV 120; VisualRange 1500; TurnRate 90; SecondsToLock 1; SecondsToLinger 5; LingerMaxDegreesToTurn 90; Energy 100; MaxEnergy 100; HitPoints 1; MaxHitPoints 10; Solid 1; Visible 1; RayHit 1
+give weapon Disc
+weapon Disc
+spawn ic at -11000 -500 2900 yaw 90 name IC1
+spawn ic at -10700 -500 3270 yaw 90 name IC2
+spawn launcher at -11440 -500 3128 yaw 90 name L1
+spawn finder at -10750 -420 2560 yaw 90 name F1
+aidata 3000
+expect AI IC1 .*volume=AIVolume
+fight 3000 timeout 300
+expect no enemy left
+wait-for object IC1 dead timeout 5
+wait-for object IC2 dead timeout 5
+wait-for object L1 dead timeout 5
+wait-for object F1 gone timeout 5
+health

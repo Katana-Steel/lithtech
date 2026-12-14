@@ -1,0 +1,7 @@
+{
+  "comment": "m01-02 corridor set: the level geometry, doors and AI data without its scripts and characters. The player starts at the retail start point.",
+  "include": "retail-base.json",
+  "set": {
+    "GameStartPoint": { "Command": "" }
+  }
+}

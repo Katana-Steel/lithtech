@@ -1,0 +1,15 @@
+# A fight on a platform 400 high (a fall off it is deeper than any walk drop), the player starts 30 from the edge: four
+# ICs on the platform, the bot fights with chase. Pass: the ICs die and the player stays on the platform (no "fall of"
+# in the log; "edge guard" lines show the fight moves that the guard stopped).
+@world box fight-edge.json
+@define ic CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; RightHand ICRegularDisc
+give weapon Disc
+weapon Disc
+@spawn ic at 150 400 200 yaw 180 name IC1
+@spawn ic at -150 400 200 yaw 180 name IC2
+@spawn ic at 200 400 0 yaw 180 name IC3
+@spawn ic at -200 400 0 yaw 180 name IC4
+wait 2
+fight 3000 timeout 120
+expect no enemy left
+state 200

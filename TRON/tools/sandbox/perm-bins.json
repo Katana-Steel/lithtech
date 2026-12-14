@@ -1,0 +1,9 @@
+{
+  "comment": "m02-02 around ArchiveBin01 (permission set 4). ArchiveBin02 (permission set 3, then an infected subroutine) moves next to it. The player starts 170 east of ArchiveBin01.",
+  "include": "retail-base.json",
+  "keepNames": ["ArchiveBin01", "ArchiveBin02"],
+  "set": {
+    "GameStartPoint0": { "Pos": [-9390, -5840, -330], "Rotation": [0, -1.5707963, 0, 0], "Command": "" },
+    "ArchiveBin02": { "Pos": [-9536, -5760, -700] }
+  }
+}

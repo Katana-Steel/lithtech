@@ -1,0 +1,208 @@
+# Corruption of the weapon subroutines: each weapon fires at a fresh target with its Gold subroutine (Alpha for PranksterBit) clean, then corrupt.
+# Run: LT_DEBUG_DAMAGE=1 LT_DEBUG_UTILITY=1 node TRON/tools/test/testbot.mjs --out <out> TRON/tools/sandbox/infect-weapons.txt
+# Check: node TRON/tools/sandbox/infect-check.mjs weapons <out>/game.log
+# After a PranksterBit shot the player holds the Disc, so each PranksterBit shot selects the weapon again.
+# A PranksterBit shot does about 95000 damage, so its phases have one shot. The clean bit lives 5 s.
+# The energy is full before the PranksterBit infect: else the cost of 100 is above the energy and the player takes the Disc.
+# PranksterBit is Alpha: a corrupt Gold PranksterBit costs 50 x 2.2 = 110 energy, more than the 100 of the player.
+# A corrupt phase lasts less than 20 s: a corrupt Gold copy is full after two cell times (10 s at Normal) and then infects its neighbours.
+@world box box-arena.json
+@name infect-weapons
+@define target CAIHuman ModelTemplate IC_Regular; Brain ICRegular; GoalSet ICRegularGuard; HitPoints 100000
+god on
+give weapon Sequencer
+give sub Sequencer gold normal
+install Sequencer
+give weapon Cluster
+give sub Cluster gold normal
+install Cluster
+give weapon LOL
+give sub LOL gold normal
+install LOL
+give weapon Suffusion
+give sub Suffusion gold normal
+install Suffusion
+give weapon BallLauncher
+give sub Ball_launcher gold normal
+install Ball_launcher
+give weapon DrunkenDims
+give sub Drunken_dims gold normal
+install Drunken_dims
+give weapon EnergyClaw
+give sub Energy_claw gold normal
+install Energy_claw
+give weapon PranksterBit
+give sub Prankster_bit alpha normal
+install Prankster_bit
+subs
+weapon Sequencer
+@spawn target at 0 0 -200 yaw 180 name TSequencerclean
+wait 1
+energy 100
+fire at TSequencerclean
+wait 2
+energy 100
+fire at TSequencerclean
+wait 2
+?remove TSequencerclean
+@spawn target at 0 0 -200 yaw 180 name TSequencercorrupt
+wait 1
+infect Sequencer
+energy 100
+fire at TSequencercorrupt
+wait 2
+energy 100
+fire at TSequencercorrupt
+wait 2
+disinfect Sequencer
+?remove TSequencercorrupt
+weapon Cluster
+@spawn target at 0 0 -200 yaw 180 name TClusterclean
+wait 1
+energy 100
+fire at TClusterclean
+wait 2
+energy 100
+fire at TClusterclean
+wait 2
+?remove TClusterclean
+@spawn target at 0 0 -200 yaw 180 name TClustercorrupt
+wait 1
+infect Cluster
+energy 100
+fire at TClustercorrupt
+wait 2
+energy 100
+fire at TClustercorrupt
+wait 2
+disinfect Cluster
+?remove TClustercorrupt
+weapon LOL
+@spawn target at 0 0 -200 yaw 180 name TLOLclean
+wait 1
+energy 100
+fire at TLOLclean
+wait 2
+energy 100
+fire at TLOLclean
+wait 2
+?remove TLOLclean
+@spawn target at 0 0 -200 yaw 180 name TLOLcorrupt
+wait 1
+infect LOL
+energy 100
+fire at TLOLcorrupt
+wait 2
+energy 100
+fire at TLOLcorrupt
+wait 2
+disinfect LOL
+?remove TLOLcorrupt
+weapon Suffusion
+@spawn target at 0 0 -200 yaw 180 name TSuffusionclean
+wait 1
+energy 100
+fire at TSuffusionclean
+wait 2
+energy 100
+fire at TSuffusionclean
+wait 2
+?remove TSuffusionclean
+@spawn target at 0 0 -200 yaw 180 name TSuffusioncorrupt
+wait 1
+infect Suffusion
+energy 100
+fire at TSuffusioncorrupt
+wait 2
+energy 100
+fire at TSuffusioncorrupt
+wait 2
+disinfect Suffusion
+?remove TSuffusioncorrupt
+weapon BallLauncher
+@spawn target at 0 0 -200 yaw 180 name TBallLauncherclean
+wait 1
+energy 100
+fire at TBallLauncherclean
+wait 2
+energy 100
+fire at TBallLauncherclean
+wait 2
+?remove TBallLauncherclean
+@spawn target at 0 0 -200 yaw 180 name TBallLaunchercorrupt
+wait 1
+infect Ball_launcher
+energy 100
+fire at TBallLaunchercorrupt
+wait 2
+energy 100
+fire at TBallLaunchercorrupt
+wait 2
+disinfect Ball_launcher
+?remove TBallLaunchercorrupt
+weapon DrunkenDims
+@spawn target at 0 0 -200 yaw 180 name TDrunkenDimsclean
+wait 1
+energy 100
+fire at TDrunkenDimsclean
+wait 2
+energy 100
+fire at TDrunkenDimsclean
+wait 2
+?remove TDrunkenDimsclean
+@spawn target at 0 0 -200 yaw 180 name TDrunkenDimscorrupt
+wait 1
+infect Drunken_dims
+energy 100
+fire at TDrunkenDimscorrupt
+wait 2
+energy 100
+fire at TDrunkenDimscorrupt
+wait 2
+disinfect Drunken_dims
+?remove TDrunkenDimscorrupt
+weapon EnergyClaw
+@spawn target at 0 0 -200 yaw 180 name TEnergyClawclean
+wait 1
+energy 100
+face TEnergyClawclean
+hold-fire 1
+wait 2
+energy 100
+face TEnergyClawclean
+hold-fire 1
+wait 2
+?remove TEnergyClawclean
+@spawn target at 0 0 -200 yaw 180 name TEnergyClawcorrupt
+wait 1
+infect Energy_claw
+energy 100
+face TEnergyClawcorrupt
+hold-fire 1
+wait 2
+energy 100
+face TEnergyClawcorrupt
+hold-fire 1
+wait 2
+disinfect Energy_claw
+?remove TEnergyClawcorrupt
+weapon PranksterBit
+@spawn target at 0 0 -200 yaw 180 name TPranksterBitclean
+wait 1
+energy 100
+weapon PranksterBit
+fire at TPranksterBitclean
+wait 6
+?remove TPranksterBitclean
+@spawn target at 0 0 -200 yaw 180 name TPranksterBitcorrupt
+wait 1
+energy 100
+infect Prankster_bit
+weapon PranksterBit
+fire at TPranksterBitcorrupt
+wait 3
+disinfect Prankster_bit
+?remove TPranksterBitcorrupt
+# No subroutine is corrupt at the end: the corrupt phases are shorter than the spread time.
+subs
+expect ^(?!.*corrupt).*$
